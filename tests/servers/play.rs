@@ -14,7 +14,7 @@ use ciphound::look::names;
 use ciphound::look::tls::{Hello, Question, client_hello};
 use ciphound::net::Network;
 use rustls::crypto::{CryptoProvider, aws_lc_rs};
-use rustls::pki_types::CertificateDer;
+use rustls::pki_types::{CertificateDer, TrustAnchor};
 use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::{CertifiedKey, Signer, SigningKey};
 use rustls::{RootCertStore, ServerConfig, ServerConnection, SignatureAlgorithm, SignatureScheme};
@@ -269,14 +269,19 @@ pub fn ssh(
 
 // --- on the network ------------------------------------------------------------------------------
 
-/// A network where only this server exists.
-pub fn network(server: &Server) -> (Network, Heard) {
-    let heard = Heard::default();
+/// The public authorities of a test.
+pub fn roots(certificates: &[Vec<u8>]) -> Arc<[TrustAnchor<'static>]> {
     let mut roots = RootCertStore::empty();
-    for root in &server.roots {
+    for root in certificates {
         let root = CertificateDer::from(root.clone());
         roots.add(root).expect("a root");
     }
+    roots.roots.into()
+}
+
+/// A network where only this server exists.
+pub fn network(server: &Server) -> (Network, Heard) {
+    let heard = Heard::default();
     // Only a silent server uses all the time that it has.
     let is_silent = |port: &Port| {
         let mut says = port.says.iter();
@@ -323,7 +328,7 @@ pub fn network(server: &Server) -> (Network, Heard) {
     let network = Network {
         resolver: Arc::new(resolver),
         connector: Arc::new(connector),
-        roots: roots.roots.into(),
+        roots: roots(&server.roots),
         patience,
         ..Network::default()
     };

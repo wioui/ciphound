@@ -1,0 +1,10 @@
+ciphound
+Copyright 2026 William Ogou
+
+The files in rules/ were written for ciphound from public pages. Each entry names its page.
+
+The program holds the list of public authorities of Mozilla, as published by webpki-roots under
+the Community Data License Agreement, Permissive, 2.0: https://github.com/rustls/webpki-roots
+
+Twelve servers of the tests behave like those of "https://arxiv.org/abs/2612.05462". Their
+commands and their answers were made again for ciphound.

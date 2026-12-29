@@ -77,10 +77,6 @@ $ ciphound old.example --all
                 haproxy -c -f /etc/haproxy/haproxy.cfg
                 systemctl reload haproxy
               https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers
-     Caddy    Remove the ciphers line of the Caddyfile
-              Then:
-                caddy reload --config /etc/caddy/Caddyfile
-              https://caddyserver.com/docs/caddyfile/directives/tls#ciphers
      Undo     Put the old line back
      Check    ciphound old.example
      Why      https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
@@ -101,7 +97,9 @@ $ ciphound old.example --all
               Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it. Then remove
               the line that lists the groups, if there is one
               https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/
-     Caddy    2.10 or later, without a curves line
+     Caddy    2.10 or later, and no curves line in the Caddyfile
+              Then:
+                caddy reload --config /etc/caddy/Caddyfile
               https://github.com/caddyserver/caddy/releases/tag/v2.10.0
      Red Hat  From 9.7, and Amazon Linux 2023: the crypto policy, then restart
               the server:
@@ -358,15 +356,6 @@ $ ciphound old.example --json
             "systemctl reload haproxy"
           ],
           "source": "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers"
-        },
-        {
-          "for": "Caddy",
-          "say": "Remove the ciphers line of the Caddyfile",
-          "lines": [],
-          "then": [
-            "caddy reload --config /etc/caddy/Caddyfile"
-          ],
-          "source": "https://caddyserver.com/docs/caddyfile/directives/tls#ciphers"
         }
       ],
       "undo": "Put the old line back",
@@ -430,9 +419,11 @@ $ ciphound old.example --json
       "others": [
         {
           "for": "Caddy",
-          "say": "2.10 or later, without a curves line",
+          "say": "2.10 or later, and no curves line in the Caddyfile",
           "lines": [],
-          "then": [],
+          "then": [
+            "caddy reload --config /etc/caddy/Caddyfile"
+          ],
           "source": "https://github.com/caddyserver/caddy/releases/tag/v2.10.0"
         },
         {

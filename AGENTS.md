@@ -98,6 +98,8 @@ cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
   names. No real site, certificate or person is in a test.
 - `RECORD=1 cargo test --test servers record` records them again, from OpenSSL, LibreSSL and `sshd`.
   What no program of today can play is written by hand, in `tests/answers/written`.
+- A change in `rules/products` is made on the real program, with Docker, before it is in a commit:
+  `cargo test --test servers products -- --ignored --nocapture`.
 - A bug fix comes with a test that fails without it.
 - A parser of outside data never panics and has a size limit.
 - A task is done when the three commands pass, the documentation says the same as the program, and

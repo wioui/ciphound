@@ -57,7 +57,7 @@ impl Folder {
     pub fn new(name: &str) -> Self {
         let folder = env::temp_dir().join(format!("ciphound-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
-        Self(folder)
+        Self(folder.canonicalize().expect("a folder"))
     }
 
     pub fn path(&self) -> String {

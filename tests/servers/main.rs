@@ -6,6 +6,7 @@ mod damaged;
 mod fixes;
 mod lab;
 mod play;
+mod products;
 mod questions;
 mod record;
 mod saved;

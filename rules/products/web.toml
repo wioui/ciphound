@@ -98,25 +98,12 @@ then = ["haproxy -c -f /etc/haproxy/haproxy.cfg", "systemctl reload haproxy"]
 source = "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-curves"
 read = 2026-12-29
 
-# TLS 1.0 and 1.1 do not exist in Caddy 2, and its defaults are good: a line only makes them worse.
+# Go decides for it. Caddy 2 has no TLS 1.0, 1.1 and no weak cipher, and it prefers post-quantum
+# whatever the order of its list. A line only takes something away from its defaults, that are good.
 [[product]]
 name = "Caddy"
 kind = "web"
 source = "https://caddyserver.com/docs/caddyfile/directives/tls"
-read = 2026-12-29
-
-[[product.fix]]
-topics = ["ciphers"]
-say = "remove the ciphers line of the Caddyfile"
-then = ["caddy reload --config /etc/caddy/Caddyfile"]
-source = "https://caddyserver.com/docs/caddyfile/directives/tls#ciphers"
-read = 2026-12-29
-
-[[product.fix]]
-topics = ["groups"]
-say = "remove the curves line of the Caddyfile"
-then = ["caddy reload --config /etc/caddy/Caddyfile"]
-source = "https://caddyserver.com/docs/caddyfile/directives/tls#curves"
 read = 2026-12-29
 
 [[product.fix]]
@@ -128,6 +115,7 @@ read = 2026-12-29
 
 [[product.fix]]
 topics = ["upgrade"]
-say = "2.10 or later, without a curves line"
+say = "2.10 or later, and no curves line in the Caddyfile"
+then = ["caddy reload --config /etc/caddy/Caddyfile"]
 source = "https://github.com/caddyserver/caddy/releases/tag/v2.10.0"
 read = 2026-12-29
