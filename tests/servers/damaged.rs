@@ -100,7 +100,11 @@ fn no_reader_crashes() {
         dice.damage(&mut bytes, other);
         let answer = tls::read_last_answer(&bytes, Failure::Cut);
         match &answer {
-            tls::Answer::Hello(hello) => drop(certificate::chain(&hello.certificates, roots)),
+            tls::Answer::Hello(hello) => drop(certificate::chain(
+                &hello.certificates,
+                "good.example",
+                roots,
+            )),
             tls::Answer::Other(said) => assert!(is_printable(said), "{said:?}"),
             _ => {}
         }
@@ -125,7 +129,7 @@ fn no_reader_crashes() {
         let mut chain = chains[dice.roll(chains.len())].clone();
         let at = dice.roll(chain.len());
         dice.damage(&mut chain[at], other);
-        drop(certificate::chain(&chain, roots));
+        drop(certificate::chain(&chain, "good.example", roots));
     });
 }
 

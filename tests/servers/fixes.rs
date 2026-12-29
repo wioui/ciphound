@@ -52,10 +52,14 @@ fn the_worst_is_first() {
         ("tls10", "only TLS 1.0 answers, and browsers refuse it"),
         ("weak", "TLS 1.0 and TLS 1.1 are still accepted"),
         ("split", "only TLS 1.0 answers, and browsers refuse it"),
+        ("triple", "only 3DES is accepted, and browsers refuse it"),
+        ("ended", "the certificate ended"),
     ] {
         let fixes = fixes(host);
         assert!(fixes.len() > 1, "{host}");
         assert_eq!(fixes[0].title, first, "{host}");
-        assert!(fixes.is_sorted_by_key(|fix| (fix.state, fix.when)));
+        // A certificate that ends comes before what is only weak.
+        let rest = &fixes[usize::from(host == "ended")..];
+        assert!(rest.is_sorted_by_key(|fix| (fix.state, fix.when)));
     }
 }

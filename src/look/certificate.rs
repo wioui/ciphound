@@ -1,5 +1,7 @@
 //! Certificates: their keys, how they are signed, when they end, and who made them.
 
+use std::net::IpAddr;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -41,11 +43,11 @@ pub struct Chain {
     pub is_for_the_web: bool,
 }
 
-/// The certificate of the site and its authorities, or None when it cannot be read.
+/// The certificate of this host and its authorities, or None when it cannot be read.
 ///
 /// A server rarely sends the root: it comes from the public list. When two ways lead to a root, the
 /// shortest is kept, as browsers do.
-pub fn chain(sent: &[Vec<u8>], roots: &[TrustAnchor<'_>]) -> Option<Chain> {
+pub fn chain(sent: &[Vec<u8>], host: &str, roots: &[TrustAnchor<'_>]) -> Option<Chain> {
     let mut read: Vec<X509Certificate<'_>> = Vec::new();
     for (at, der) in sent.iter().take(LONGEST_CHAIN * 2).enumerate() {
         match parse_x509_certificate(der) {
@@ -55,6 +57,7 @@ pub fn chain(sent: &[Vec<u8>], roots: &[TrustAnchor<'_>]) -> Option<Chain> {
         }
     }
     let mut site = link(read.first()?);
+    site.certificate.has_wrong_name = !holds(&read[0], host);
     let mut authorities = Vec::new();
     let mut missing = None;
     let mut public = false;
@@ -99,6 +102,27 @@ fn is_for_the_web(certificate: &X509Certificate<'_>) -> bool {
             .iter()
             .any(|policy| policy.policy_id.to_id_string().starts_with("2.23.140.1.")),
         ParsedExtension::SCT(logs) => !logs.is_empty(),
+        _ => false,
+    })
+}
+
+/// `*.example.com` holds `www.example.com`, and not `a.b.example.com`: RFC 9525, section 6.3.
+fn holds(certificate: &X509Certificate<'_>, host: &str) -> bool {
+    let Ok(Some(names)) = certificate.subject_alternative_name() else {
+        // The way of twenty years ago: nothing here says that it is for someone else.
+        return true;
+    };
+    let address = host.parse::<IpAddr>().ok();
+    let mut names = names.value.general_names.iter();
+    names.any(|name| match (name, address) {
+        (GeneralName::DNSName(name), None) => match name.strip_prefix("*.") {
+            Some(parent) => host
+                .split_once('.')
+                .is_some_and(|(_, rest)| rest.eq_ignore_ascii_case(parent)),
+            None => name.eq_ignore_ascii_case(host),
+        },
+        (GeneralName::IPAddress(bytes), Some(IpAddr::V4(address))) => *bytes == address.octets(),
+        (GeneralName::IPAddress(bytes), Some(IpAddr::V6(address))) => *bytes == address.octets(),
         _ => false,
     })
 }
@@ -155,6 +179,7 @@ fn root_link(root: &TrustAnchor<'_>) -> Option<Link> {
             ends: None,
             public: true,
             is_root: true,
+            has_wrong_name: false,
         },
         key: key_of(&key),
         signed: None,
@@ -162,9 +187,11 @@ fn root_link(root: &TrustAnchor<'_>) -> Option<Link> {
 }
 
 fn link(certificate: &X509Certificate<'_>) -> Link {
-    let (mut name, owner) = name_of(certificate.subject());
-    let names = certificate.subject_alternative_name();
-    if let Ok(Some(names)) = &names
+    let subject = certificate.subject();
+    let (mut name, owner) = name_of(subject);
+    // Many certificates of today only have their names in this list.
+    if subject.iter_common_name().next().is_none()
+        && let Ok(Some(names)) = &certificate.subject_alternative_name()
         && let Some(first) = names
             .value
             .general_names
@@ -185,6 +212,7 @@ fn link(certificate: &X509Certificate<'_>) -> Link {
             ends: day(&validity.not_after),
             public: false,
             is_root: is_self_signed(certificate),
+            has_wrong_name: false,
         },
         key: key_of(certificate.public_key()),
         signed: (!is_self_signed(certificate))
@@ -384,8 +412,11 @@ mod tests {
 
     #[test]
     fn what_is_not_a_certificate_is_not_read() {
-        assert_eq!(chain(&[], &[]), None);
-        assert_eq!(chain(&[Vec::new()], &[]), None);
-        assert_eq!(chain(&[b"-----BEGIN CERTIFICATE-----".to_vec()], &[]), None);
+        assert_eq!(chain(&[], "", &[]), None);
+        assert_eq!(chain(&[Vec::new()], "", &[]), None);
+        assert_eq!(
+            chain(&[b"-----BEGIN CERTIFICATE-----".to_vec()], "", &[]),
+            None
+        );
     }
 }

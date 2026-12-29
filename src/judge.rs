@@ -287,6 +287,7 @@ mod tests {
                 ends: None,
                 public,
                 is_root,
+                has_wrong_name: false,
             });
             let answer = judge(seen, &rules).answers.remove(0);
             let names = answer.changes.into_iter().map(|change| change.who);

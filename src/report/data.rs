@@ -202,6 +202,7 @@ fn use_dict(answer: &Answer) -> Value {
             "ends": certificate.ends.map(|day| day.to_string()),
             "public": certificate.public,
             "root": certificate.is_root,
+            "wrong_name": certificate.has_wrong_name,
         })
     });
     json!({

@@ -29,6 +29,8 @@ pub const TOPICS: [&str; 11] = [
     "ssh post-quantum",
 ];
 
+/// In days. Three weeks before its end, a certificate that is renewed alone already was.
+const SOON: i64 = 21;
 const OLD_LINE: &str = "put the old line back";
 const OLD_VALUE: &str = "put the old value back";
 const OLD_VERSION: &str = "go back to the old version";
@@ -87,9 +89,15 @@ pub fn fixes(ports: &[Judged], rules: &Rules, day: Date) -> Vec<Fix> {
             }
         }
     }
-    // The worst first, then the nearest day. For the same ones, `tls` and `ssh` have an order.
-    fixes.sort_by_key(|fix| (fix.state, fix.when));
+    // What closes the site now, the worst, then the nearest day. For the same ones, `tls` and `ssh`
+    // have an order.
+    let is_soon = |fix: &Fix| matches!(fix.when, Some(When::Day(on)) if days(day, on) <= SOON);
+    fixes.sort_by_key(|fix| (!is_soon(fix), fix.state, fix.when));
     fixes
+}
+
+fn days(from: Date, to: Date) -> i64 {
+    i64::from((to - from).get_days())
 }
 
 /// The addresses that answered differently. There is only one when they are the same server.
@@ -304,6 +312,19 @@ fn is_are(count: usize) -> &'static str {
     if count == 1 { "is" } else { "are" }
 }
 
+/// It clearly refused what browsers offer, and accepts something else.
+pub fn refuses_browsers(port: &Judged, address: Option<IpAddr>) -> bool {
+    let is_visit = |answer: &&Answer| {
+        answer.found.role == Role::KeyExchange && answer.found.standing == Standing::Chosen
+    };
+    let mut doubts = port.seen.not_read.iter();
+    port.seen.service == Service::Tls
+        && !of(port, address).iter().any(is_visit)
+        && !doubts.any(|it| {
+            matches!(it.what, Subject::Visit | Subject::Tls12) && it.place.address == address
+        })
+}
+
 /// What closes the site to its visitors first, then what they do not see.
 fn tls(
     answers: &[&Answer],
@@ -330,9 +351,12 @@ fn tls(
     }
     let versions = versions(answers);
     let is_old = versions.as_ref().is_some_and(|it| it.kind == Kind::Upgrade);
+    let is_closed = refuses_browsers(port, address);
+    let mut ciphers = ciphers(answers, is_closed);
+    drafts.extend(ciphers.take_if(|_| is_closed));
     drafts.extend(versions);
     drafts.extend(certificate(answers, day));
-    drafts.extend(ciphers(answers));
+    drafts.extend(ciphers);
     // An old server needs its update first. And a client that has to send less cannot offer
     // post-quantum: the list of the server is good.
     if !is_old && !(is_cut && has_post_quantum(answers, rules)) {
@@ -376,8 +400,9 @@ fn versions(answers: &[&Answer]) -> Option<Draft> {
     })
 }
 
-/// The list of ciphers of TLS 1.2, with the key exchanges that it names.
-fn ciphers(answers: &[&Answer]) -> Option<Draft> {
+/// The list of ciphers of TLS 1.2, with the key exchanges that it names. `is_closed`: nothing else
+/// is accepted.
+fn ciphers(answers: &[&Answer], is_closed: bool) -> Option<Draft> {
     let is_in_list = |answer: &&Answer| {
         answer.state == State::Weak
             && answer.found.certificate.is_none()
@@ -410,11 +435,12 @@ fn ciphers(answers: &[&Answer]) -> Option<Draft> {
         }
         suites.push(&answer.found.written);
     }
-    let title = format!(
-        "{} {} still accepted",
-        words::a_few(&shown, 3),
-        is_are(shown.len())
-    );
+    let (some, are) = (words::a_few(&shown, 3), is_are(shown.len()));
+    let title = match (is_closed, shown.len()) {
+        (false, _) => format!("{some} {are} still accepted"),
+        (true, 1) => format!("only {some} is accepted, and browsers refuse it"),
+        (true, _) => format!("only {some} are accepted, and browsers refuse them"),
+    };
     let what = "for TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20";
     Some(Draft {
         names: names(weak.iter().copied()),
@@ -452,11 +478,10 @@ pub fn site<'a>(answers: &[&'a Answer]) -> Option<&'a Certificate> {
 
 /// Is it time to renew? What is automatic is renewed long before its last days.
 fn is_near(certificate: &Certificate, day: Date) -> bool {
-    let days = |from: Date, to: Date| i64::from((to - from).get_days());
     let (Some(begins), Some(ends)) = (certificate.begins, certificate.ends) else {
         return false;
     };
-    days(day, ends) < (days(begins, ends) / 5).min(21)
+    days(day, ends) < (days(begins, ends) / 5).min(SOON)
 }
 
 /// Something against a certificate.

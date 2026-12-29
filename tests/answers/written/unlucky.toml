@@ -1,0 +1,8 @@
+# A bad network: each question is cut the first time that it is asked, and answered the second time.
+
+host = "unlucky.example"
+
+[[port]]
+number = 443
+unlucky = true
+same_as = "versions.example"

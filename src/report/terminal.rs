@@ -571,7 +571,11 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
             }
             (Service::Tls, None) => {
                 let version = answers.iter().find(protocol);
-                version.map_or("TLS", |it| &it.found.algorithm).to_owned()
+                let version = version.map_or("TLS", |it| &it.found.algorithm);
+                match fix::refuses_browsers(port, *address) {
+                    true => format!("{version}, but it refuses a browser of today"),
+                    false => version.to_owned(),
+                }
             }
             (Service::Ssh, Some(exchange)) => format!("SSH with {}", exchange.found.written),
             (Service::Ssh, None) => format!(
@@ -586,8 +590,17 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
             text += &format!(", at {address}");
         }
         lines.push(text);
-        if fix::site(&answers).is_some_and(|site| site.is_root && !site.public) {
-            lines.push("A certificate that signs itself: browsers do not trust it".to_owned());
+        match fix::site(&answers) {
+            Some(site) if site.is_root && !site.public => {
+                lines.push("A certificate that signs itself: browsers do not trust it".to_owned());
+            }
+            Some(site) if site.has_wrong_name => {
+                let name = &site.name;
+                lines.push(format!(
+                    "The certificate is for {name}: browsers refuse it here"
+                ));
+            }
+            _ => {}
         }
     }
     let product = fix::product(&port.seen, rules);

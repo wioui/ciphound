@@ -79,6 +79,7 @@ fn what_is_weak_is_found() {
         ("null", "", "RSA-1024", "NULL", "RSA-1024 SHA-1"),
         ("anonymous", "", "DH-1024", "", "RSA-1024 SHA-1 anonymous"),
         ("ciphers", "", "DH-3072", "", "anonymous"),
+        ("triple", "TLS 1.0 TLS 1.1", "RSA-2048", "3DES", ""),
         ("rsa", "", "RSA-2048", "", ""),
         ("dh1024", "", "DH-1024", "", ""),
         ("good", "", "", "", ""),
@@ -168,6 +169,8 @@ fn a_doubt_is_said() {
         ("forgotten", "the authority of the certificate"),
         ("lost", "the IPv6 address, everything"),
         ("firewall", ""),
+        ("unlucky", ""),
+        ("triple", ""),
         ("ssh", "the size of the RSA key"),
         ("ssh-odd", ""),
     ] {
@@ -224,6 +227,37 @@ fn a_trouble_is_an_error() {
     }
 }
 
+/// Any network cuts a connection one day. The report must not depend on it.
+#[test]
+fn one_cut_changes_nothing() {
+    let titles = |host| {
+        let fixes = report(host).fixes.into_iter();
+        fixes.map(|fix| fix.title).collect::<Vec<_>>()
+    };
+    assert_eq!(titles("unlucky.example"), titles("versions.example"));
+    assert!(titles("firewall.example")[0].starts_with("something cuts the first message"));
+}
+
+#[test]
+fn a_certificate_can_be_for_another_site() {
+    for (host, expected) in [
+        ("good.example", false),
+        // "*.example"
+        ("www.example", false),
+        ("wrong.name.example", true),
+    ] {
+        let report = report(host);
+        let answers = report.ports[0].answers.iter();
+        let mut certificates = answers.filter_map(|answer| answer.found.certificate.as_ref());
+        let site = certificates.next().expect("a certificate");
+        assert_eq!(site.has_wrong_name, expected, "{host}");
+        assert!(
+            certificates.all(|it| it == site || !it.has_wrong_name),
+            "{host}"
+        );
+    }
+}
+
 /// Ordinary connections only: a few to a site, one to an SSH, and never a login.
 #[test]
 fn nothing_more_than_a_visitor_sends() {
@@ -234,8 +268,9 @@ fn nothing_more_than_a_visitor_sends() {
             let is_ssh = first.starts_with(b"SSH-");
             let most = match (address.port(), is_ssh) {
                 (22, _) => 1,
-                // The two first messages of a visitor, and six questions.
-                _ => 8,
+                // The first message of a visitor, and six questions: each one again when it was
+                // cut, and a smaller first message.
+                _ => 15,
             };
             let there = heard.iter().filter(|(other, _)| other == address);
             assert!(there.count() <= most, "{address}");

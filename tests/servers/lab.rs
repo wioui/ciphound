@@ -132,7 +132,8 @@ impl Folder {
             self.certificate("middle", key, by, chain.hash, days, &subject, authority);
             by = "middle";
         }
-        let mut names = format!("subjectAltName = DNS:{host}");
+        // The written servers borrow its certificate, under other names.
+        let mut names = format!("subjectAltName = DNS:{host}, DNS:*.example, DNS:*.edge.example");
         if chain.is_public {
             // The authorities of the public web write it when they have checked the name.
             names += "\ncertificatePolicies = 2.23.140.1.2.1";

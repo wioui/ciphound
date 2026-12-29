@@ -45,6 +45,8 @@ pub struct Port {
     pub is_lost: bool,
     /// A first message longer than this is cut.
     pub largest: Option<usize>,
+    /// Each question is cut the first time.
+    pub is_unlucky: bool,
     /// What a client of today gets. The answer is encrypted, so the handshake is played for real.
     pub visit: Option<Hello>,
     /// The first one that fits a question is the answer.
@@ -200,6 +202,7 @@ fn port(entry: &Table) -> Port {
         only: text(entry, "only").map(|only| only.parse().expect("an address")),
         is_lost: entry.get("lost").and_then(Value::as_bool) == Some(true),
         largest: number(entry, "largest"),
+        is_unlucky: entry.get("unlucky").and_then(Value::as_bool) == Some(true),
         visit: entry.get("visit").and_then(Value::as_table).map(visit),
         says,
     }
@@ -305,6 +308,7 @@ pub fn network(server: &Server) -> (Network, Heard) {
     };
     let connector = {
         let (server, heard) = (server.clone(), Arc::clone(&heard));
+        let asked = Arc::<Mutex<Vec<Question>>>::default();
         move |address: &SocketAddr, patience: Duration| {
             let port = server.ports.iter().find(|port| {
                 port.number == address.port() && port.only.is_none_or(|only| only == address.ip())
@@ -316,9 +320,16 @@ pub fn network(server: &Server) -> (Network, Heard) {
             let listener = TcpListener::bind("127.0.0.1:0")?;
             let here = listener.local_addr()?;
             let (address, host, heard) = (*address, server.host.clone(), Arc::clone(&heard));
+            let asked = Arc::clone(&asked);
             thread::spawn(move || {
                 let (mut stream, _) = listener.accept().expect("a client");
-                let first = port.answer(&mut stream, &host).unwrap_or_default();
+                let is_new = |question| {
+                    let mut asked = asked.lock().unwrap_or_else(PoisonError::into_inner);
+                    let is_new = !asked.contains(&question);
+                    asked.push(question);
+                    is_new
+                };
+                let first = port.answer(&mut stream, &host, is_new).unwrap_or_default();
                 let mut heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
                 heard.push((address, first));
             });
@@ -337,7 +348,12 @@ pub fn network(server: &Server) -> (Network, Heard) {
 
 impl Port {
     /// Serve one connection, and return what the client sent first.
-    fn answer(&self, stream: &mut TcpStream, host: &str) -> io::Result<Vec<u8>> {
+    fn answer(
+        &self,
+        stream: &mut TcpStream,
+        host: &str,
+        is_new: impl Fn(Question) -> bool,
+    ) -> io::Result<Vec<u8>> {
         if let Some(said) = self.says.iter().find(|said| said.to == Some(0)) {
             said.play(stream)?;
             return rest(stream);
@@ -347,6 +363,9 @@ impl Port {
             return Ok(first);
         }
         let question = question(&first, host);
+        if self.is_unlucky && is_new(question) {
+            return Ok(first);
+        }
         if let (Some(visit), Question::Visitor) = (&self.visit, question) {
             shake_hands(stream, &first, visit)?;
             rest(stream)?;

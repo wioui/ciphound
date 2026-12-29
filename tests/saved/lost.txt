@@ -102,7 +102,8 @@ $ ciphound lost.example --json
             "begins": "2026-12-01",
             "ends": "2027-02-26",
             "public": true,
-            "root": false
+            "root": false,
+            "wrong_name": false
           }
         },
         {
@@ -123,7 +124,8 @@ $ ciphound lost.example --json
             "begins": "2026-12-01",
             "ends": "2027-02-26",
             "public": true,
-            "root": false
+            "root": false,
+            "wrong_name": false
           }
         },
         {
@@ -144,7 +146,8 @@ $ ciphound lost.example --json
             "begins": "2015-01-01",
             "ends": "2045-01-01",
             "public": true,
-            "root": false
+            "root": false,
+            "wrong_name": false
           }
         },
         {
@@ -165,7 +168,8 @@ $ ciphound lost.example --json
             "begins": "2015-01-01",
             "ends": "2045-01-01",
             "public": true,
-            "root": false
+            "root": false,
+            "wrong_name": false
           }
         },
         {
@@ -186,7 +190,8 @@ $ ciphound lost.example --json
             "begins": null,
             "ends": null,
             "public": true,
-            "root": true
+            "root": true,
+            "wrong_name": false
           }
         },
         {

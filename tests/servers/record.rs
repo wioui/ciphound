@@ -208,7 +208,11 @@ const SITES: &[Site] = &[
             ends: "20261220",
             ..GOOD
         },
-        ..site("ended.example", "Its certificate ended", MODERN)
+        ..site(
+            "ended.example",
+            "Its certificate ended, and TLS 1.0 and TLS 1.1 are open",
+            "-min_protocol TLSv1 -cipher ECDHE+AES:@SECLEVEL=0",
+        )
     },
     Site {
         chain: Chain {
@@ -255,10 +259,22 @@ const SITES: &[Site] = &[
         "-tls1_2 -cipher ADH-AES128-SHA:ECDHE-RSA-AES128-GCM-SHA256",
     ),
     Site {
+        library: "LIBRESSL",
+        chain: Chain {
+            middle: None,
+            ..RSA
+        },
+        ..site(
+            "triple.example",
+            "It only accepts 3DES: no browser can open it",
+            "-no_tls1_3 -cipher DES-CBC3-SHA",
+        )
+    },
+    Site {
         chain: RSA,
         ..site(
             "rsa.example",
-            "Only the key exchange where the certificate encrypts: a browser cannot open it",
+            "Only the key exchange where the certificate encrypts",
             "-min_protocol TLSv1.2 -max_protocol TLSv1.2 -cipher AES128-GCM-SHA256",
         )
     },

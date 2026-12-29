@@ -1,0 +1,7 @@
+# Its certificate is for another site: "*.example" does not hold a name of two parts.
+
+host = "wrong.name.example"
+
+[[port]]
+number = 443
+same_as = "good.example"

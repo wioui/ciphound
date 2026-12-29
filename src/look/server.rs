@@ -20,6 +20,8 @@ const SITE: u16 = 443;
 const SSH: u16 = 22;
 /// Connections open at the same time, for one server.
 const AT_ONCE: usize = 3;
+/// It can be bad luck: ask again.
+const CUT: tls::Answer = tls::Answer::Failed(Failure::Cut);
 
 /// The server that somebody named.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -410,12 +412,19 @@ fn ask_tls(
         return Port::Nothing(place(host, doors[0]), Why::Name);
     };
     let visits = a_few_at_once(&doors, at_once, |door| {
-        let visit = tls::visit(network, *door, &name, true, until());
-        let is_cut = matches!(visit, tls::Answer::Failed(Failure::Cut | Failure::Silence));
-        let small = is_cut.then(|| tls::visit(network, *door, &name, false, until()));
-        match small {
-            Some(small @ tls::Answer::Hello(_)) => (small, true),
-            _ => (visit, false),
+        let visit = |is_modern| tls::visit(network, *door, &name, is_modern, until());
+        let first = visit(true);
+        if !matches!(first, CUT | tls::Answer::Failed(Failure::Silence)) {
+            return (first, false);
+        }
+        let small = visit(false);
+        if !matches!(small, tls::Answer::Hello(_)) {
+            return (first, false);
+        }
+        // Any network cuts a connection one day: only the second time is a finding.
+        match if first == CUT { visit(true) } else { first } {
+            again @ tls::Answer::Hello(_) => (again, false),
+            _ => (small, true),
         }
     });
     let mut told: Vec<(SocketAddr, Told)> = Vec::new();
@@ -443,7 +452,7 @@ fn ask_tls(
     let same = |other: &Told| {
         let short = |told: &Told| {
             let hello = told.hello()?;
-            let chain = certificate::chain(&hello.certificates, &network.roots);
+            let chain = certificate::chain(&hello.certificates, host, &network.roots);
             let place = place(host, doors[0]);
             let mut uses = hello_uses(&place, hello, Standing::Chosen, chain.as_ref());
             uses.extend(chain_uses(&place, chain?));
@@ -465,7 +474,11 @@ fn ask_tls(
         })
         .collect();
     let answers = a_few_at_once(&jobs, at_once, |(at, question)| {
-        tls::ask(network, told[*at].0, sent_name, *question, until())
+        let ask = || tls::ask(network, told[*at].0, sent_name, *question, until());
+        match ask() {
+            CUT => ask(),
+            answer => answer,
+        }
     });
     for ((at, question), answer) in jobs.iter().zip(answers) {
         let answer = answer.unwrap_or(tls::Answer::Other("a damaged answer".to_owned()));
@@ -518,7 +531,7 @@ impl Reading<'_> {
     }
 
     fn hello(&mut self, hello: &Hello, standing: Standing) {
-        let chain = certificate::chain(&hello.certificates, self.roots);
+        let chain = certificate::chain(&hello.certificates, &self.place.host, self.roots);
         for new in hello_uses(&self.place, hello, standing, chain.as_ref()) {
             let same = |old: &Use| {
                 (&old.algorithm, &old.written, old.role) == (&new.algorithm, &new.written, new.role)
@@ -628,11 +641,14 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
         reading.doubt(Subject::Visit, no_answer(&told.visit));
     }
     if let Some(answer) = answers.get(&Q::PostQuantum) {
-        // "No" counts when the same question works with the older groups, or without TLS 1.3.
+        // "No" counts when the same question works with the older groups, or without TLS 1.3. And
+        // a server that refuses all that a browser offers refuses this too.
         let control = answers.get(&Q::OlderGroups);
         let is_control = matches!(control, Some(A::Group(_)))
             || matches!((control, answers.get(&Q::Tls12)), (Some(no), Some(A::Hello(_))) if is_no(no));
-        let is_known = matches!(answer, A::Group(_) | A::Alert(70)) || is_no(answer) && is_control;
+        let is_known = matches!(answer, A::Group(_) | A::Alert(70))
+            || is_no(answer) && is_control
+            || is_no(&told.visit);
         if !is_known {
             reading.doubt(Subject::PostQuantum, no_answer(answer));
         }

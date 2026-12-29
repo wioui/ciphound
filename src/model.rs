@@ -94,7 +94,7 @@ impl fmt::Display for Place {
 /// What a person needs to know about a certificate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Certificate {
-    /// "WE1", or the first name of a site.
+    /// "WE1", "www.example.com".
     pub name: String,
     /// "Google Trust Services", or nothing.
     pub owner: String,
@@ -104,6 +104,8 @@ pub struct Certificate {
     pub public: bool,
     /// Nobody signed it, except itself.
     pub is_root: bool,
+    /// It is for other names than the one that was asked: a browser refuses it there.
+    pub has_wrong_name: bool,
 }
 
 /// What could not be read, and what to do about it.
