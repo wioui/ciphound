@@ -1,0 +1,15 @@
+# Notes that stay on the machine of their author
+/private/
+
+# Build
+target/
+dist/
+node_modules/
+.wrangler/
+.dev.vars
+LICENSE-THIRD-PARTY.txt
+
+# Systems and editors
+.DS_Store
+.idea/
+.vscode/
