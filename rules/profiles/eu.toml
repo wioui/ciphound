@@ -8,9 +8,10 @@ roles = ["protocol"]
 source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
 read = 2026-12-29
 
+# It agrees to no stream cipher, and to these suites of TLS 1.3 only: AES with GCM or CCM.
 [[rule]]
 name = "ECCG Agreed Mechanisms 3.0"
-algorithms = ["RC4", "DES"]
+algorithms = ["RC4", "DES", "ChaCha20-Poly1305"]
 roles = ["encryption"]
 source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
 read = 2026-12-29
