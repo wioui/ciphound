@@ -9,6 +9,7 @@
 //!               200 {"json": <report>, "html": "..."}
 //!               200 {"error": <error of the look>}
 //!               400 {"error": {"code": "refused", "message": "...", "next": "..."}}
+//!               503 the same, when too many looks run
 //! ```
 //!
 //! In the container of the Worker, only the Worker can reach it. On another host anybody can: then
@@ -30,8 +31,11 @@ use serde_json::{Value, json};
 const SITE: u16 = 443;
 const HEAD: usize = 8 * 1024;
 const BODY: usize = 4 * 1024;
-/// Requests at the same time: each one opens connections.
+/// Looks at the same time: each one opens connections.
 const AT_ONCE: usize = 16;
+/// Requests at the same time. The looks do not take all the room: `/health` must still answer, or
+/// the Worker thinks that the probe is dead.
+const REQUESTS: usize = 64;
 /// Reading a request, and the look after it, stay under 20 seconds together.
 const READING: Duration = Duration::from_secs(4);
 const LOOKING: Duration = Duration::from_secs(14);
@@ -42,6 +46,8 @@ struct Probe {
     rules: Rules,
     /// The secret that a look must bring, when there is one.
     key: Option<String>,
+    /// One more count for each look that runs, also when it ends in a panic.
+    looks: Arc<()>,
 }
 
 impl Probe {
@@ -67,6 +73,7 @@ fn main() -> io::Result<()> {
         key: std::env::var("PROBE_KEY")
             .ok()
             .filter(|key| !key.is_empty()),
+        looks: Arc::new(()),
     });
     eprintln!("ciphound-probe listens on {}", listener.local_addr()?);
     // One count for each thread that lives, also when it ends in a panic.
@@ -76,7 +83,7 @@ fn main() -> io::Result<()> {
             thread::sleep(Duration::from_millis(100));
             continue;
         };
-        if Arc::strong_count(&busy) > AT_ONCE {
+        if Arc::strong_count(&busy) > REQUESTS {
             continue;
         }
         let (probe, slot) = (Arc::clone(&probe), Arc::clone(&busy));
@@ -115,7 +122,7 @@ fn serve(mut stream: TcpStream, probe: &Probe) -> io::Result<()> {
                     "Send it: Authorization: Bearer, then the key",
                 ),
             ),
-            ("POST", "/look") => look(&request.body, &probe.rules),
+            ("POST", "/look") => take_turn(&request.body, probe),
             _ => (
                 "404 Not Found",
                 refused("There is nothing here", "Use POST /look"),
@@ -243,6 +250,20 @@ fn only(address: IpAddr) -> Network {
     }
 }
 
+/// A look, when there is room for one more.
+fn take_turn(body: &[u8], probe: &Probe) -> (&'static str, String) {
+    let _turn = Arc::clone(&probe.looks);
+    // The probe holds one itself.
+    if Arc::strong_count(&probe.looks) > AT_ONCE + 1 {
+        let next = "Ask again in a minute";
+        return (
+            "503 Service Unavailable",
+            refused("The probe is busy", next),
+        );
+    }
+    look(body, &probe.rules)
+}
+
 fn look(body: &[u8], rules: &Rules) -> (&'static str, String) {
     let (host, address) = match asked(body) {
         Ok(asked) => asked,
@@ -309,6 +330,22 @@ fn is_public_v6(address: Ipv6Addr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_probe_says_so_and_still_answers_health() {
+        let probe = Probe {
+            rules: Rules::load().expect("the rules"),
+            key: None,
+            looks: Arc::new(()),
+        };
+        let body = br#"{"host": "example.com", "address": "10.0.0.1"}"#;
+        assert_eq!(take_turn(body, &probe).0, "400 Bad Request");
+        let turns: Vec<_> = (0..AT_ONCE).map(|_| Arc::clone(&probe.looks)).collect();
+        assert_eq!(take_turn(body, &probe).0, "503 Service Unavailable");
+        const { assert!(REQUESTS > 2 * AT_ONCE) };
+        drop(turns);
+        assert_eq!(take_turn(body, &probe).0, "400 Bad Request");
+    }
 
     #[test]
     fn only_public_addresses() {
