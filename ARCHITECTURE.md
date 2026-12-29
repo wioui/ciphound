@@ -1,5 +1,7 @@
 # Architecture
 
+Today the program looks at one server. What is marked *later* is the design of the next steps.
+
 ## The flow
 
 ```
@@ -27,19 +29,22 @@ src/
   main.rs  cli.rs            the command line
   model.rs                   the objects below
   look/
-    server.rs                a host: chooses TLS or SSH
+    server.rs                a host: chooses TLS or SSH, and turns the answers into uses
     tls.rs  ssh.rs           the questions, and how to read the answers
-    machine.rs               the tools, services and packages of this machine
-    files/                   one file per format: nginx, ssh, openssl, terraform...
-    bom.rs                   the CBOM of another tool
-  rules.rs  judge.rs  fix.rs  memory.rs
-  report/                    terminal, data (JSON), html, cyclonedx, lock, whippet
-  clean.rs  console.rs  errors.rs  net.rs  process.rs  shell.rs
-  bin/probe.rs               the check of a server, for the website
-rules/                       the data
-tests/                       saved screens, saved answers of servers
-web/                         the website
-docs/   skills/ciphound/     documentation, and a skill for coding agents
+    certificate.rs           a chain: its keys, its signatures, its authorities
+    names.rs  bytes.rs       the names of TLS and SSH, and a reader of bytes
+    machine.rs               later: the tools, services and packages of this machine
+    files/                   later: one file per format: nginx, ssh, openssl, terraform...
+    bom.rs                   later: the CBOM of another tool
+  rules.rs  judge.rs  fix.rs
+  memory.rs                  later
+  report/                    terminal, data (JSON), whippet. Later: html, cyclonedx, lock
+  clean.rs  console.rs  errors.rs  net.rs  shell.rs
+  bin/probe.rs               later: the check of a server, for the website
+rules/                       the data. build.rs refuses a rule without its source
+tests/                       saved screens, saved answers of servers, and the programs to repair
+web/                         later: the website
+docs/   skills/ciphound/     later: documentation, and a skill for coding agents
 ```
 
 ## Objects
@@ -47,29 +52,31 @@ docs/   skills/ciphound/     documentation, and a skill for coding agents
 ```rust
 /// One use of cryptography, as it was seen.
 struct Use {
-    algorithm: Algorithm, // P-256, X25519MLKEM768, RSA-2048, TLS 1.0
-    role: Role,           // key exchange, signature, authority, encryption, hash, protocol, library
-    place: Place,         // host and port, file and line, tool of this machine, entry of a CBOM
-    standing: Standing,   // chosen, offered, written in a file, only present
-    proof: Proof,         // a connection, a line, a package version, the word of another tool
-    holder: Holder,       // who can change it: you, or a name
+    algorithm: String,  // P-256, X25519MLKEM768, RSA-2048, TLS 1.0
+    written: String,    // the name where it was seen: ecdh-sha2-nistp256
+    role: Role,         // key exchange, signature, authority, encryption, hash, protocol
+    place: Place,       // host, port, address. Later: file and line, tool, entry of a CBOM
+    standing: Standing, // chosen, offered. Later: written in a file, only present
+    certificate: Option<Certificate>, // the one that holds this key or this signature
 }
 
 /// What could not be read, and what to do about it.
-struct NotRead { place: Place, reason: Reason, next: String }
+struct NotRead { place: Place, what: Subject, reason: String, next: String }
 
-struct Answer { found: Use, state: State, changes: Vec<Change>, fix: Option<Fix> }
+/// A use, and what the rules say about it.
+struct Answer { found: Use, state: State, why: String, changes: Vec<Change>, source: Option<Source> }
 
 enum State { Weak, Stops, ReadableLater, Plan, CantTell, Fine }
 
 /// Something will be refused, and somebody said it.
-struct Change { who: String, when: When, stops: Matcher, source: Url, read: Date }
+struct Change { who: String, when: When, source: Source }
 
-enum When { Day(Date), Year(i16), NextRelease, NotSaid }
+enum When { Day(Date), NextRelease }
 
-struct Fix { kind: Kind, risk: Risk, change: Steps, undo: Steps, check: String }
+/// What to do. `holder` is who can do it, when it is not you.
+struct Fix { kind: Kind, risk: Risk, holder: Option<String>, change: Steps, undo: String }
 
-enum Kind { ChangeLine, Upgrade, Wait }
+enum Kind { ChangeLine, Upgrade, Renew, Wait }
 ```
 
 **Chosen or offered?** A server that offers post-quantum may still choose P-256: only what is chosen
@@ -79,14 +86,15 @@ counts. For what is weak today, offered is enough: "still accepts TLS 1.0".
 
 | What ciphound knows | What it gives |
 |---|---|
-| The file and the line | The new line, the undo, the check |
+| The file and the line (*later*) | The new line, the undo, the check |
 | The product and its version, from a package or an SSH greeting | The change for this version |
 | The provider, from its name or its address | The setting of this provider |
-| Only the answer of a server | What has to change, and "run `ciphound` on this server to find the line" |
+| Only the answer of a site | What has to change, with the line for nginx. `--all` adds the other products |
 
-**One change for many places.** Fixes that are the same change are joined, as in rootrex. The answer
-to `ciphound p-256` is short: "47 places, 5 changes, 6 wait for someone else". The order: weak today,
-then the nearest date, then the number of places.
+**One change for many places.** Fixes that are the same change are joined, as in rootrex. The order:
+a certificate that ended or ends in three weeks, because it closes the site, then weak today, then the
+nearest date. *Later*, the answer to `ciphound p-256` is short too: "47 places, 5 changes, 6 wait for
+someone else".
 
 ## Rules
 
@@ -98,7 +106,6 @@ TOML files in `rules/`, built into the program.
 name = "P-256"
 also = ["p256", "prime256v1", "secp256r1", "nistp256"]
 falls_to_quantum = true
-better = { key_exchange = "X25519MLKEM768" }
 source = "https://csrc.nist.gov/pubs/ir/8547/final"
 read = 2026-12-29
 
@@ -110,36 +117,39 @@ stops = { algorithm = "P-256", role = "authority", only = "public" }
 source = "https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o"
 read = 2026-12-29
 
-[[change]]
-who = "OpenSSH"
-when = "next release"
-stops = { algorithm = "diffie-hellman-*", role = "key exchange", only = "ssh client" }
-source = "https://www.openssh.org/releasenotes.html"
+# rules/products/web.toml
+[[product.fix]]
+topics = ["versions"]
+where = "in the http block of nginx.conf, instead of each ssl_protocols line"
+lines = ["ssl_protocols TLSv1.2 TLSv1.3;"]
+then = ["nginx -t", "nginx -s reload"]
+source = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols"
 read = 2026-12-29
 ```
 
 | Folder or file | Content |
 |---|---|
-| `algorithms.toml` | Names, other names, what is weak today, what a quantum computer changes. |
+| `algorithms.toml` | Names, other names, what a quantum computer breaks, what is weak today, what has to change one day. |
 | `changes.toml` | What stops, when, who said it. |
-| `products/` | OpenSSH, OpenSSL, nginx, Cloudflare, AWS and others: how to recognise them, their defaults by version, the fixes. |
-| `profiles/` | What NIST, the EU and CNSA 2.0 accept, and until when. |
+| `products/` | OpenSSH, OpenSSL, nginx, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
+| `profiles/` | *Later*: what NIST, the EU and CNSA 2.0 accept, and until when. |
 
 - A rule without `source` and `read` does not build.
 - CI warns about a rule that nobody has read again for 90 days.
+- Each change is made on the real program: see [Tests](#tests).
 - What one site supports is never a rule. It changes in days: ask again.
 
-**Dates move faster than releases.** When ciphound looks at a server, it also downloads a newer
-`changes.toml` from its website, at most once a day. The other commands never use the network. Each
-report ends with the day of its rules.
+**Dates move faster than releases.** Each report ends with the day of its rules. *Later*, when
+ciphound looks at a server, it also downloads a newer `changes.toml` from its website, at most once a
+day. The other commands never use the network.
 
 A stolen website must not put a command on a screen. So this file holds names, dates and links, never
 a sentence: the program writes it. A link is shown only when its site is already in the built-in
 rules. Fixes hold commands, and only come with the program.
 
-**Profiles** answer "what does not match these rules?". The answer names the rule and its date: "does
-not match NIST IR 8547 after 2030". It never says that a company is compliant: a program sees only a
-part of it.
+**Profiles** (*later*) answer "what does not match these rules?". The answer names the rule and its
+date: "does not match NIST IR 8547 after 2030". It never says that a company is compliant: a program
+sees only a part of it.
 
 ## Look at a server
 
@@ -160,9 +170,9 @@ accepts it.
 | 1 | What a modern client sends, with a full handshake | The version, key exchange and certificate that a visitor gets |
 | 2 | TLS 1.3, post-quantum groups only | Can it do post-quantum? Only when 1 got TLS 1.3 without it |
 | 3 | TLS 1.3, the older groups only | The control for 2: does it accept this way of asking? |
-| 4 | TLS 1.2, good suites | Is TLS 1.2 open? |
+| 4 | TLS 1.2, usual suites, the best first | Is TLS 1.2 open? What does it prefer? |
 | 5 | TLS 1.2, weak suites only | RC4, 3DES, NULL, export, anonymous |
-| 6, 7 | TLS 1.1, then 1.0 | Old versions |
+| 6, 7 | TLS 1.1, then 1.0, with a certificate and encryption | Old versions |
 
 Questions 2 and 3 need no cryptography. The list of keys (`key_share`) is empty, so the server must
 name the group that it wants in a HelloRetryRequest. On 12 large sites, 10 gave a clear answer, in
@@ -171,23 +181,31 @@ less than 100 ms for each question. The two others reset the connection.
 | Answer to 2 | Meaning |
 |---|---|
 | HelloRetryRequest with a group | The server would use this group |
-| Alert 40 or 47 | No, when question 3 got its group. If not: can't tell |
+| Alert 40 or 47 | No, when question 3 got its group, or when question 1 got a clear no too. If not: can't tell |
 | Alert 70 | No TLS 1.3, so no post-quantum |
 | Reset, silence, time out, another alert | **Can't tell.** Never "no" |
 
 - Question 1 says what a visitor gets. The others say what the server still accepts, and choose the
   fix. An old server can refuse question 1: then the others decide.
 - When question 1 got TLS 1.2, the server has no TLS 1.3, so no post-quantum.
-- When question 1 is cut, it is asked once more without ML-KEM. If that works, something on the way
-  cuts large first messages. It cuts browsers too, so it is a finding.
+- Any network cuts a connection one day. A question that is cut is asked once more, and a second cut
+  is a doubt.
+- When question 1 is cut, it is asked once more without ML-KEM. If that works, and if the first one is
+  cut again, something on the way cuts large first messages. It cuts browsers too, so it is a finding.
+- An answer names one suite: the one that the server prefers. So questions 4 to 7 do not list all that
+  it accepts. A key exchange with the RSA key of the certificate, or a Diffie-Hellman of 1024 bits, is
+  only seen when the server prefers it.
 - The handshake accepts every certificate. It reads them, and sends nothing after. An expired
-  certificate, or one of an unknown authority, is an answer and not an error.
+  certificate, one of an unknown authority, or one for another name is an answer and not an error.
 - Question 1 goes to one IPv4 and one IPv6 address. The others go to the first that answered, and to
   both when their answers differ.
 - At most three connections at once. 5 seconds for each, 15 for all. A partial result says it.
 - Behind a CDN, the answer is the CDN's. Say it: "this is Cloudflare's answer, not your server's".
 - The rule about authorities reads each authority of the chain, then its root in the public list of
   Mozilla: a server rarely sends it. A private authority is not concerned.
+- When a server forgets to send an authority of the public web, ciphound cannot read its key: `can't
+  tell`. Some visitors cannot open this site at all.
+- When only old versions answer, the update comes first: no fix about post-quantum is given.
 
 ### SSH
 
@@ -198,11 +216,12 @@ lists and leaves.
 - `sshd` counts visitors who leave without a login, and can block an address that insists. So: one
   connection for each run, never a loop.
 - The lists do not say what a client gets: SSH follows the order of the *client*. ciphound compares
-  them with the `ssh` of this machine, or with the defaults of the last OpenSSH.
+  them with the defaults of the last OpenSSH, in `rules/products/openssh.toml`. *Later*, with the
+  `ssh` of this machine.
 - The greeting can change at each connection: AWS CodeCommit puts the time in it. It is shown, never
   compared.
 
-## Look at this machine
+## Look at this machine (later)
 
 **The tools: ask them, do not guess.** Two tools of the same version can choose differently, because
 of a setting. ciphound opens a port on `127.0.0.1`, starts the tool, lets it connect, reads what it
@@ -236,7 +255,7 @@ versions, so an old number is not a flaw: say "no post-quantum by default", neve
 
 Without root, a part is not visible. The report counts what it could not read.
 
-## Look at a folder
+## Look at a folder (later)
 
 Recent software chooses post-quantum by itself. What holds it back is often one old line. So the
 settings come first, and the code second.
@@ -268,7 +287,7 @@ type and size of a key, the algorithm of a token.
 | Tests, copies of libraries | Shown apart, never fails CI |
 | The size is not on the line | `can't tell` |
 
-## CBOM
+## CBOM (later)
 
 **Read.** CycloneDX 1.6 and 1.7 from CBOMkit, cdxgen, Trivy and others. Each entry becomes a use
 whose proof is "said by another tool". Then the same judge gives dates and fixes. The tests use files
@@ -291,11 +310,11 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 | Change | How it is tried |
 |---|---|
 | The next `ssh` of OpenSSH | Take the old Diffie-Hellman out of the lists. Is something left? |
-| The next `sshd` of OpenSSH | The same, with the lists of the clients of this machine |
+| The next `sshd` of OpenSSH (*later*) | The same, with the lists of the clients of this machine |
 | Chrome, Edge and Apple on 15 March 2027 | Is there a P-256 authority in the chain? |
 | The end of a certificate or a version | Its date |
 
-`ciphound without p-256` uses the same code, with a change of your own.
+`ciphound without p-256` (*later*) uses the same code, with a change of your own.
 
 | Place | How |
 |---|---|
@@ -305,7 +324,7 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 
 The answer is "still works, with X25519MLKEM768", "stops", or `can't tell`.
 
-## Memory
+## Memory (later)
 
 One JSON file for each place, in `~/.local/share/ciphound`. Only the user can read them.
 
@@ -314,7 +333,7 @@ One JSON file for each place, in `~/.local/share/ciphound`. Only the user can re
 - An old look is shown with its age.
 - `ciphound forget` erases it. In CI, nothing is kept.
 
-## cbom.lock
+## cbom.lock (later)
 
 A project says in git which cryptography it uses. A pull request that changes it shows it.
 
@@ -340,7 +359,7 @@ file = "deploy/nginx.conf"
 - `ciphound lock --check` fails when a use is not in the file, or when `until` is over. It names the
   line. When a use is gone, it only says so.
 
-## The website
+## The website (later)
 
 Type the name of a site, get the same answer as the program.
 
@@ -378,15 +397,32 @@ browser ─► Worker (Rust) ─► container (src/bin/probe.rs) ─► site:443
 | A private key next to a certificate | Only the certificate blocks are kept. The key is never decoded |
 | The website used to scan others | One port, public addresses, limits, saved results |
 
+## Tests
+
+No test of `cargo test` needs the network, or another program.
+
+| What | How |
+|---|---|
+| The answers of servers | `tests/answers/recorded` holds what OpenSSL, LibreSSL and `sshd` said to ciphound, with invented names. `written` holds what no program of today can play: a cut, a silence, rubbish. |
+| Question 1 | Its answer is encrypted, so a small TLS server inside the test plays it. |
+| The screens | `tests/saved` holds what ciphound prints for each server. |
+| Damaged answers | 100,000 damaged copies of the recorded answers. No reader may crash. |
+| Each fix | The same server before and after the change: found, then not found. |
+| Each line and command of `rules/products` | Typed in a container, on the real nginx, Apache, HAProxy, Caddy and OpenSSH. It needs Docker: `cargo test --test servers products -- --ignored`. |
+
 ## Dependencies
 
 | Need | Choice |
 |---|---|
-| Command line, JSON, TOML, dates, downloads | `clap`, `serde_json`, `toml`, `jiff`, `ureq`, as in rootrex |
-| In the parts that come from rootrex | `regex`, `unicode-general-category`, `indexmap`, `tempfile` |
-| The full handshake of question 1 | `rustls` with `aws-lc-rs`, which has ML-KEM. `ureq` uses the same |
+| Command line, JSON, TOML, dates | `clap`, `serde_json`, `toml`, `jiff`, as in rootrex |
+| Clean text on a terminal, as in rootrex | `unicode-general-category` |
+| The full handshake of question 1 | `rustls` with `aws-lc-rs`, which has ML-KEM |
 | Public authorities | `webpki-roots`, the list of Mozilla |
 | Certificates | `x509-parser` |
+
+| Later | Choice |
+|---|---|
+| Downloads | `ureq`, with the same `rustls` |
 | Ports of this machine | `procfs` on Linux, `listeners` on a Mac |
 | Code | `ast-grep-core`, with only the languages in use. Version pinned: it changes often |
 | CBOM | Our own small types, checked with the official schema |

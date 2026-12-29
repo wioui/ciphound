@@ -45,3 +45,20 @@ jobs:
       - run: cargo test --locked --test servers products -- --ignored --nocapture
         env:
           OPENSSL: openssl
+
+  # A source that nobody has read again for 90 days: a warning on its line, never a failure.
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          grep -rn '^read = ' rules | awk -v limit="$(date -d '90 days ago' +%F)" '
+            $NF < limit {
+              split($1, at, ":")
+              print "::warning file=" at[1] ",line=" at[2] "::nobody has read this source again since " $NF
+            }'
