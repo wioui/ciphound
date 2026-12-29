@@ -400,6 +400,72 @@ pub fn ask(
     }
 }
 
+/// Question 2 with other groups: which one of these would the server use?
+pub fn ask_groups(
+    network: &Network,
+    address: SocketAddr,
+    name: Option<&str>,
+    groups: &[u16],
+    until: Instant,
+) -> Answer {
+    let mut extensions = Vec::new();
+    if let Some(name) = name {
+        let name = [&[0][..], &sized(name.as_bytes())].concat();
+        extensions.extend(extension(0, &sized(&name)));
+    }
+    extensions.extend(extension(10, &sized(&numbers(groups.iter().copied()))));
+    extensions.extend(extension(13, &sized(&numbers(SIGNATURES))));
+    extensions.extend(extension(43, &[2, 3, 4]));
+    extensions.extend(extension(45, &[1, 1]));
+    extensions.extend(extension(51, &sized(&[])));
+    let random = random();
+    let (random, session) = random.split_at(32);
+    let suites = numbers(names::TLS13_SUITES.iter().map(|(number, _)| *number));
+    let start = [
+        &[3, 3][..],
+        random,
+        &[session.len() as u8],
+        session,
+        &sized(&suites),
+        &[1, 0],
+    ]
+    .concat();
+    // The same padding as in `client_hello`.
+    let size = 4 + start.len() + 2 + extensions.len();
+    if (256..512).contains(&size) {
+        extensions.extend(extension(21, &vec![0; (512 - size).saturating_sub(4)]));
+    }
+    let body = [start, sized(&extensions)].concat();
+    let size = (body.len() as u32).to_be_bytes();
+    let message = [&[1][..], &size[1..], &body].concat();
+    let hello = [&[22, 3, 1][..], &sized(&message)].concat();
+
+    let mut connection = match network.open(address, until) {
+        Ok(connection) => connection,
+        Err(error) => return Answer::NotOpen(Failure::from(&error)),
+    };
+    let mut bytes = Vec::new();
+    if let Err(error) = connection.write_all(&hello) {
+        return Answer::Failed(Failure::from(&error));
+    }
+    let mut buffer = [0; 4096];
+    loop {
+        let failure = match connection.read(&mut buffer) {
+            Ok(0) => Failure::Cut,
+            Ok(size) => {
+                bytes.extend(&buffer[..size]);
+                match read_answer(&bytes) {
+                    Some(answer) => return answer,
+                    None => continue,
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => Failure::from(&error),
+        };
+        return read_last_answer(&bytes, failure);
+    }
+}
+
 // --- question 1 ----------------------------------------------------------------------------------
 
 /// Keeps the certificates that a server sends, whatever they are.
