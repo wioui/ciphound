@@ -9,7 +9,7 @@ use crate::report;
 /// `record.rs` reads these lines in the rules.
 const CHANGES: &str = "
     versions         | versions     | versions-changed   | TLS 1.0 and TLS 1.1 are still
-    ciphers          | ciphers      | ciphers-changed    | a connection without a certificate and
+    ciphers          | ciphers      | ciphers-changed    | a connection without a certificate is
     groups           | groups       | groups-changed     | TLS uses X25519, although it can do
     upgrade          | classic      | good               | TLS uses X25519, and has no post-quantum
     tls13            | tls12        | tls12-changed      | TLS uses X25519. Without TLS 1.3
@@ -55,9 +55,13 @@ fn a_good_first_choice_hides_nothing() {
         ),
         ("dh-also", "the key exchange DH-1024 is still accepted"),
         (
+            "dh2048-also",
+            "old clients can still use the key exchange DH-2048",
+        ),
+        (
             "ciphers",
-            "a connection without a certificate and the key exchange DH-2048 are still accepted; \
-             old clients can still use the key exchange RSA-2048",
+            "a connection without a certificate is still accepted; \
+             old clients can still use the key exchanges RSA-2048 and DH-2048",
         ),
     ] {
         let found = fixes(before);
@@ -67,12 +71,13 @@ fn a_good_first_choice_hides_nothing() {
     assert_eq!(fixes("rsa-also-changed"), []);
 }
 
-/// The key exchange RSA is an alarm when somebody gets it today: not when every browser of today gets
-/// another one, and the key is long enough. What is weak next to it stays weak.
+/// An old key exchange, RSA or Diffie-Hellman, is an alarm when somebody gets it today: not when every
+/// browser of today gets another one, and the key is long enough. What is weak next to it stays weak.
 #[test]
 fn only_what_old_clients_get_is_softer() {
     for (host, state, title) in [
         ("rsa-also", State::ReadableLater, "old clients can still"),
+        ("dh2048-also", State::ReadableLater, "old clients can still"),
         // It was chosen, or a browser can get it, or the key is too short.
         ("rsa", State::Weak, "the key exchange RSA-2048 is still"),
         (
@@ -95,9 +100,11 @@ fn only_what_old_clients_get_is_softer() {
         assert_eq!(fix.map(|fix| fix.state), Some(state), "{host}: {found:?}");
     }
     // `--fail-on weak` and `--fail-on stops` read the worst state, and no longer fail for it.
-    let report = report("rsa-also.example");
-    let states = report.ports[0].answers.iter().map(|answer| answer.state);
-    assert_eq!(states.min(), Some(State::ReadableLater));
+    for host in ["rsa-also", "dh2048-also"] {
+        let report = report(&format!("{host}.example"));
+        let states = report.ports[0].answers.iter().map(|answer| answer.state);
+        assert_eq!(states.min(), Some(State::ReadableLater), "{host}");
+    }
 }
 
 /// The free way is first, and it says who is refused. It is a choice.

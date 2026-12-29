@@ -18,7 +18,7 @@ Each use of cryptography gets one state. This is the order, from the worst.
 
 **Chosen or offered?** A server can offer many things and choose one. The screen marks what a
 real connection got with `(chosen)`. For `readable later`, what is chosen counts, with one more
-thing: [the key exchange RSA of old clients](#readable-later). For `weak today`, offered is enough:
+thing: [the key exchanges of old clients](#readable-later). For `weak today`, offered is enough:
 "TLS 1.0 is still accepted".
 
 SSH follows the order of the client. So for an SSH server, `(chosen)` is what the `ssh` of OpenSSH
@@ -79,22 +79,30 @@ breaks them today. But what is recorded today can be read later, with a large qu
 chooses it by itself, so the fix is often an update, or one old line to remove. It counts most
 for what must stay secret for years.
 
-**The key exchange RSA of old clients.** A server can give a good key exchange to every browser of
-today, and still accept the one of TLS 1.2 where the key of the certificate encrypts. Then only old
-clients use it, and the title says so:
+**The key exchanges of old clients.** A server can give a good key exchange to every browser of
+today, and still accept two old ones of TLS 1.2: RSA, where the key of the certificate encrypts, and
+the old Diffie-Hellman, `TLS_DHE_*`. Then only old clients use them, and the title says so:
 
 ```
   1  readable later: old clients can still use the key exchange        test it
      RSA-2048
 ```
 
-The standard forbids it since 2026: who gets the key of the server can read what these clients sent
-before. It is `weak today`, and not only `readable later`, when:
+[The standard](https://www.rfc-editor.org/rfc/rfc10015.html) forbids both since 2026, and not for the
+same reason. With RSA, who gets the key of the server can read what these clients sent before. With
+the old Diffie-Hellman, each connection has its own key, so the key of the server does not open the
+past. But a large quantum computer can read what is recorded today.
 
-- a real connection got it, or a browser could: TLS 1.3 is off, and nothing shows that the server
-  prefers ECDHE;
-- the key has less than 2048 bits, or ciphound does not know its size;
-- it is in a file: nothing there shows what a connection gets.
+Each one is `weak today`, and not only `readable later`, when:
+
+- a real connection got it;
+- TLS 1.3 is off, and nothing shows that the server prefers ECDHE;
+- the key of RSA, or the prime of Diffie-Hellman, has less than 2048 bits, or ciphound does not know
+  its size;
+- it is in a file or in code: nothing there shows what a connection gets.
+
+A Diffie-Hellman without a key for each connection, `TLS_DH_*`, is always `weak today`: it is static,
+or nothing proves who the server is. SSH has its own rules, and nothing changes for it.
 
 ### to plan
 

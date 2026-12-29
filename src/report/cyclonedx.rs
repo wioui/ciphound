@@ -332,7 +332,7 @@ pub mod tests {
             place: place.clone(),
             greeting: None,
             cuts_browsers: Vec::new(),
-            rsa_for_browsers: Vec::new(),
+            prefers_old: Vec::new(),
             uses: Vec::new(),
             not_read: Vec::new(),
         };

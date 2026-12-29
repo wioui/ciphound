@@ -286,7 +286,7 @@ fn read_ssh(place: Place, answer: ssh::Answer) -> Port {
         place,
         greeting: Some(greeting),
         cuts_browsers: Vec::new(),
-        rsa_for_browsers: Vec::new(),
+        prefers_old: Vec::new(),
         uses,
         not_read: not_read.into_iter().collect(),
     }))
@@ -510,7 +510,7 @@ fn ask_tls(
         match read_tls(other.clone(), answers, &network.roots) {
             Port::Seen(found) if differs => {
                 seen.cuts_browsers.extend(found.cuts_browsers);
-                seen.rsa_for_browsers.extend(found.rsa_for_browsers);
+                seen.prefers_old.extend(found.prefers_old);
                 seen.uses.extend(found.uses);
                 seen.not_read.extend(found.not_read);
             }
@@ -703,10 +703,10 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
         let reason = "it was not sent, or not readable".to_owned();
         reading.doubt(Subject::Certificate, reason);
     }
-    // Question 1 does not offer RSA, and a browser can, after ECDHE. Question 4 offers both, and the
-    // old Diffie-Hellman too, that a browser does not have: this answer hides what a browser gets.
+    // Question 1 does not offer the old key exchanges, and question 4 does, after ECDHE. A browser can
+    // offer RSA, and not the old Diffie-Hellman: this answer then hides what a browser gets.
     let is_tls12 = told.hello().is_some_and(|hello| hello.version == 0x0303);
-    let has_better = matches!(answers.get(&Q::Tls12), Some(A::Hello(hello))
+    let prefers_curve = matches!(answers.get(&Q::Tls12), Some(A::Hello(hello))
         if names::suite(hello.suite).is_some_and(|suite| names::agreement(suite) == Agreement::Curve));
     let here = |is_it: bool| is_it.then_some(reading.place.address);
     Port::Seen(Box::new(Seen {
@@ -716,7 +716,7 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
         service: Service::Tls,
         greeting: None,
         cuts_browsers: here(told.cuts_browsers).into_iter().collect(),
-        rsa_for_browsers: here(is_tls12 && !has_better).into_iter().collect(),
+        prefers_old: here(is_tls12 && !prefers_curve).into_iter().collect(),
         place: reading.place,
         uses: reading.uses,
         not_read: reading.not_read,

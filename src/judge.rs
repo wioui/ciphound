@@ -15,7 +15,12 @@ pub const TERRAPIN: &str = "Terrapin";
 pub const LARGE_MESSAGE: &str = "large first message";
 
 const READABLE_LATER: &str = "What is recorded today can be read with a large quantum computer.";
+const OWN_KEY: &str =
+    "Each connection has its own key, so the key of the server does not open the past.";
 const NO_BROWSER: &str = "A browser of today does not use it here.";
+/// The old Diffie-Hellman with a key for each connection. The one without, `TLS_DH_*`, is static or
+/// anonymous.
+const EPHEMERAL: &str = "TLS_DHE_";
 const PLAN: &str = "A large quantum computer breaks it. Nothing refuses it yet.";
 const UNKNOWN: &str = "ciphound does not know this name.";
 
@@ -105,7 +110,10 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
     };
     if let Some(claim) = rules.weak.iter().find(is_about) {
         if is_for_old_clients(&found, size, seen) {
-            let why = format!("{} {NO_BROWSER}", claim.why);
+            let why = match found.written.starts_with(EPHEMERAL) {
+                true => format!("{} {OWN_KEY} {READABLE_LATER} {NO_BROWSER}", claim.why),
+                false => format!("{} {NO_BROWSER}", claim.why),
+            };
             return is(State::ReadableLater, &why, Some(&claim.source));
         }
         return is(State::Weak, &claim.why, Some(&claim.source));
@@ -147,15 +155,19 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
     is(State::Fine, "", Some(&known.source))
 }
 
-/// The key exchange RSA, on a server where every client of today gets another one. Only the
-/// connections of an old client can be read later, with the key of the server.
+/// An old key exchange of TLS 1.2, RSA or Diffie-Hellman, on a server where every client of today gets
+/// another one. Only the connections of an old client can be read later.
 ///
-/// A doubt is enough for "no": a key of an unknown size, and a server that can give it to a browser.
+/// A doubt is enough for "no": a key or a prime of an unknown size, and a server that does not show
+/// what it prefers.
 fn is_for_old_clients(found: &Use, size: Option<usize>, seen: &Seen) -> bool {
     let address = found.place.address;
-    // An export suite makes a small key of its own.
-    let is_rsa =
-        found.written.starts_with("TLS_RSA_WITH_") && size.is_some_and(|size| size >= 2048);
+    // An export suite of RSA makes a small key of its own, and its name is not here. For
+    // Diffie-Hellman, the size is the one of the prime that the server sent.
+    let is_old = ["TLS_RSA_WITH_", EPHEMERAL]
+        .iter()
+        .any(|start| found.written.starts_with(start));
+    let is_long = size.is_some_and(|size| size >= 2048);
     let is_better = |other: &Use| {
         other.role == Role::KeyExchange
             && other.standing == Standing::Chosen
@@ -166,9 +178,10 @@ fn is_for_old_clients(found: &Use, size: Option<usize>, seen: &Seen) -> bool {
     seen.origin == Origin::Server
         && found.role == Role::KeyExchange
         && found.standing == Standing::Offered
-        && is_rsa
+        && is_old
+        && is_long
         && seen.uses.iter().any(is_better)
-        && !seen.rsa_for_browsers.contains(&address)
+        && !seen.prefers_old.contains(&address)
 }
 
 /// ChaCha20, or CBC with one kind of hash, when the server does not count its messages from the
@@ -246,7 +259,7 @@ mod tests {
             place,
             greeting: None,
             cuts_browsers: Vec::new(),
-            rsa_for_browsers: Vec::new(),
+            prefers_old: Vec::new(),
             not_read: Vec::new(),
         }
     }
@@ -324,57 +337,77 @@ mod tests {
     }
 
     #[test]
-    fn rsa_is_softer_when_only_old_clients_get_it() {
+    fn an_old_key_exchange_is_softer_when_only_old_clients_get_it() {
         use Role::KeyExchange;
         type Edit<'a> = &'a dyn Fn(&mut Seen);
-        let rsa = |change: Edit| {
+        let first = |(algorithm, written): (&str, &str), change: Edit| {
             let mut seen = seen(
                 Service::Tls,
                 &[
-                    ("RSA-2048", KeyExchange, "TLS_RSA_WITH_AES_128_GCM_SHA256"),
+                    (algorithm, KeyExchange, written),
                     ("X25519MLKEM768", KeyExchange, "X25519MLKEM768"),
                 ],
             );
             seen.uses[1].standing = Standing::Chosen;
             change(&mut seen);
-            states(seen)[0].1
+            let rules = Rules::load().expect("rules");
+            let answer = judge(seen, &rules).answers.remove(0);
+            (answer.state, answer.why)
         };
+        let rsa = ("RSA-2048", "TLS_RSA_WITH_AES_128_GCM_SHA256");
+        let dh = ("DH-2048", "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256");
         let curve = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
-        assert_eq!(rsa(&|_| {}), State::ReadableLater);
-        assert_eq!(
-            rsa(&|seen| curve.clone_into(&mut seen.uses[1].written)),
-            State::ReadableLater
-        );
         let other = Some(IpAddr::from([192, 0, 2, 1]));
-        let changes: [(&str, Edit); 9] = [
+        let changes: [(&str, Edit); 6] = [
             ("chosen", &|seen| seen.uses[0].standing = Standing::Chosen),
             ("nothing else chosen", &|seen| {
                 seen.uses[1].standing = Standing::Offered;
             }),
-            ("a short key", &|seen| {
-                "RSA-1024".clone_into(&mut seen.uses[0].algorithm);
-            }),
-            ("a key of an unknown size", &|seen| {
-                "RSA".clone_into(&mut seen.uses[0].algorithm);
-            }),
-            ("an export suite", &|seen| {
-                "TLS_RSA_EXPORT_WITH_RC4_40_MD5".clone_into(&mut seen.uses[0].written);
-            }),
-            // Browsers do not have it: they can get RSA.
+            // Browsers do not have it: nobody knows what they get.
             ("the old Diffie-Hellman is chosen", &|seen| {
-                "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256".clone_into(&mut seen.uses[1].written);
+                "TLS_DHE_RSA_WITH_AES_256_GCM_SHA384".clone_into(&mut seen.uses[1].written);
             }),
             ("another address", &|seen| {
                 seen.uses[1].place.address = other;
             }),
-            ("a browser can get it", &|seen| {
-                seen.rsa_for_browsers.push(None);
+            ("the server prefers an old one", &|seen| {
+                seen.prefers_old.push(None);
             }),
             ("a file", &|seen| seen.origin = Origin::File),
         ];
-        for (what, change) in changes {
-            assert_eq!(rsa(change), State::Weak, "{what}");
+        for old in [rsa, dh] {
+            assert_eq!(first(old, &|_| {}).0, State::ReadableLater, "{old:?}");
+            let with_curve = first(old, &|seen| curve.clone_into(&mut seen.uses[1].written));
+            assert_eq!(with_curve.0, State::ReadableLater, "{old:?}");
+            for (what, change) in changes {
+                assert_eq!(first(old, change).0, State::Weak, "{old:?}: {what}");
+            }
         }
+        for (what, old) in [
+            ("a short key", ("RSA-1024", rsa.1)),
+            ("a key of an unknown size", ("RSA", rsa.1)),
+            (
+                "an export suite",
+                ("RSA-2048", "TLS_RSA_EXPORT_WITH_RC4_40_MD5"),
+            ),
+            ("a short prime", ("DH-2047", dh.1)),
+            ("a prime that was not read", ("DH", dh.1)),
+            ("static", ("static DH", "TLS_DH_RSA_WITH_3DES_EDE_CBC_SHA")),
+            ("static", ("DH-2048", "TLS_DH_RSA_WITH_AES_128_CBC_SHA")),
+            ("anonymous", ("DH-2048", "TLS_DH_anon_WITH_AES_128_CBC_SHA")),
+        ] {
+            assert_eq!(first(old, &|_| {}).0, State::Weak, "{what}");
+        }
+
+        // Only with RSA does the key of the server open the past.
+        let past = "who gets the key of the server can read the past";
+        assert!(first(rsa, &|_| {}).1.contains(past));
+        let why = first(dh, &|_| {}).1;
+        assert!(!why.contains(past), "{why}");
+        assert!(
+            why.contains(OWN_KEY) && why.contains(READABLE_LATER),
+            "{why}"
+        );
     }
 
     #[test]

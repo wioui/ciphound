@@ -589,7 +589,7 @@ mod tests {
                     place: crate::model::Place::file("a.example", 0),
                     greeting: None,
                     cuts_browsers: Vec::new(),
-                    rsa_for_browsers: Vec::new(),
+                    prefers_old: Vec::new(),
                     uses: Vec::new(),
                     not_read: vec![NotRead {
                         place: crate::model::Place::file("a.example", 0),

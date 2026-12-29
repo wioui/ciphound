@@ -28,6 +28,9 @@ ciphound ./deploy --fail-on weak
 | 2 | An error: a wrong option, a server that does not answer at all, a file that cannot be read. |
 
 - Without `--fail-on`, the exit code is 0 whatever the answer.
+- `--fail-on weak` and `--fail-on stops` let pass what only old clients still get from a server: the key
+  exchange RSA and the old Diffie-Hellman of TLS 1.2, when every client of today gets a better one.
+  They are [readable later](words.md#readable-later). `--fail-on readable-later` fails for them.
 - A doubt is never counted as fine: only `--fail-on any` fails for it, and the report always shows
   it.
 - `ciphound without rsa ./code --fail-on stops` gives 1 when something stops without RSA.

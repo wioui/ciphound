@@ -236,7 +236,7 @@ mod tests {
             place: Place::file(file, 0),
             greeting: None,
             cuts_browsers: Vec::new(),
-            rsa_for_browsers: Vec::new(),
+            prefers_old: Vec::new(),
             uses: vec![Use {
                 algorithm: algorithm.to_owned(),
                 written: algorithm.to_owned(),

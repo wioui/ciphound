@@ -325,6 +325,14 @@ const SITES: &[Site] = &[
     Site {
         chain: RSA,
         ..site(
+            "dh2048-also.example",
+            "It prefers a good key exchange, and still accepts Diffie-Hellman with a prime of 2048 bits",
+            "-min_protocol TLSv1.2 -cipher ECDHE+AESGCM:DHE-RSA-AES128-GCM-SHA256",
+        )
+    },
+    Site {
+        chain: RSA,
+        ..site(
             "dh1024.example",
             "It prefers Diffie-Hellman, with a prime of 1024 bits",
             "-min_protocol TLSv1.2 -max_protocol TLSv1.2 -serverpref -dhparam dh1024.pem -cipher \

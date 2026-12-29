@@ -237,8 +237,8 @@ has text and `--json`: `--html`, `--cbom`, `--all` and `--profile` change nothin
 | `readable-later` | one of these, or readable later |
 | `any` | one of these, to plan or can't tell. Also when something that counts was not read. |
 
-The key exchange RSA that only old clients still use is
-[readable later](words.md#readable-later): `weak` and `stops` do not fail for it.
+The key exchange RSA and the old Diffie-Hellman, where only old clients still use them, are
+[readable later](words.md#readable-later): `weak` and `stops` do not fail for them.
 
 ## Exit codes
 

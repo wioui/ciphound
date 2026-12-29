@@ -79,13 +79,14 @@ fn what_is_weak_is_found() {
         ("null", "", "RSA-1024", "NULL", "RSA-1024 SHA-1"),
         ("anonymous", "", "DH-1024", "", "RSA-1024 SHA-1 anonymous"),
         // Browsers get another key exchange than RSA from the first two, and can get it from the third.
-        ("ciphers", "", "DH-2048 DH-3072", "", "anonymous"),
+        ("ciphers", "", "DH-3072", "", "anonymous"),
         ("rsa-also", "", "", "", ""),
         ("rsa-first", "", "RSA-2048", "", ""),
         // It said Diffie-Hellman to the client that offers all: a browser has no such thing, and nobody
         // knows what it gets.
         ("dh-first", "", "DH-2048 RSA-2048", "", ""),
         ("dh-also", "", "DH-1024", "", ""),
+        ("dh2048-also", "", "", "", ""),
         ("triple", "TLS 1.0 TLS 1.1", "RSA-2048", "3DES", ""),
         ("rsa", "", "RSA-2048", "", ""),
         ("dh1024", "", "DH-1024", "", ""),
@@ -111,11 +112,24 @@ fn what_is_weak_is_found() {
         );
         // The JSON and the screens say the same: a softer state still says why.
         for answer in report.ports.iter().flat_map(|port| &port.answers) {
-            let is_rsa = answer.found.written.starts_with("TLS_RSA_WITH_");
+            let written = answer.found.written.as_str();
+            let is_rsa = written.starts_with("TLS_RSA_WITH_");
+            let is_old = is_rsa || written.starts_with("TLS_DHE_");
             let is_exchange = answer.found.role == KeyExchange;
-            if is_rsa && is_exchange && answer.state == State::ReadableLater {
-                assert!(["ciphers", "rsa-also"].contains(&host), "{host}");
-                assert!(answer.why.contains("The standard forbids it since 2026"));
+            if is_old && is_exchange && answer.state == State::ReadableLater {
+                let (hosts, says) = match is_rsa {
+                    true => (
+                        ["ciphers", "rsa-also"],
+                        "the key of the server can read the past",
+                    ),
+                    false => (
+                        ["ciphers", "dh2048-also"],
+                        "Each connection has its own key",
+                    ),
+                };
+                assert!(hosts.contains(&host), "{host}");
+                assert!(answer.why.starts_with("The standard forbids it"));
+                assert!(answer.why.contains(says), "{}", answer.why);
                 assert!(
                     answer
                         .why

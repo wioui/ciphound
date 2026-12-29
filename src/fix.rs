@@ -541,7 +541,8 @@ fn ciphers(answers: &[&Answer], is_closed: bool) -> Option<Draft> {
     })
 }
 
-/// The key exchange that `judge` does not call weak, because no browser of today uses it here.
+/// The old key exchanges, RSA and Diffie-Hellman, that `judge` does not call weak, because no browser
+/// of today uses them here.
 fn for_old_clients<'a>(answers: &[&'a Answer]) -> impl Iterator<Item = &'a Answer> {
     answers.iter().copied().filter(|answer| {
         answer.found.role == Role::KeyExchange

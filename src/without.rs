@@ -804,7 +804,7 @@ mod tests {
             place,
             greeting: None,
             cuts_browsers: Vec::new(),
-            rsa_for_browsers: Vec::new(),
+            prefers_old: Vec::new(),
             uses,
             not_read: Vec::new(),
         };
