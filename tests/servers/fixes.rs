@@ -9,7 +9,7 @@ use crate::report;
 /// `record.rs` reads these lines in the rules.
 const CHANGES: &str = "
     versions         | versions     | versions-changed   | TLS 1.0 and TLS 1.1 are still
-    ciphers          | ciphers      | ciphers-changed    | a connection without a certificate is
+    ciphers          | ciphers      | ciphers-changed    | a connection without a certificate and
     groups           | groups       | groups-changed     | TLS uses X25519, although it can do
     upgrade          | classic      | good               | TLS uses X25519, and has no post-quantum
     tls13            | tls12        | tls12-changed      | TLS uses X25519. Without TLS 1.3
@@ -42,6 +42,26 @@ fn a_change_repairs_what_it_says() {
         topics.push(topic);
     }
     assert_eq!(topics, TOPICS);
+}
+
+/// A server names the one suite that it prefers. What it accepts behind a good first choice is
+/// found too.
+#[test]
+fn a_good_first_choice_hides_nothing() {
+    for (before, title) in [
+        ("rsa-also", "the key exchange RSA-2048 is still accepted"),
+        ("dh-also", "the key exchange DH-1024 is still accepted"),
+        (
+            "ciphers",
+            "a connection without a certificate and the key exchanges RSA-2048 and DH-2048 are \
+             still accepted",
+        ),
+    ] {
+        let found = fixes(before);
+        assert_eq!(found.len(), 1, "{before}: {found:?}");
+        assert_eq!(found[0].title, title, "{before}");
+    }
+    assert_eq!(fixes("rsa-also-changed"), []);
 }
 
 /// What to say first is what closes the door to visitors.

@@ -278,6 +278,33 @@ const SITES: &[Site] = &[
             "-min_protocol TLSv1.2 -max_protocol TLSv1.2 -cipher AES128-GCM-SHA256",
         )
     },
+    // What a good first choice hides.
+    Site {
+        chain: RSA,
+        ..site(
+            "rsa-also.example",
+            "It prefers a good key exchange, and still accepts the one where the certificate encrypts",
+            "-min_protocol TLSv1.2 -cipher ECDHE+AESGCM:AES128-GCM-SHA256",
+        )
+    },
+    Site {
+        chain: RSA,
+        changed: &["ciphers"],
+        ..site(
+            "rsa-also-changed.example",
+            "The same one, after the change",
+            "-min_protocol TLSv1.2 -cipher ECDHE+AESGCM:AES128-GCM-SHA256",
+        )
+    },
+    Site {
+        chain: RSA,
+        ..site(
+            "dh-also.example",
+            "The same, with the old Diffie-Hellman and a prime of 1024 bits",
+            "-min_protocol TLSv1.2 -dhparam dh1024.pem -cipher \
+             ECDHE+AESGCM:DHE-RSA-AES128-GCM-SHA256:@SECLEVEL=0",
+        )
+    },
     Site {
         chain: RSA,
         ..site(
@@ -504,6 +531,8 @@ fn record_site(site: &Site, folder: &Folder) -> String {
         Question::WeakSuites,
         Question::Tls11,
         Question::Tls10,
+        Question::RsaExchange,
+        Question::FiniteField,
     ] {
         let hello = tls::client_hello(question, Some(site.host), &random());
         let is_done = |bytes: &[u8]| tls::read_answer(bytes).is_some();

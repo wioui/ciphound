@@ -188,11 +188,17 @@ fn changed(lines: &[String], steps: &Steps) -> Vec<String> {
     steps.lines.iter().chain(kept).cloned().collect()
 }
 
-/// nginx is the example of the first screen, and an SSH server gives its name.
-fn steps_for<'a>(name: &str, fix: &'a Fix) -> &'a Steps {
-    let mut others = fix.others.iter();
-    let steps = others.find(|(other, _)| other == name);
-    steps.map_or(&fix.change, |(_, steps)| steps)
+/// The way of this system when it has its own, then the way of this product. nginx is the example
+/// of the first screen, and an SSH server gives its name.
+fn steps_for<'a>(system: &str, product: &str, fix: &'a Fix) -> (&'a Steps, bool) {
+    let other = |name: &str| {
+        let mut others = fix.others.iter();
+        others.find(|(other, _)| other == name).map(|it| &it.1)
+    };
+    match other(system) {
+        Some(steps) => (steps, true),
+        None => (other(product).unwrap_or(&fix.change), false),
+    }
 }
 
 #[test]
@@ -236,9 +242,9 @@ fn repair(folder: &Folder, case: &str) -> Vec<Steps> {
         panic!("{case}");
     };
     let (system, name) = match system {
-        "old" => (OLD_DEBIAN, product),
+        "old" => (OLD_DEBIAN, "Debian"),
         "red hat" => (RED_HAT, "Red Hat"),
-        _ => (DEBIAN, product),
+        _ => (DEBIAN, "Debian"),
     };
     let lines = lines.split(" & ").map(str::to_owned);
     let mut lines: Vec<String> = lines.filter(|line| !line.is_empty()).collect();
@@ -252,23 +258,20 @@ fn repair(folder: &Folder, case: &str) -> Vec<Steps> {
             break;
         }
         assert!(round < 4, "{case}: {fixes:#?}");
+        let before = lines.clone();
+        let mut commands: Vec<&String> = Vec::new();
         for fix in &fixes {
             println!("{product}, {system}: {}", fix.title);
-            done.push(steps_for(name, fix).clone());
+            let (steps, is_command) = steps_for(name, product, fix);
+            match is_command {
+                // The way of a system is a command, and what follows it.
+                true => commands.extend(&steps.lines),
+                false => lines = changed(&lines, steps),
+            }
+            commands.extend(&steps.then);
+            done.push(steps.clone());
         }
-        let new = &done[done.len() - fixes.len()..];
-        if system == RED_HAT {
-            new.iter()
-                .flat_map(|steps| &steps.lines)
-                .for_each(|line| server.run(line));
-            server.run("systemctl restart");
-            continue;
-        }
-        let before = lines.clone();
-        for steps in new {
-            lines = changed(&lines, steps);
-        }
-        if lines == before {
+        if lines == before && commands.is_empty() {
             // Only a new version repairs it.
             assert_eq!(system, OLD_DEBIAN, "{case}: {fixes:#?}");
             drop(server);
@@ -276,9 +279,17 @@ fn repair(folder: &Folder, case: &str) -> Vec<Steps> {
             continue;
         }
         write(folder, product, &lines);
-        let mut then: Vec<&String> = new.iter().flat_map(|steps| &steps.then).collect();
-        then.dedup();
-        then.into_iter().for_each(|command| server.run(command));
+        let mut ran: Vec<&String> = Vec::new();
+        for command in commands {
+            if !ran.contains(&command) {
+                server.run(command);
+                ran.push(command);
+            }
+        }
+        if name == "Red Hat" {
+            // "then restart the server"
+            server.run("systemctl restart");
+        }
     }
     done
 }

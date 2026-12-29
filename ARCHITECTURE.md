@@ -8,8 +8,8 @@ Today the program looks at one server. What is marked *later* is the design of t
  a server ─────┐
  this machine ─┤
  a folder ─────┼─►  look  ─►  uses  ─►  judge  ─►  answers  ─►  report
- a CBOM ───────┘               │           ▲
-                            memory       rules
+ a CBOM ───────┘                           ▲
+                                         rules
 ```
 
 | Part | What it does |
@@ -17,7 +17,6 @@ Today the program looks at one server. What is marked *later* is the design of t
 | **look** | Reads a place and returns facts, the *uses*. It never says if they are good. |
 | **rules** | Data files: the names, what is weak, what stops and when, who said it, how to fix it. |
 | **judge** | Joins both. Same uses, same rules, same day: same answers. It reads nothing else. |
-| **memory** | The last uses of each place, on this machine. A new rule applies to them without a new look. |
 | **report** | The screen, JSON, HTML, the CBOM and `cbom.lock`. |
 
 Facts and judgement are apart: a rule can change tomorrow, what was seen cannot.
@@ -37,7 +36,6 @@ src/
     files/                   later: one file per format: nginx, ssh, openssl, terraform...
     bom.rs                   later: the CBOM of another tool
   rules.rs  judge.rs  fix.rs
-  memory.rs                  later
   report/                    terminal, data (JSON), whippet. Later: html, cyclonedx, lock
   clean.rs  console.rs  errors.rs  net.rs  shell.rs
   bin/probe.rs               later: the check of a server, for the website
@@ -93,8 +91,7 @@ counts. For what is weak today, offered is enough: "still accepts TLS 1.0".
 
 **One change for many places.** Fixes that are the same change are joined, as in rootrex. The order:
 a certificate that ended or ends in three weeks, because it closes the site, then weak today, then the
-nearest date. *Later*, the answer to `ciphound p-256` is short too: "47 places, 5 changes, 6 wait for
-someone else".
+nearest date.
 
 ## Rules
 
@@ -173,6 +170,8 @@ accepts it.
 | 4 | TLS 1.2, usual suites, the best first | Is TLS 1.2 open? What does it prefer? |
 | 5 | TLS 1.2, weak suites only | RC4, 3DES, NULL, export, anonymous |
 | 6, 7 | TLS 1.1, then 1.0, with a certificate and encryption | Old versions |
+| 8 | TLS 1.2, only the suites where the key of the certificate encrypts | Is this key exchange still open? |
+| 9 | TLS 1.2, only the suites with the old Diffie-Hellman | The same, and the size of its prime |
 
 Questions 2 and 3 need no cryptography. The list of keys (`key_share`) is empty, so the server must
 name the group that it wants in a HelloRetryRequest. On 12 large sites, 10 gave a clear answer, in
@@ -192,9 +191,8 @@ less than 100 ms for each question. The two others reset the connection.
   is a doubt.
 - When question 1 is cut, it is asked once more without ML-KEM. If that works, and if the first one is
   cut again, something on the way cuts large first messages. It cuts browsers too, so it is a finding.
-- An answer names one suite: the one that the server prefers. So questions 4 to 7 do not list all that
-  it accepts. A key exchange with the RSA key of the certificate, or a Diffie-Hellman of 1024 bits, is
-  only seen when the server prefers it.
+- An answer names one suite: the one that the server prefers. A good first choice can hide a key
+  exchange that TLS 1.2 should not use any more. So questions 8 and 9 offer nothing else.
 - The handshake accepts every certificate. It reads them, and sends nothing after. An expired
   certificate, one of an unknown authority, or one for another name is an answer and not an error.
 - Question 1 goes to one IPv4 and one IPv6 address. The others go to the first that answered, and to
@@ -320,18 +318,9 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 |---|---|
 | TLS server | One more question, with every group except this one, and a look at the chain |
 | SSH server, tools | What is left in the lists |
-| Folder, CBOM, memory | The lines and entries that name nothing else |
+| Folder, CBOM | The lines and entries that name nothing else |
 
 The answer is "still works, with X25519MLKEM768", "stops", or `can't tell`.
-
-## Memory (later)
-
-One JSON file for each place, in `~/.local/share/ciphound`. Only the user can read them.
-
-- It gives "since 29 December: 1 fixed, 1 new", and lets `ciphound p-256` answer for every place.
-- It holds uses, never a file content, a key or a secret.
-- An old look is shown with its age.
-- `ciphound forget` erases it. In CI, nothing is kept.
 
 ## cbom.lock (later)
 
@@ -385,7 +374,7 @@ browser ─► Worker (Rust) ─► container (src/bin/probe.rs) ─► site:443
 |---|---|---|
 | The server you name | A few ordinary connections from your address | A command that names it |
 | The website of ciphound | That this address downloads the dates | When you look at a server, once a day at most. Never with `--offline` |
-| Nobody | | Everything else: this machine, a folder, a CBOM, the memory, `lock` |
+| Nobody | | Everything else: this machine, a folder, a CBOM, `lock` |
 
 ## Security
 
@@ -443,6 +432,6 @@ The questions of TLS and SSH, and the readers of settings, are our own code.
 
 ## Not here
 
-Repairing by itself, grades, key vaults and HSMs, VPNs, compiled programs, a walk of the whole disk,
-deep analysis of Java. [CBOMkit](https://github.com/cbomkit/cbomkit) does the last one well, and
-ciphound reads its CBOM.
+Repairing by itself, grades, a memory of what it saw, key vaults and HSMs, VPNs, compiled programs, a
+walk of the whole disk, deep analysis of Java. [CBOMkit](https://github.com/cbomkit/cbomkit) does the
+last one well, and ciphound reads its CBOM.

@@ -20,6 +20,15 @@ say = "Minimum TLS Version: TLS 1.2"
 source = "https://developers.cloudflare.com/ssl/edge-certificates/additional-options/minimum-tls/"
 read = 2026-12-29
 
+# Its own list still has the key exchange where the certificate encrypts. Another list is a paid
+# option.
+[[product.fix]]
+topics = ["ciphers"]
+where = "in the dashboard of Cloudflare, SSL/TLS > Edge Certificates. It needs Advanced Certificate Manager, a paid option"
+say = "Cipher suites: Configure, by security level, Modern"
+source = "https://developers.cloudflare.com/ssl/edge-certificates/additional-options/cipher-suites/customize-cipher-suites/dashboard/"
+read = 2026-12-29
+
 [[product.fix]]
 topics = ["tls13"]
 where = "in the dashboard of Cloudflare, SSL/TLS > Edge Certificates"

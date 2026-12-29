@@ -2,9 +2,9 @@
 
 **Where do we use it, and how do we fix it?**
 
-An algorithm is in the news: P-256, SHA-1, RSA. Give ciphound its name. It shows each place that
-uses it, the day it stops working, and the exact change. It also writes the CBOM, the list of the
-cryptography you use.
+Old cryptography stops, one algorithm after the other, and post-quantum takes its place. Show
+ciphound a server, this machine, a project or a CBOM. It shows what they use, the day it stops
+working, and the exact change. It also writes the CBOM, the list of the cryptography you use.
 
 One Rust program, with no account and nothing to configure. [ARCHITECTURE.md](ARCHITECTURE.md) says
 how it works.
@@ -20,14 +20,11 @@ what to build next. The `private/` folder is not in git: never quote it in a pub
 | `ciphound example.com` | What does this server use, and what stops working next? |
 | `ciphound ~/code` | What do the files of these projects use? |
 | `ciphound cbom.json` | The same, from the CBOM of another tool. |
-| `ciphound p-256` | Where do we use P-256, in everything ciphound has looked at? |
-| `ciphound p-256 ~/code example.com` | The same, in these places only. |
 | `ciphound without p-256 example.com` | What stops working without it? |
 | `ciphound lock` | Writes `cbom.lock`, the cryptography of a project. `--check` fails in CI on a new one. |
-| `ciphound forget` | Erases what ciphound remembers. |
 
-A word is read in this order: a known algorithm, a file or a folder that exists, a server. `./rsa` is
-always the folder.
+A word is a file or a folder when one exists with this name, and a server if not. `./example.com` is
+always the folder. ciphound keeps nothing between two runs: each one looks again.
 
 Options: `--all`, `--json`, `--html`, `--cbom`, `--profile eu|nist|cnsa2`, `--offline`, `-o FILE`,
 `--fail-on weak|stops|readable-later|any`. Each value also fails for the ones on its left, and `any`
@@ -63,8 +60,8 @@ The risk of a fix is `safe`, `test it` or `your call`, also as in rootrex.
 
 ## Rules that never change
 
-1. **It only reads.** ciphound writes its memory, the dates that it downloads, `cbom.lock` when
-   asked, and the files named with `-o`. Nothing else.
+1. **It only reads.** ciphound writes the dates that it downloads, `cbom.lock` when asked, and the
+   files named with `-o`. Nothing else.
 2. **A doubt is never shown as fine.** It says `can't tell`, why, and what to do about it.
 3. **No claim without a source.** Each date and each "weak" has a link and the day it was read, in
    `rules/`.

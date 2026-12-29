@@ -2,7 +2,8 @@ $ ciphound ciphers.example
 
   ciphers.example                                                     1 change
 
-  1  weak today: a connection without a certificate is still accepted  test it
+  1  weak today: a connection without a certificate and the key        test it
+     exchanges RSA-2048 and DH-2048 are still accepted
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
               nginx, in the http block of nginx.conf, instead of each
               ssl_ciphers line:

@@ -136,6 +136,9 @@ pub enum Subject {
     PostQuantum,
     Tls12,
     WeakCiphers,
+    /// The key exchanges that TLS 1.2 should not use any more: with the key of the certificate, and
+    /// the old Diffie-Hellman.
+    OldExchanges,
     Tls11,
     Tls10,
 }
@@ -152,6 +155,7 @@ impl Subject {
             Self::PostQuantum => "post-quantum",
             Self::Tls12 => "TLS 1.2",
             Self::WeakCiphers => "weak ciphers",
+            Self::OldExchanges => "old key exchanges",
             Self::Tls11 => "TLS 1.1",
             Self::Tls10 => "TLS 1.0",
         }

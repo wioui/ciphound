@@ -347,7 +347,7 @@ pub struct Told {
     pub visit: tls::Answer,
     /// Question 1 was cut, and worked without post-quantum.
     pub cuts_browsers: bool,
-    /// Questions 2 to 7.
+    /// Questions 2 to 9.
     pub answers: BTreeMap<Question, tls::Answer>,
 }
 
@@ -362,27 +362,36 @@ impl Told {
     /// Question 1 already answers some of the others.
     fn questions(&self) -> &'static [Question] {
         use Question as Q;
+        const OLD: [Question; 6] = [
+            Q::Tls12,
+            Q::WeakSuites,
+            Q::Tls11,
+            Q::Tls10,
+            Q::RsaExchange,
+            Q::FiniteField,
+        ];
+        const ALL: [Question; 8] = [
+            Q::PostQuantum,
+            Q::OlderGroups,
+            Q::Tls12,
+            Q::WeakSuites,
+            Q::Tls11,
+            Q::Tls10,
+            Q::RsaExchange,
+            Q::FiniteField,
+        ];
         match self.hello() {
             Some(Hello {
                 version: 0x0304,
                 group: Some(group),
                 ..
-            }) if names::POST_QUANTUM_GROUPS.contains(group) => {
-                &[Q::Tls12, Q::WeakSuites, Q::Tls11, Q::Tls10]
-            }
+            }) if names::POST_QUANTUM_GROUPS.contains(group) => &OLD,
             // With TLS 1.3 it would have used it: so it has no post-quantum. A visitor of today
             // does not offer all that question 4 does.
             Some(Hello {
                 version: 0x0303, ..
-            }) => &[Q::Tls12, Q::WeakSuites, Q::Tls11, Q::Tls10],
-            _ => &[
-                Q::PostQuantum,
-                Q::OlderGroups,
-                Q::Tls12,
-                Q::WeakSuites,
-                Q::Tls11,
-                Q::Tls10,
-            ],
+            }) => &OLD,
+            _ => &ALL,
         }
     }
 }
@@ -569,6 +578,11 @@ impl Reading<'_> {
     }
 
     fn doubt(&mut self, what: Subject, reason: String) {
+        // Two questions can leave the same doubt.
+        let is_same = |old: &NotRead| old.what == what && old.reason == reason;
+        if self.not_read.iter().any(is_same) {
+            return;
+        }
         self.not_read.push(NotRead {
             place: self.place.clone(),
             what,
@@ -607,7 +621,15 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     if let Some(hello) = told.hello() {
         reading.hello(hello, Standing::Chosen);
     }
-    for question in [Q::Tls12, Q::WeakSuites, Q::Tls11, Q::Tls10] {
+    let old = [
+        Q::Tls12,
+        Q::WeakSuites,
+        Q::Tls11,
+        Q::Tls10,
+        Q::RsaExchange,
+        Q::FiniteField,
+    ];
+    for question in old {
         if let Some(A::Hello(hello)) = answers.get(&question) {
             // When a client of today is refused, an older one gets this.
             let first = question == Q::Tls12 && told.hello().is_none();
@@ -656,6 +678,8 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     for (question, what) in [
         (Q::Tls12, Subject::Tls12),
         (Q::WeakSuites, Subject::WeakCiphers),
+        (Q::RsaExchange, Subject::OldExchanges),
+        (Q::FiniteField, Subject::OldExchanges),
         (Q::Tls11, Subject::Tls11),
         (Q::Tls10, Subject::Tls10),
     ] {
@@ -688,7 +712,9 @@ fn next(what: Subject) -> &'static str {
     match what {
         Subject::Visit => "Run it again, and try the site in a browser.",
         Subject::PostQuantum => "Look for the list of groups in the settings of the server.",
-        Subject::WeakCiphers => "Look for the list of ciphers in the settings of the server.",
+        Subject::WeakCiphers | Subject::OldExchanges => {
+            "Look for the list of ciphers in the settings of the server."
+        }
         Subject::Tls12 | Subject::Tls11 | Subject::Tls10 => {
             "Look for the lowest version of TLS in the settings of the server."
         }

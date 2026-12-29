@@ -421,22 +421,35 @@ fn ciphers(answers: &[&Answer], is_closed: bool) -> Option<Draft> {
     // One suite can have several things against it: the worst says enough.
     let mut suites: Vec<&str> = Vec::new();
     let mut shown: Vec<String> = Vec::new();
+    let mut exchanges: Vec<&str> = Vec::new();
     for answer in &weak {
         let name = answer.found.algorithm.as_str();
-        let phrase = match (answer.found.role, name) {
-            (Role::Signature, _) => "a connection without a certificate".to_owned(),
-            (_, "NULL") => "a connection without encryption".to_owned(),
-            (_, "export") => "an export cipher".to_owned(),
-            (Role::Encryption, _) => name.to_owned(),
-            _ => format!("the key exchange {name}"),
-        };
-        if !suites.contains(&answer.found.written.as_str()) && !shown.contains(&phrase) {
-            shown.push(phrase);
-        }
+        let is_new = !suites.contains(&answer.found.written.as_str());
         suites.push(&answer.found.written);
+        let phrase = match (answer.found.role, name) {
+            (Role::Signature, _) => "a connection without a certificate",
+            (_, "NULL") => "a connection without encryption",
+            (_, "export") => "an export cipher",
+            (Role::Encryption, _) => name,
+            _ => {
+                if is_new && !exchanges.contains(&name) {
+                    exchanges.push(name);
+                }
+                continue;
+            }
+        };
+        if is_new && !shown.iter().any(|old| old == phrase) {
+            shown.push(phrase.to_owned());
+        }
     }
-    let (some, are) = (words::a_few(&shown, 3), is_are(shown.len()));
-    let title = match (is_closed, shown.len()) {
+    let count = shown.len() + exchanges.len();
+    match exchanges[..] {
+        [] => {}
+        [one] => shown.push(format!("the key exchange {one}")),
+        _ => shown.push(format!("the key exchanges {}", words::listed(&exchanges))),
+    }
+    let (some, are) = (words::a_few(&shown, 3), is_are(count));
+    let title = match (is_closed, count) {
         (false, _) => format!("{some} {are} still accepted"),
         (true, 1) => format!("only {some} is accepted, and browsers refuse it"),
         (true, _) => format!("only {some} are accepted, and browsers refuse them"),
