@@ -135,13 +135,15 @@ make the change and ask again: answers and errors are JSON with fixed names, in
   variable is `can't tell`.
 - `--profile` names the rules that something does not match, never that a company follows them.
 - The dates are those of the program: each report ends with the day of its rules.
+- On 40 servers, we compared it with `openssl` and `ssh-keyscan`. [docs/accuracy.md](docs/accuracy.md)
+  has the numbers, each difference, and what was never measured.
 - A website will come.
 
 ## More
 
 [Commands](docs/commands.md) · [Words](docs/words.md) · [JSON](docs/json.md) · [CI](docs/ci.md) ·
 [CBOM, profiles and HTML](docs/cbom.md) · [This machine](docs/machine.md) ·
-[Rules](docs/rules.md) · [How it works](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) ·
-[Security](SECURITY.md) · [Changes](CHANGELOG.md)
+[Rules](docs/rules.md) · [Accuracy](docs/accuracy.md) · [How it works](ARCHITECTURE.md) ·
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md)
 
 Apache-2.0. What the program holds from others is in [NOTICE](NOTICE).

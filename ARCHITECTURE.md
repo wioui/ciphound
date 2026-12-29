@@ -48,7 +48,8 @@ tests/                       saved screens, saved answers of servers, a project,
                              programs to repair
 web/                         the website
 docs/  skills/ciphound/      the documentation, and a skill for coding agents
-tools/  pyproject.toml       what a release holds: the archives, and the package for PyPI
+tools/  pyproject.toml       what a release holds: the archives, and the package for PyPI. And
+                             accuracy.py, for docs/accuracy.md
 action.yml                   the GitHub Action, which checks cbom.lock
 ```
 

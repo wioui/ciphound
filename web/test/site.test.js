@@ -70,11 +70,45 @@ test("each link to another site is a source of the rules", () => {
     // Our own site proves nothing: it only says who made this.
     if (link !== "https://welvet.co") assert.ok(rules.includes(`source = "${link}"`), link);
   }
-  // Each day that the page writes is a day of the rules.
+  // Each day that the page writes is a day of the rules, or the one of the comparison.
+  const compared = page.match(/checked-title[^]*?<time datetime="([^"]+)">/)[1];
+  assert.ok(read("docs/accuracy.md").replaceAll("\n", " ").includes(long(compared)));
   for (const [, day, text] of page.matchAll(/<time datetime="([^"]+)">([^<]+)</g)) {
-    assert.ok(rules.includes(` = ${day}`), day);
+    assert.ok(rules.includes(` = ${day}`) || day === compared, day);
     assert.equal(text, long(day));
   }
+});
+
+test("the counts of the comparison are the ones of docs/accuracy.md", () => {
+  const text = read("docs/accuracy.md");
+  // The numbers of each line of a table, by the name of the line.
+  const lines = [...text.matchAll(/^\| (.+?) \|((?: \**\d+\** \|)+)$/gm)].map(([, name, cells]) => [
+    name.replaceAll("*", ""),
+    cells.match(/\d+/g).map(Number),
+  ]);
+  const lists = lines.filter(([, counts]) => counts.length === 3);
+  const kinds = lines.filter(([name, counts]) => counts.length === 6 && name !== "All");
+  assert.deepEqual([lists.length, kinds.length], [2, 20]);
+  const sum = (some, at) => some.reduce((total, [, counts]) => total + counts[at], 0);
+  const [known, bad] = lists.map(([, counts]) => counts);
+  const all = [0, 1, 2, 3, 4, 5].map((at) => sum(kinds, at));
+  assert.deepEqual([...known, ...bad], all);
+  assert.deepEqual(lines.find(([name]) => name === "All")[1], all);
+
+  const shown = words(part('id="checked"', "</section>"));
+  for (const [name, [same, doubt, other]] of lists) {
+    const counts = `${same} answers are the same, ${doubt} are in doubt, ${other} are different.`;
+    assert.ok(shown.includes(`${name} ${counts}`), `${name} ${counts}`);
+  }
+  const servers = lists.map(([name]) => Number(name.split(" ")[0]));
+  assert.ok(shown.includes(`we asked ${servers[0] + servers[1]} servers`));
+  assert.ok(text.includes(`We asked ${servers[0] + servers[1]} servers`));
+  const ssh = sum(kinds.filter(([name]) => name.startsWith("SSH")), 0);
+  assert.ok(shown.includes(`${ssh} of the answers of the known servers are about SSH`));
+  assert.ok(text.includes(`SSH, ${ssh} of the\n${known[0]}`));
+  // As many reasons as there are differences.
+  const reasons = text.split("## The three differences")[1].split("\n## ")[0];
+  assert.equal(reasons.match(/^\d\. /gm).length, known[2] + bad[2]);
 });
 
 test("the sample is what the program says of old.example, on port 443", () => {

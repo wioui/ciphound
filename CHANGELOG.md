@@ -20,4 +20,6 @@ First version.
 - In the JSON, each use says with `post_quantum` if the algorithm is post-quantum.
 - `--json`, `--html`, `--cbom`, `--profile eu`, `nist` or `cnsa2`, and `--fail-on`.
 - Errors in JSON and a skill, for coding agents.
+- Compared with `openssl` and `ssh-keyscan` on 40 servers: [docs/accuracy.md](docs/accuracy.md) has
+  the numbers.
 - One program for Linux and macOS, written in Rust.

@@ -170,6 +170,26 @@
   </ol>
 </section>
 
+<section id="checked" aria-labelledby="checked-title">
+  <div class="wrap kept">
+    <div class="kept-text">
+      <h2 id="checked-title">Checked against openssl and ssh-keyscan</h2>
+      <p>On <time datetime="2026-12-29">29 December 2026</time>, we asked 40 servers with the program and with these two, and counted the answers. It is a small test, and not a promise for the whole web.</p>
+      <p>This website uses the same program and only looks at TLS: 61 of the answers of the known servers are about SSH.</p>
+    </div>
+    <table>
+      <thead><tr><th scope="col">What</th><th scope="col">How many, and why</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">22 known servers</th><td>204 answers are the same, 12 are in doubt, 0 are different.</td></tr>
+        <tr><th scope="row">18 servers made to be bad</th><td>236 answers are the same, 3 are in doubt, 3 are different.</td></tr>
+        <tr><th scope="row">In doubt</th><td>ciphound said “can't tell”, and the other program got no connection.</td></tr>
+        <tr><th scope="row">Different</th><td>openssl got one connection without a certificate, so it had none to compare. It gives no name to one key exchange. And it refuses one that is too short: ciphound says that the server uses it, but not that browsers refuse it.</td></tr>
+        <tr><th scope="row">Not measured</th><td>Projects and code, the tools of a machine, and the changes for Cloudflare and AWS on a real account.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section class="program" id="program" aria-labelledby="program-title">
   <div class="wrap">
     <div class="program-head">
