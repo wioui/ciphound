@@ -157,7 +157,6 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
 .later li { padding: 13px 20px; overflow-wrap: anywhere; }
 .later li + li { border-top: 2px solid #e3c67c; }
 .later span { display: block; font-size: 15px; }
-.later code { user-select: none; }
 
 .end { background: var(--ink); color: var(--paper); }
 
