@@ -291,6 +291,43 @@ test("the same site asked twice in a day calls the probe once", async (t) => {
   assert.equal((await site.send(second)).status, 200);
 });
 
+test("a network of IPv6 is not 65,536 visitors", async (t) => {
+  const site = website(t);
+  site.env.DAILY_LIMIT = "2";
+  const look = (address, host) =>
+    site.send("/look", {
+      method: "POST",
+      headers: { "cf-connecting-ip": address },
+      body: new URLSearchParams({ host }),
+    });
+  for (let home = 0; home < 10; home++) {
+    assert.equal((await look(`2001:4860:1:${home}::1`, "example.com")).status, 303, home);
+  }
+  assert.equal((await look("2001:4860:1:99::1", "example.com")).status, 429);
+  // The next network, and IPv4, have their own looks.
+  assert.equal((await look("2001:4860:2::1", "example.com")).status, 303);
+  assert.equal((await look("198.51.100.7", "example.com")).status, 303);
+  // Only hashes are kept.
+  const kept = JSON.stringify(site.env.DB.rows("SELECT * FROM visitors"));
+  assert.ok(!/4860|198\.51|93\.184/.test(kept), kept);
+});
+
+test("many names do not send more than a hundred looks to one address", async (t) => {
+  const site = website(t);
+  site.env.DAILY_LIMIT = "1000";
+  for (let at = 0; at < 100; at++) {
+    assert.equal((await site.look(`n${at}.example.com`)).status, 303, at);
+  }
+  const over = await site.look("n100.example.com");
+  assert.equal(over.status, 429);
+  assert.ok((await over.text()).includes("<h1>This address was asked too often today"));
+  assert.equal(site.calls.probe.length, 100);
+  // Another address is still asked, and so is a name that already has its result.
+  site.dns = { A: ["93.184.216.35"] };
+  assert.equal((await site.look("other.example.com")).status, 303);
+  assert.equal((await site.look("n1.example.com")).status, 303);
+});
+
 // --- the headers ---------------------------------------------------------------------------------
 
 const POLICIES = {
@@ -366,6 +403,13 @@ const NOTES = [
     "example.com is not a public site",
   ],
   [
+    "an address that is left out",
+    "other-name.example.com",
+    (site) => (site.env.LEFT_OUT = "a.example 93.184.216.34"),
+    403,
+    "other-name.example.com is left out",
+  ],
+  [
     "a probe that fails",
     "example.com",
     (site) => (site.answer = () => Response.json({ error: {} }, { status: 500 })),
@@ -382,7 +426,7 @@ const NOTES = [
   [
     "a report that is too large",
     "example.com",
-    (site) => (site.answer = () => Response.json({ ...REPORT, html: "x".repeat(1_500_000) })),
+    (site) => (site.answer = () => Response.json({ ...REPORT, html: "x".repeat(200_000) })),
     200,
     "The report of example.com is too large to keep",
   ],

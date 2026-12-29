@@ -168,6 +168,26 @@ export function visitorOf(address) {
   return text.slice(0, 64);
 }
 
+/**
+ * The network of an IPv6 address, or null. A server can be given 65,536 first halves, which would be
+ * as many visitors. They share the first three groups. Many homes can share an IPv4 address too, and
+ * there `visitorOf` already counts them as one.
+ */
+export function networkOf(address) {
+  const text = typeof address === "string" ? address : "";
+  const six = parse4(text) ? null : parse6(text);
+  return six && `${six.slice(0, 3).map((group) => group.toString(16)).join(":")}::/48`;
+}
+
+/**
+ * True when the owner of this address asked to be left out. Anybody can make a name that leads to
+ * it, so its own name is not enough.
+ */
+export function isAddressLeftOut(address, list) {
+  const written = String(list ?? "").toLowerCase().split(/[\s,]+/).filter(isPublicAddress);
+  return written.some((it) => visitorOf(it) === visitorOf(address));
+}
+
 /** True when the owner of this site, or of the site above it, asked to be left out. */
 export function isLeftOut(host, list) {
   const names = String(list ?? "").toLowerCase().split(/[\s,]+/);

@@ -108,8 +108,8 @@ database, with a fake DNS and a fake probe.
 |---|---|---|
 | `SALT` | secret | It hides the addresses of visitors. Without it, no look is done. |
 | `CONTACT` | `wrangler.toml` | Who to write to, to be left out. `/about` shows it. |
-| `LEFT_OUT` | secret | The sites that are never asked, with a space between them. A name covers the names under it. Kept out of git, because this list would be public. |
-| `DAILY_LIMIT` | `wrangler.toml` | Looks for one visitor in a day. 20 when it is not set. |
+| `LEFT_OUT` | secret | The sites that are never asked, with a space between them. A name covers the names under it, and an address covers every name that leads to it. Kept out of git, because this list would be public. |
+| `DAILY_LIMIT` | `wrangler.toml` | Looks for one visitor in a day. 20 when it is not set. A network of IPv6, a /48, has five times that. |
 | `PROBE_URL` | `.dev.vars`, or `wrangler.toml` | Where the probe is, when it is not the container. |
 | `PROBE_KEY` | secret | The key of a probe that others can reach. The probe gets the same one. |
 
@@ -243,11 +243,15 @@ If it cannot, the probe runs on another host, and `check/README.md` says what ch
 - The options of the program: `--profile`, `--all`, `without`. A look uses the defaults.
 - A name with other letters than a to z. The visitor has to type its `xn--` form.
 - A site with several addresses: the probe looks at one, the first IPv4 address.
-- A test against robots. The only limits are 20 looks a day for a visitor, and one look a day for a
-  site. `a.example.com` and `b.example.com` are two sites. A look that fails on our side frees the
-  site: the next visitor can ask it again that day.
+- A test against robots. The limits are 20 looks a day for a visitor, one look a day for a site, and
+  100 looks a day for one address, whatever the names that lead to it. A large service that gives one
+  address to all its sites can reach the last one. A look that fails on our side frees the site: the
+  next visitor can ask it again that day.
+- A limit for all the visitors together. It would let one person close the website for everybody. The
+  bill has a ceiling without it: there is one container.
 - A form to be left out. Somebody reads the mail, and writes `LEFT_OUT` again by hand.
-- A limit on the size of the database. When it is full, a look fails.
+- A limit on the size of the database. When it is full, a look fails. A report over 200 KB is not
+  kept, so it takes thousands of visitors in one day.
 
 **Tried only in Chrome:** the pages, from 360 to 1440 points wide, with the keyboard and without
 JavaScript, the whippet that runs, and the report in its closed frame. Its links open a new tab,

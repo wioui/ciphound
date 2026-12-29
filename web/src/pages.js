@@ -79,7 +79,8 @@ handshake. A site gets one look a day: who asks again that day gets a copy of th
 Only a look that failed on our side can start again.</p>
 
 <h2>How to be left out</h2>
-<p>Write to ${mail}, with the name of the site. ciphound will not look at it again.</p>
+<p>Write to ${mail}, with the name of the site. ciphound will not look at it again. Give its address
+too, if other names lead to it.</p>
 
 <h2>Results</h2>
 <p>A result is private. Its address holds a random secret, and nobody can open it without the
@@ -97,7 +98,7 @@ result first.</p>
 <td>To show it to who has the link</td><td>24 hours after the look, or when you erase it</td></tr>
 <tr><th scope="row">The name of the site, alone</th>
 <td>To ask a site once a day</td><td>The end of the day, in UTC</td></tr>
-<tr><th scope="row">A salted hash of your address</th>
+<tr><th scope="row">A salted hash of your address, and one of your network for IPv6</th>
 <td>To limit the looks of one visitor</td><td>The end of the day, in UTC</td></tr>
 </tbody>
 </table>

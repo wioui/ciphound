@@ -4,7 +4,9 @@
 //                  └─► D1: results, for 24 hours
 
 import { factsOf } from "./facts.js";
-import { cleanHost, isCrawler, isLeftOut, pickAddress, visitorOf } from "./guard.js";
+import {
+  cleanHost, isAddressLeftOut, isCrawler, isLeftOut, networkOf, pickAddress, visitorOf,
+} from "./guard.js";
 import * as pages from "./pages.js";
 
 // Cloudflare looks for the class of the container in the module that it starts.
@@ -16,8 +18,15 @@ const KEPT = 24 * 60 * 60 * 1000;
 const FORM = 4096;
 /** The probe gives itself 20 seconds, and its container needs a few more to start. */
 const PATIENCE = 45 * 1000;
-/** A row of D1 holds 2 MB. */
-const LARGEST = 1_500_000;
+/**
+ * The report of a usual site is 25 KB. A site can make its own as long as it likes, and each visitor
+ * who asks for it gets a copy: larger, a few hundred visitors would fill the database.
+ */
+const LARGEST = 200_000;
+/** A network of IPv6 has the looks of this many visitors. */
+const NEIGHBOURS = 5;
+/** Looks at one address in a day. The sites of a CDN share theirs. */
+const ADDRESS_LIMIT = 100;
 const DNS = "https://cloudflare-dns.com/dns-query";
 
 /** What a page may load and do. Every response gets one of the three, and they are only here. */
@@ -195,9 +204,12 @@ async function look(request, env, ctx) {
   const day = dayOf(now);
 
   const limit = Number(env.DAILY_LIMIT) || 20;
-  const visitor = await hashed(env.SALT, day, visitorOf(request.headers.get("cf-connecting-ip")));
-  const count = await env.DB.prepare(COUNT).bind(day, visitor).first("count");
-  if (count > limit) {
+  const from = request.headers.get("cf-connecting-ip");
+  const network = networkOf(from);
+  const isOver =
+    (await counted(env, day, visitorOf(from))) > limit ||
+    (network !== null && (await counted(env, day, network)) > limit * NEIGHBOURS);
+  if (isOver) {
     const text =
       `One visitor can ask for ${limit} looks a day. Come back tomorrow. ${pages.SOON} ` +
       "It has no limit, and it asks from your machine.";
@@ -212,6 +224,11 @@ async function look(request, env, ctx) {
   const work = finish(env, host, day, now);
   ctx.waitUntil(work.catch(() => {}));
   return work;
+}
+
+/** One more look today for a visitor, a network or the address of a site: how many it has now. */
+async function counted(env, day, who) {
+  return env.DB.prepare(COUNT).bind(day, await hashed(env.SALT, day, who)).first("count");
 }
 
 /** What the visitor typed in the form, or null. */
@@ -244,7 +261,7 @@ async function copy(env, host, day) {
 async function finish(env, host, day, now) {
   let found;
   try {
-    found = await ask(env, host);
+    found = await ask(env, host, day);
   } catch (error) {
     console.error(error);
     found = { page: note(502, "The look did not work", "It failed on our side. Try again.", host) };
@@ -269,7 +286,7 @@ async function finish(env, host, day, now) {
  * The answer is `page` when the site was not asked, `error` when it was asked and told nothing,
  * and the report when it answered. An exception means that our side failed.
  */
-async function ask(env, host) {
+async function ask(env, host, day) {
   const answers = await resolve(host);
   if (!answers.some((answer) => answer?.type === 1 || answer?.type === 28)) {
     return { page: note(400, `Nothing is called ${host}`, "Check the name.", host) };
@@ -279,6 +296,17 @@ async function ask(env, host) {
     const text =
       "One of its addresses is private or reserved, and ciphound only looks at public addresses.";
     return { page: note(400, `${host} is not a public site`, text, host) };
+  }
+  if (isAddressLeftOut(address, env.LEFT_OUT)) {
+    const text = "The owner of its address asked ciphound not to look at it.";
+    return { page: note(403, `${host} is left out`, text, host) };
+  }
+  // Anybody can make a thousand names that lead to the machine of somebody else.
+  if ((await counted(env, day, `site ${visitorOf(address)}`)) > ADDRESS_LIMIT) {
+    const text =
+      `${host} shares its address with other sites, and ciphound asks one address ` +
+      `${ADDRESS_LIMIT} times a day. Come back tomorrow.`;
+    return { page: note(429, "This address was asked too often today", text, host) };
   }
 
   const response = await askProbe(env, host, address);
@@ -379,10 +407,10 @@ function newSecret() {
 }
 
 /**
- * A visitor, as the table of limits keeps it. Without the salt nobody finds the address again,
+ * An address, as the table of limits keeps it. Without the salt nobody finds the address again,
  * and the day in it makes the same visitor another one tomorrow.
  */
-async function hashed(salt, day, visitor) {
-  const bytes = new TextEncoder().encode(`${salt}\n${day}\n${visitor}`);
+async function hashed(salt, day, who) {
+  const bytes = new TextEncoder().encode(`${salt}\n${day}\n${who}`);
   return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 }

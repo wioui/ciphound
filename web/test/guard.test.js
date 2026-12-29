@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cleanHost, isPublicAddress, pickAddress } from "../src/guard.js";
+import { cleanHost, isAddressLeftOut, isPublicAddress, pickAddress } from "../src/guard.js";
 
 test("the name of a public site is accepted", () => {
   for (const [typed, host] of [
@@ -170,4 +170,17 @@ test("a name whose DNS answer has a private address is refused", () => {
   assert.equal(pickAddress([]), null);
   assert.equal(pickAddress([cname]), null);
   assert.equal(pickAddress(undefined), null);
+});
+
+test("an address can be left out, in each of its forms", () => {
+  const list = "example.com, 93.184.216.34 2606:2800:220:1::5";
+  for (const address of ["93.184.216.34", "2606:2800:220:1::5", "2606:2800:220:1:248:1893:25c8:1946"]) {
+    assert.equal(isAddressLeftOut(address, list), true, address);
+  }
+  for (const address of ["93.184.216.35", "2606:2800:220:2::5"]) {
+    assert.equal(isAddressLeftOut(address, list), false, address);
+  }
+  for (const nothing of [undefined, "", "example.com"]) {
+    assert.equal(isAddressLeftOut("93.184.216.34", nothing), false);
+  }
 });

@@ -404,7 +404,8 @@ browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs)
   program can lie.
 - Port 443 only, public addresses only. The name is resolved once, and the connection goes to that
   address.
-- One look for each site in a day, then the saved one. A limit for each visitor.
+- One look for each site in a day, then the saved one. A limit for each visitor, and one for each
+  address that is looked at: many names can lead to the same machine.
 - A page says who asks, what is sent, and how to be left out.
 
 ## What leaves the machine
@@ -425,6 +426,7 @@ browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs)
 | A false fix | Commands only come with the program. A test for each one |
 | A private key next to a certificate | Only the certificate blocks are kept. The key is never decoded |
 | The website used to scan others | One port, public addresses, limits, saved results |
+| A project whose `cbom.lock` is a link to another file | Only an ordinary file is read or written |
 
 ## Tests
 

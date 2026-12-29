@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS looks (
   PRIMARY KEY (day, host)
 ) WITHOUT ROWID;
 
--- The limit for each visitor. A visitor is a salted hash of an address: never the address itself.
+-- The limit for each visitor, for each network of IPv6, and for each address that is looked at. Each
+-- one is a salted hash of an address: never the address itself.
 CREATE TABLE IF NOT EXISTS visitors (
   day     TEXT NOT NULL,
   visitor TEXT NOT NULL,
