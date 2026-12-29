@@ -1,0 +1,6 @@
+Port 22
+PermitRootLogin no
+KexAlgorithms diffie-hellman-group14-sha1,curve25519-sha256
+Ciphers 3des-cbc,aes256-ctr
+HostKeyAlgorithms ssh-rsa,ssh-ed25519
+MACs hmac-sha2-256

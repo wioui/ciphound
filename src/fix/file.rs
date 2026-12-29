@@ -1,8 +1,14 @@
 //! What to change in a file of settings: one change for each line.
 
-use crate::model::{Answer, Fix, Judged, Kind, Place, Risk, Role, Standing, State, Steps};
+use jiff::civil::date;
+
+use crate::look::names;
+use crate::model::{Answer, Fix, Judged, Kind, Place, Risk, Role, Source, Standing, State, Steps};
 use crate::report::words;
 use crate::rules::Rules;
+
+const CADDY: &str = "https://github.com/caddyserver/caddy/releases/tag/v2.10.0";
+const GO: &str = "https://go.dev/doc/go1.24#cryptotlspkgcryptotls";
 
 const POLICIES: &str = "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html";
 
@@ -48,6 +54,7 @@ fn fix(
     let has = |name: &str| answers.iter().any(|it| it.found.algorithm == name);
     let mut shown = Vec::new();
     let mut names = Vec::new();
+    let mut short_key = None;
     let mut topic = "";
     let mut state = State::Fine;
     let mut source = None;
@@ -59,6 +66,10 @@ fn fix(
             (Role::Protocol, name) => name.to_owned(),
             (Role::KeyExchange, name) => format!("the key exchange {name}"),
             (Role::Signature, "anonymous") => "a connection without a certificate".to_owned(),
+            (Role::Signature, name) if name.starts_with("RSA-") => {
+                short_key = Some(name.trim_start_matches("RSA-").to_owned());
+                name.to_owned()
+            }
             (_, "NULL") => "a connection without encryption".to_owned(),
             (_, "export") => "an export cipher".to_owned(),
             (_, name) => name.to_owned(),
@@ -86,6 +97,10 @@ fn fix(
     }
     let mut title = match shown.len() {
         0 => String::new(),
+        1 if short_key.is_some() => {
+            let bits = short_key.unwrap_or_default();
+            format!("this line asks for an RSA key of {bits} bits")
+        }
         count => {
             let are = if count == 1 { "is" } else { "are" };
             format!("{} {are} still accepted", words::a_few(&shown, 3))
@@ -158,7 +173,7 @@ fn steps(
     let back = "put the old line back";
     let here = "instead of this line";
     let change = match program {
-        _ if topic == "keys" => of("make a new key: RSA of 2048 bits or more, or P-256", ""),
+        _ if topic == "keys" => of("ask for 2048 bits or more, and make the key again", ""),
         "OpenSSH" => ssh(topic, names, written, &port.seen.place.host),
         "HAProxy" if written.starts_with("bind ") => of(
             match topic {
@@ -179,6 +194,13 @@ fn steps(
         }
         "Caddy" => match topic {
             "versions" => of(here, "protocols tls1.2 tls1.3"),
+            "groups" => Steps {
+                source: source(CADDY),
+                ..of(
+                    "remove this line: Caddy 2.10 or later then puts post-quantum first",
+                    "",
+                )
+            },
             _ => of("remove this line: the defaults of Caddy are enough", ""),
         },
         "OpenSSL" => match topic {
@@ -202,13 +224,23 @@ fn steps(
             // TOML writes it another way than YAML.
             "versions" if written.contains('=') => of(here, "minVersion = \"VersionTLS12\""),
             "versions" => of(here, "minVersion: VersionTLS12"),
-            "ciphers" => of("take these names out of this list", ""),
-            _ => of("remove this list: the defaults of Traefik are enough", ""),
+            "ciphers" => of(&taken_out(written), ""),
+            _ => Steps {
+                source: source(GO),
+                ..of(
+                    "remove this list: Traefik then has the list of Go, with post-quantum first \
+                     from Go 1.24",
+                    "",
+                )
+            },
         },
         "Envoy" => match topic {
             "versions" => of(here, "tls_minimum_protocol_version: TLSv1_2"),
-            "ciphers" => of("take these names out of this list", ""),
-            _ => of("put X25519MLKEM768 first in this list", ""),
+            "ciphers" => of(&taken_out(written), ""),
+            _ => of(
+                "put X25519MLKEM768 first in this list, if this version of Envoy knows it",
+                "",
+            ),
         },
         "Terraform" => of(
             &match topic {
@@ -251,32 +283,83 @@ fn steps(
     (change, undo)
 }
 
+fn source(url: &str) -> Option<Source> {
+    Some(Source {
+        url: url.to_owned(),
+        read: date(2026, 12, 29),
+    })
+}
+
+/// "Take TLS_RSA_WITH_AES_128_CBC_SHA out of this list": the name is the one of the file.
+fn taken_out(written: &str) -> String {
+    let name = written.split(' ').next().unwrap_or("");
+    let is_name = !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte));
+    match is_name {
+        true => format!("take {name} and the like out of this list"),
+        false => "take these names out of this list".to_owned(),
+    }
+}
+
+/// The keyword as OpenSSH writes it: nothing of the file goes into the new line as it is.
+fn ssh_key(key: &str) -> Option<&'static str> {
+    let keys = [
+        "KexAlgorithms",
+        "Ciphers",
+        "MACs",
+        "HostKeyAlgorithms",
+        "PubkeyAcceptedAlgorithms",
+        "PubkeyAcceptedKeyTypes",
+        "CASignatureAlgorithms",
+    ];
+    keys.into_iter()
+        .find(|known| known.eq_ignore_ascii_case(key))
+}
+
 fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
     let line = written.split_once(" in: ").map_or("", |(_, line)| line);
     let mut words = line.split([' ', '\t', '=']).filter(|word| !word.is_empty());
     let (key, value) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
-    // Only a keyword of SSH and names of algorithms go into the new line.
-    let is_plain = |word: &&String| {
-        word.bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"-@._".contains(&byte))
+    let key = ssh_key(key);
+    // A line that was cut does not show its whole list.
+    let is_whole = !line.ends_with('…') && words.next().is_none();
+    let list: Vec<&str> = value.split(',').filter(|word| !word.is_empty()).collect();
+    // Only names that ciphound knows go into the new line.
+    let is_known = |word: &&str| {
+        names::ssh_key_exchange(word)
+            .or_else(|| names::ssh_host_key(word))
+            .or_else(|| names::ssh_cipher(word))
+            .or_else(|| names::ssh_mac(word))
+            .is_some()
     };
-    let mut change = if value.starts_with(['+', '^']) {
-        of("remove this line: the defaults of OpenSSH are enough", "")
-    } else if topic == "groups"
-        && key.eq_ignore_ascii_case("KexAlgorithms")
-        && !names.iter().any(|name| name.ends_with("sha1"))
-    {
-        of(
-            "instead of this line",
-            "KexAlgorithms ^mlkem768x25519-sha256",
-        )
-    } else {
-        let names: Vec<&str> = names.iter().filter(is_plain).map(String::as_str).collect();
-        let key: String = key.chars().filter(char::is_ascii_alphabetic).collect();
-        of(
-            "instead of this line",
-            &format!("{key} -{}", names.join(",")),
-        )
+    let left: Vec<&str> = list
+        .iter()
+        .filter(|word| !names.iter().any(|name| name == *word))
+        .copied()
+        .collect();
+    let can_write = is_whole && left.iter().all(is_known);
+    // Weak names are taken out. Without one, the line only lacks post-quantum.
+    let removes = left.len() < list.len();
+    let defaults = "remove this line: the defaults of OpenSSH are enough";
+    let here = "instead of this line";
+    let mut change = match key {
+        _ if value.starts_with(['+', '^']) => of(defaults, ""),
+        Some(_) if removes && left.is_empty() && is_whole => of(defaults, ""),
+        Some(key) if removes && can_write => of(here, &format!("{key} {}", left.join(","))),
+        _ if removes => of(
+            &format!("take {} out of this line", words::a_few(names, 3)),
+            "",
+        ),
+        Some("KexAlgorithms") if topic == "groups" && can_write && !list.is_empty() => of(
+            here,
+            &format!("KexAlgorithms mlkem768x25519-sha256,{}", list.join(",")),
+        ),
+        Some("KexAlgorithms") if topic == "groups" => {
+            of("put mlkem768x25519-sha256 first in this list", "")
+        }
+        _ => of("take the old names out of this line", ""),
     };
     if !path.ends_with("ssh_config") {
         change.then = vec![

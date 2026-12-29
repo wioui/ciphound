@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingress-nginx-controller
+data:
+  ssl-protocols: "TLSv1 TLSv1.2"
+  ssl-ciphers: "ECDHE-RSA-AES128-GCM-SHA256:RC4-SHA"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: shop
+spec:
+  secretName: shop-tls
+  privateKey:
+    algorithm: RSA
+    size: 1024
+  dnsNames:
+    - shop.example

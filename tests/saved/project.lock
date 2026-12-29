@@ -1,0 +1,477 @@
+# The cryptography of this project. Written by `ciphound lock`: a change here deserves a look.
+version = 1
+
+[[use]]
+algorithm = "MD5"
+role = "hash"
+file = "app/client.py"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "app/client.py"
+
+[[use]]
+algorithm = "anonymous"
+role = "signature"
+file = "app/client.py"
+
+[[use]]
+algorithm = "SHA-256"
+role = "hash"
+file = "app/tokens.py"
+
+[[use]]
+algorithm = "RSA-1024"
+role = "signature"
+file = "app/tokens.py"
+
+[[use]]
+algorithm = "RSA-2048"
+role = "signature"
+file = "certs/shop.example.crt"
+
+[[use]]
+algorithm = "RC4"
+role = "encryption"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "MD5"
+role = "hash"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "anonymous"
+role = "signature"
+file = "cmd/proxy/main.go"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/Caddyfile"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/Caddyfile"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/Caddyfile"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "deploy/Caddyfile"
+
+[[use]]
+algorithm = "ECDH"
+role = "key exchange"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "deploy/apache/ssl.conf"
+
+[[use]]
+algorithm = "AES-128-CBC"
+role = "encryption"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "AES-128-GCM"
+role = "encryption"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "ECDH"
+role = "key exchange"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "deploy/envoy.yaml"
+
+[[use]]
+algorithm = "3DES"
+role = "encryption"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "AES-128-CBC"
+role = "encryption"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "AES-128-GCM"
+role = "encryption"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "ECDH"
+role = "key exchange"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "deploy/haproxy.cfg"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/java.security"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "deploy/java.security"
+
+[[use]]
+algorithm = "AES-128-GCM"
+role = "encryption"
+file = "deploy/k8s/ingress.yaml"
+
+[[use]]
+algorithm = "RC4"
+role = "encryption"
+file = "deploy/k8s/ingress.yaml"
+
+[[use]]
+algorithm = "ECDH"
+role = "key exchange"
+file = "deploy/k8s/ingress.yaml"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/k8s/ingress.yaml"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/k8s/ingress.yaml"
+
+[[use]]
+algorithm = "RSA-1024"
+role = "signature"
+file = "deploy/k8s/ingress.yaml"
+
+[[use]]
+algorithm = "ECDH"
+role = "key exchange"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/nginx.conf"
+
+[[use]]
+algorithm = "ECDH"
+role = "key exchange"
+file = "deploy/openssl.cnf"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/openssl.cnf"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "deploy/openssl.cnf"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/openssl.cnf"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/openssl.cnf"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "deploy/openssl.cnf"
+
+[[use]]
+algorithm = "3DES"
+role = "encryption"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "AES-256-CTR"
+role = "encryption"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "SHA-256"
+role = "hash"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "DH-2048"
+role = "key exchange"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "SHA-1"
+role = "key exchange"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "Ed25519"
+role = "signature"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "RSA"
+role = "signature"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "SHA-1"
+role = "signature"
+file = "deploy/sshd_config"
+
+[[use]]
+algorithm = "AES-128-CBC"
+role = "encryption"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "AES-128-GCM"
+role = "encryption"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "RSA"
+role = "key exchange"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "X25519"
+role = "key exchange"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "deploy/traefik.yml"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "infra/main.tf"
+
+[[use]]
+algorithm = "TLS 1.1"
+role = "protocol"
+file = "infra/main.tf"
+
+[[use]]
+algorithm = "TLS 1.2"
+role = "protocol"
+file = "infra/main.tf"
+
+[[use]]
+algorithm = "TLS 1.3"
+role = "protocol"
+file = "infra/main.tf"
+
+[[use]]
+algorithm = "RSA"
+role = "signature"
+file = "keys/deploy.pub"
+
+[[use]]
+algorithm = "RC4"
+role = "encryption"
+file = "web/server.js"
+
+[[use]]
+algorithm = "P-256"
+role = "key exchange"
+file = "web/server.js"
+
+[[use]]
+algorithm = "TLS 1.0"
+role = "protocol"
+file = "web/server.js"
+
+[[use]]
+algorithm = "anonymous"
+role = "signature"
+file = "web/server.js"
+
+[[use]]
+algorithm = "SHA-1"
+role = "hash"
+file = "web/session.ts"
+
+[[use]]
+algorithm = "RSA"
+role = "signature"
+file = "web/session.ts"

@@ -1,0 +1,919 @@
+$ ciphound tests/project
+
+  tests/project                                                     38 changes
+
+  1  weak today: TLS 1.0 is still accepted                             test it
+     Where    app/client.py:9
+     Change   Let Python choose the version: write this constant instead:
+                ssl.PROTOCOL_TLS_CLIENT
+     Undo     Put the old line back
+     Check    ciphound tests/project
+
+  Read          18 files: 5 of code, 1 certificate, 1 of Caddy and 11 of other
+                kinds
+  26 Dec 2036   The certificate ends
+
+  Can't tell    app/tokens.py:6: the value is not on this line
+
+  +37 more changes: --all. Rules of 29 December 2026
+
+$ ciphound tests/project --all
+
+  tests/project                                                     38 changes
+
+  1  weak today: TLS 1.0 is still accepted                             test it
+     Where    app/client.py:9
+     Change   Let Python choose the version: write this constant instead:
+                ssl.PROTOCOL_TLS_CLIENT
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  2  weak today: the certificate of the server is not checked          test it
+     Where    app/client.py:13
+     Change   Turn the check on again: remove this setting
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5
+
+  3  weak today: an RSA key of 1024 bits is made                       test it
+     Where    app/tokens.py:10
+     Change   Make it 2048 bits or more
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://github.com/cabforum/servercert/blob/main/docs/BR.md
+
+  4  weak today: TLS 1.0 is still accepted                             test it
+     Where    cmd/proxy/main.go:12
+     Change   Ask for TLS 1.2 at least:
+                MinVersion: tls.VersionTLS12
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  5  weak today: the certificate of the server is not checked          test it
+     Where    cmd/proxy/main.go:13
+     Change   Turn the check on again: remove this setting
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5
+
+  6  weak today: RC4 is still accepted; the key exchange RSA is still  test it
+     accepted
+     Where    cmd/proxy/main.go:15
+     Change   Keep only suites with ECDHE, and AES-GCM or ChaCha20
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc7465.html
+
+  7  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    deploy/apache/ssl.conf:5
+     Change   Instead of this line:
+                SSLProtocol -all +TLSv1.2 +TLSv1.3
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  8  weak today: the key exchange RSA is still accepted                test it
+     Where    deploy/apache/ssl.conf:6
+     Change   Instead of this line:
+                SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslciphersuite
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+
+  9  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    deploy/envoy.yaml:10
+     Change   Instead of this line:
+                tls_minimum_protocol_version: TLSv1_2
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  10 weak today: the key exchange RSA is still accepted                test it
+     Where    deploy/envoy.yaml:11
+     Change   Take these names out of this list
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+
+  11 weak today: the key exchange RSA and 3DES are still accepted      test it
+     Where    deploy/haproxy.cfg:2
+     Change   Instead of this line:
+                ssl-default-bind-ciphers ECDHE+AESGCM:ECDHE+CHACHA20
+              Then:
+                haproxy -c -f /etc/haproxy/haproxy.cfg
+                systemctl reload haproxy
+              https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+
+  12 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    deploy/haproxy.cfg:7
+     Change   On this bind line, instead of its versions, write:
+                ssl-min-ver TLSv1.2
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  13 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    deploy/java.security:1
+     Change   Add TLSv1 and TLSv1.1 to jdk.tls.disabledAlgorithms
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  14 weak today: TLS 1.0 is still accepted                             test it
+     Where    deploy/k8s/ingress.yaml:6
+     Change   Allow only TLS 1.2 and TLS 1.3 on this line
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  15 weak today: RC4 is still accepted                                 test it
+     Where    deploy/k8s/ingress.yaml:7
+     Change   Allow only ECDHE with AES-GCM or ChaCha20 on this line
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc7465.html
+
+  16 weak today: this line asks for an RSA key of 1024 bits            test it
+     Where    deploy/k8s/ingress.yaml:16
+     Change   Ask for 2048 bits or more, and make the key again
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://github.com/cabforum/servercert/blob/main/docs/BR.md
+
+  17 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    deploy/nginx.conf:11
+     Change   Instead of this line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  18 weak today: the key exchange RSA is still accepted                test it
+     Where    deploy/nginx.conf:12
+     Change   Instead of this line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+
+  19 weak today: the key exchange RSA is still accepted                test it
+     Where    deploy/openssl.cnf:11
+     Change   Instead of this line:
+                CipherString = ECDHE+AESGCM:ECDHE+CHACHA20:@SECLEVEL=2
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+
+  20 weak today: diffie-hellman-group14-sha1 is still accepted         test it
+     Where    deploy/sshd_config:3
+     Change   Instead of this line:
+                KexAlgorithms curve25519-sha256
+              Then:
+                sshd -t
+                systemctl reload ssh || systemctl reload sshd
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1
+
+  21 weak today: 3des-cbc is still accepted                            test it
+     Where    deploy/sshd_config:4
+     Change   Instead of this line:
+                Ciphers aes256-ctr
+              Then:
+                sshd -t
+                systemctl reload ssh || systemctl reload sshd
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+
+  22 weak today: ssh-rsa is still accepted                             test it
+     Where    deploy/sshd_config:5
+     Change   Instead of this line:
+                HostKeyAlgorithms ssh-ed25519
+              Then:
+                sshd -t
+                systemctl reload ssh || systemctl reload sshd
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.openssh.org/releasenotes.html
+
+  23 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    deploy/traefik.yml:4
+     Change   Instead of this line:
+                minVersion: VersionTLS12
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  24 weak today: the key exchange RSA is still accepted                test it
+     Where    deploy/traefik.yml:5
+     Change   Take TLS_RSA_WITH_AES_128_CBC_SHA and the like out of this list
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+
+  25 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    infra/main.tf:1
+     Change   Add an ssl_policy line with a policy without TLS 1.0 and 1.1:
+              https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+     Undo     Remove the new line
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  26 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Where    infra/main.tf:16
+     Change   Make TLS 1.2 the lowest version on this line
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  27 weak today: TLS 1.0 is still accepted                             test it
+     Where    web/server.js:8
+     Change   Ask for TLS 1.2 at least:
+                minVersion: 'TLSv1.2'
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  28 weak today: RC4 is still accepted                                 test it
+     Where    web/server.js:9
+     Change   Keep only suites with ECDHE, and AES-GCM or ChaCha20
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc7465.html
+
+  29 weak today: the certificate of the server is not checked          test it
+     Where    web/server.js:15
+     Change   Turn the check on again: remove this setting
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5
+
+  30 readable later: this line allows only X25519 and P-256: no        test it
+     post-quantum
+     Where    cmd/proxy/main.go:14
+     Change   Remove this setting: Go 1.24 or later then puts post-quantum
+              first
+              https://go.dev/doc/go1.24#cryptotlspkgcryptotls
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  31 readable later: this line allows only X25519 and P-256: no        test it
+     post-quantum
+     Where    deploy/Caddyfile:4
+     Change   Remove this line: Caddy 2.10 or later then puts post-quantum
+              first
+              https://github.com/caddyserver/caddy/releases/tag/v2.10.0
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  32 readable later: this line allows only X25519 and P-256: no        test it
+     post-quantum
+     Where    deploy/apache/ssl.conf:7
+     Change   Instead of this line, with OpenSSL 3.5 or later (an older one
+              does not start with it):
+                SSLOpenSSLConfCmd Curves "X25519MLKEM768 / X25519:prime256v1:secp384r1"
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  33 readable later: this line allows only P-256: no post-quantum      test it
+     Where    deploy/envoy.yaml:14
+     Change   Put X25519MLKEM768 first in this list, if this version of Envoy
+              knows it
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://csrc.nist.gov/pubs/ir/8547/final
+
+  34 readable later: this line allows only X25519 and P-256: no        test it
+     post-quantum
+     Where    deploy/haproxy.cfg:4
+     Change   Instead of this line, with OpenSSL 3.5 or later (an older one
+              does not start with it):
+                ssl-default-bind-curves X25519MLKEM768:X25519:P-256:P-384
+              Then:
+                haproxy -c -f /etc/haproxy/haproxy.cfg
+                systemctl reload haproxy
+              https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-curves
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  35 readable later: this line allows only X25519 and P-256: no        test it
+     post-quantum
+     Where    deploy/nginx.conf:13
+     Change   Instead of this line, with OpenSSL 3.5 or later (an older one
+              does not start with it):
+                ssl_ecdh_curve "X25519MLKEM768 / X25519:prime256v1:secp384r1";
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  36 readable later: this line allows only X25519 and P-256: no        test it
+     post-quantum
+     Where    deploy/openssl.cnf:12
+     Change   Instead of this line, with OpenSSL 3.5 or later (an older one
+              does not start with it):
+                Groups = X25519MLKEM768:X25519:P-256:P-384
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  37 readable later: this line allows only P-256 and X25519: no        test it
+     post-quantum
+     Where    deploy/traefik.yml:8
+     Change   Remove this list: Traefik then has the list of Go, with
+              post-quantum first from Go 1.24
+              https://go.dev/doc/go1.24#cryptotlspkgcryptotls
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://csrc.nist.gov/pubs/ir/8547/final
+
+  38 readable later: this line allows only P-256: no post-quantum      test it
+     Where    web/server.js:10
+     Change   Remove this setting: Node then has the list of its OpenSSL, with
+              post-quantum from 3.5
+              https://openssl-library.org/news/openssl-3.5-notes/
+     Undo     Put the old line back
+     Check    ciphound tests/project
+     Why      https://csrc.nist.gov/pubs/ir/8547/final
+
+  Read          18 files: 5 of code, 1 certificate, 1 of Caddy and 11 of other
+                kinds
+  26 Dec 2036   The certificate ends
+
+  app/client.py
+  weak today      protocol: TLS 1.0, line 9
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  signature: anonymous, line 13
+                  Nothing proves who the server is.
+                  https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5
+  can't tell      hash: MD5, line 17
+                  It is weak for a signature or a password. For a cache key it
+                  does not matter. Nothing here says which.
+                  https://www.rfc-editor.org/rfc/rfc6151.html
+
+  app/tokens.py
+  weak today      signature: RSA-1024, line 10
+                  The key is too short: public certificates need 2048 bits.
+                  https://github.com/cabforum/servercert/blob/main/docs/BR.md
+  fine            hash: SHA-256, line 14
+
+  certs/shop.example.crt
+  to plan         signature: RSA-2048 of shop.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+
+  cmd/proxy/main.go
+  weak today      protocol: TLS 1.0, line 12
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  signature: anonymous, line 13
+                  Nothing proves who the server is.
+                  https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5
+                  encryption: RC4, line 15
+                  The standard forbids it: parts of what it hides can be
+                  recovered.
+                  https://www.rfc-editor.org/rfc/rfc7465.html
+                  key exchange: RSA, line 15
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+  readable later  key exchange: X25519, line 14 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         key exchange: P-256, line 14
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  can't tell      hash: MD5, line 21
+                  It is weak for a signature or a password. For a cache key it
+                  does not matter. Nothing here says which.
+                  https://www.rfc-editor.org/rfc/rfc6151.html
+
+  deploy/Caddyfile, TLS
+  readable later  key exchange: X25519, line 4 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         protocol: TLS 1.2, line 3
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: P-256, line 4
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            protocol: TLS 1.3, line 3
+
+  deploy/apache/ssl.conf, TLS
+  weak today      protocol: TLS 1.0, line 5, TLS 1.1, line 5
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  key exchange: RSA, line 6
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+  readable later  key exchange: X25519, line 7 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         protocol: TLS 1.2, line 5
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: ECDH, line 6, P-256, line 7
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            protocol: TLS 1.3, line 5
+
+  deploy/envoy.yaml, TLS
+  weak today      protocol: TLS 1.0, line 10, TLS 1.1, line 10
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  key exchange: RSA, line 11
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+  readable later  key exchange: P-256, line 14 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  to plan         protocol: TLS 1.2, line 10
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: ECDH, line 11
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            protocol: TLS 1.3, line 10
+                  encryption: AES-128-GCM, line 11, AES-128-CBC, line 11
+
+  deploy/haproxy.cfg, TLS
+  weak today      key exchange: RSA, line 2
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+                  encryption: 3DES, line 2
+                  NIST does not allow it since 2024, and Chrome and Firefox
+                  removed it in 2021.
+                  https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+                  protocol: TLS 1.0, line 7, TLS 1.1, line 7
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+  readable later  key exchange: X25519, line 4 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         key exchange: ECDH, line 2, P-256, line 4
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  protocol: TLS 1.2, line 7
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+  fine            encryption: AES-128-GCM, line 2, AES-128-CBC, line 2
+                  protocol: TLS 1.3, line 7
+
+  deploy/java.security, TLS
+  weak today      protocol: TLS 1.0, line 1, TLS 1.1, line 1
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+
+  deploy/k8s/ingress.yaml, TLS
+  weak today      protocol: TLS 1.0, line 6
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  encryption: RC4, line 7
+                  The standard forbids it: parts of what it hides can be
+                  recovered.
+                  https://www.rfc-editor.org/rfc/rfc7465.html
+                  signature: RSA-1024, line 16
+                  The key is too short: public certificates need 2048 bits.
+                  https://github.com/cabforum/servercert/blob/main/docs/BR.md
+  to plan         protocol: TLS 1.2, line 6
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: ECDH, line 7
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            encryption: AES-128-GCM, line 7
+
+  deploy/nginx.conf, TLS
+  weak today      protocol: TLS 1.0, line 11, TLS 1.1, line 11
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  key exchange: RSA, line 12
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+  readable later  key exchange: X25519, line 13 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         protocol: TLS 1.2, line 11
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: ECDH, line 12, P-256, line 13
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+
+  deploy/openssl.cnf, TLS
+  weak today      key exchange: RSA, line 11
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+  readable later  key exchange: X25519, line 12 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         protocol: TLS 1.2, line 10
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: ECDH, line 11, P-256, line 12
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            protocol: TLS 1.3, line 10
+
+  deploy/sshd_config, SSH
+  weak today      key exchange: diffie-hellman-group14-sha1, line 3 (chosen)
+                  It is no longer strong enough for SSH, says its standard.
+                  OpenSSH stopped offering it.
+                  https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1
+                  encryption: 3des-cbc, line 4
+                  NIST does not allow it since 2024, and Chrome and Firefox
+                  removed it in 2021.
+                  https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+                  signature: ssh-rsa, line 5
+                  OpenSSH does not use this signature by default since 2021.
+                  https://www.openssh.org/releasenotes.html
+  to plan         key exchange: curve25519-sha256, line 3
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+                  signature: ssh-ed25519, line 5
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            encryption: aes256-ctr, line 4
+                  hash: hmac-sha2-256, line 6
+
+  deploy/traefik.yml, TLS
+  weak today      protocol: TLS 1.0, line 4, TLS 1.1, line 4
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  key exchange: RSA, line 5
+                  The standard forbids it since 2026: who gets the key of the
+                  server can read the past.
+                  https://www.rfc-editor.org/rfc/rfc10015.html#section-4
+  readable later  key exchange: P-256, line 8 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  to plan         protocol: TLS 1.2, line 4
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  encryption: AES-128-CBC, line 5
+                  The standard advises against CBC in TLS 1.2.
+                  https://www.rfc-editor.org/rfc/rfc9325.html#section-4.2
+                  key exchange: X25519, line 8
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  fine            protocol: TLS 1.3, line 4
+                  encryption: AES-128-GCM, line 5
+
+  infra/main.tf, TLS
+  weak today      protocol: TLS 1.0, line 1, TLS 1.1, line 1, TLS 1.0, line
+                  16, TLS 1.1, line 16
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+  to plan         protocol: TLS 1.2, line 1, TLS 1.2, line 16
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+  fine            protocol: TLS 1.3, line 16
+
+  keys/deploy.pub
+  to plan         signature: RSA, line 1
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+
+  web/server.js
+  weak today      protocol: TLS 1.0, line 8
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  encryption: RC4, line 9
+                  The standard forbids it: parts of what it hides can be
+                  recovered.
+                  https://www.rfc-editor.org/rfc/rfc7465.html
+                  signature: anonymous, line 15
+                  Nothing proves who the server is.
+                  https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5
+  readable later  key exchange: P-256, line 10 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+
+  web/session.ts
+  to plan         signature: RSA, line 5
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  can't tell      hash: SHA-1, line 9
+                  NIST forbids it for a new signature, and accepts it where
+                  nothing is signed. Nothing here says which.
+                  https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+
+  Not read      app/tokens.py:6: the value is not on this line
+                Read this line: ciphound cannot follow a variable.
+
+  Rules of 29 December 2026
+
+$ ciphound tests/project --profile nist
+
+  tests/project                                                     38 changes
+
+  1  weak today: TLS 1.0 is still accepted                             test it
+     Where    app/client.py:9
+     Change   Let Python choose the version: write this constant instead:
+                ssl.PROTOCOL_TLS_CLIENT
+     Undo     Put the old line back
+     Check    ciphound tests/project
+
+  Read          18 files: 5 of code, 1 certificate, 1 of Caddy and 11 of other
+                kinds
+  NIST          Does not match NIST SP 800-131A: SHA-1, RSA-1024 and 3DES, in
+                5 places. https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+                Does not match NIST IR 8547 (deprecated) after 31 December
+                2030: RSA-1024, RSA-2048, X25519, P-256 and 3 others, in 23
+                places. https://csrc.nist.gov/pubs/ir/8547/final
+                Does not match NIST IR 8547 (disallowed) after 31 December
+                2035: RSA-1024, RSA-2048, X25519, P-256 and 3 others, in 23
+                places. https://csrc.nist.gov/pubs/ir/8547/final
+  26 Dec 2036   The certificate ends
+
+  +37 more changes, 1 not read: --all. Rules of 29 December 2026
+
+$ ciphound tests/project/deploy/nginx.conf --json
+{
+  "ciphound": "0.1.0",
+  "schema": 1,
+  "target": "tests/project/deploy/nginx.conf",
+  "title": "tests/project/deploy/nginx.conf",
+  "date": "2026-12-29",
+  "rules": "2026-12-29",
+  "summary": {
+    "changes": 3,
+    "waits": 0,
+    "weak": 3,
+    "stops": 0,
+    "readable_later": 1,
+    "plan": 3,
+    "cant_tell": 0,
+    "fine": 0,
+    "not_read": 0
+  },
+  "fixes": [
+    {
+      "rank": 1,
+      "kind": "change a line",
+      "state": "weak",
+      "when": null,
+      "risk": "test it",
+      "title": "TLS 1.0 and TLS 1.1 are still accepted",
+      "where": "tests/project/deploy/nginx.conf:11",
+      "address": null,
+      "repairs": [
+        "TLS 1.0",
+        "TLS 1.1"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Instead of this line",
+        "lines": [
+          "ssl_protocols TLSv1.2 TLSv1.3;"
+        ],
+        "then": [
+          "nginx -t",
+          "nginx -s reload"
+        ],
+        "source": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols"
+      },
+      "others": [],
+      "undo": "Put the old line back",
+      "check": "ciphound tests/project/deploy/nginx.conf",
+      "source": "https://www.rfc-editor.org/rfc/rfc8996.html"
+    },
+    {
+      "rank": 2,
+      "kind": "change a line",
+      "state": "weak",
+      "when": null,
+      "risk": "test it",
+      "title": "the key exchange RSA is still accepted",
+      "where": "tests/project/deploy/nginx.conf:12",
+      "address": null,
+      "repairs": [
+        "RSA"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Instead of this line",
+        "lines": [
+          "ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"
+        ],
+        "then": [
+          "nginx -t",
+          "nginx -s reload"
+        ],
+        "source": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers"
+      },
+      "others": [],
+      "undo": "Put the old line back",
+      "check": "ciphound tests/project/deploy/nginx.conf",
+      "source": "https://www.rfc-editor.org/rfc/rfc10015.html#section-4"
+    },
+    {
+      "rank": 3,
+      "kind": "change a line",
+      "state": "readable_later",
+      "when": null,
+      "risk": "test it",
+      "title": "this line allows only X25519 and P-256: no post-quantum",
+      "where": "tests/project/deploy/nginx.conf:13",
+      "address": null,
+      "repairs": [
+        "X25519",
+        "P-256"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Instead of this line, with OpenSSL 3.5 or later (an older one does not start with it)",
+        "lines": [
+          "ssl_ecdh_curve \"X25519MLKEM768 / X25519:prime256v1:secp384r1\";"
+        ],
+        "then": [
+          "nginx -t",
+          "nginx -s reload"
+        ],
+        "source": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve"
+      },
+      "others": [],
+      "undo": "Put the old line back",
+      "check": "ciphound tests/project/deploy/nginx.conf",
+      "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6"
+    }
+  ],
+  "waits": [],
+  "dates": [],
+  "notes": [
+    {
+      "label": "Read",
+      "text": "1 file: 1 of nginx"
+    }
+  ],
+  "profile": null,
+  "mismatches": [],
+  "ports": [
+    {
+      "where": "tests/project/deploy/nginx.conf",
+      "origin": "file",
+      "program": "nginx",
+      "service": "TLS",
+      "greeting": null,
+      "answers_for": null,
+      "uses": [
+        {
+          "algorithm": "TLS 1.0",
+          "written": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+          "role": "protocol",
+          "standing": "written",
+          "address": null,
+          "line": 11,
+          "state": "weak",
+          "why": "The standard forbids it since 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc8996.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "TLS 1.1",
+          "written": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+          "role": "protocol",
+          "standing": "written",
+          "address": null,
+          "line": 11,
+          "state": "weak",
+          "why": "The standard forbids it since 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc8996.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "TLS 1.2",
+          "written": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+          "role": "protocol",
+          "standing": "written",
+          "address": null,
+          "line": 11,
+          "state": "plan",
+          "why": "Post-quantum only exists in TLS 1.3.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9851.html#section-2",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "ECDH",
+          "written": "ssl_ciphers HIGH:!aNULL:!MD5;",
+          "role": "key exchange",
+          "standing": "written",
+          "address": null,
+          "line": 12,
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA",
+          "written": "TLS_RSA_WITH_AES_128_GCM_SHA256 in: HIGH:!aNULL:!MD5",
+          "role": "key exchange",
+          "standing": "written",
+          "address": null,
+          "line": 12,
+          "state": "weak",
+          "why": "The standard forbids it since 2026: who gets the key of the server can read the past.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc10015.html#section-4",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "X25519",
+          "written": "ssl_ecdh_curve X25519:prime256v1;",
+          "role": "key exchange",
+          "standing": "chosen",
+          "address": null,
+          "line": 13,
+          "state": "readable_later",
+          "why": "What is recorded today can be read with a large quantum computer.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "P-256",
+          "written": "ssl_ecdh_curve X25519:prime256v1;",
+          "role": "key exchange",
+          "standing": "written",
+          "address": null,
+          "line": 13,
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        }
+      ],
+      "not_read": []
+    }
+  ]
+}
+

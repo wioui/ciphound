@@ -8,7 +8,7 @@ use crate::fix;
 use crate::judge::TERRAPIN;
 use crate::model::{
     Answer, Fix, Judged, Kind, NotRead, Origin, Report, Risk, Role, Seen, Service, Standing, State,
-    Steps, When,
+    Steps, Subject, When,
 };
 use crate::report::{whippet, words};
 use crate::rules::{ProductKind, Rules};
@@ -309,9 +309,12 @@ impl<'a> View<'a> {
         let mut title = screen
             .titled(fix.state, &words, &fix.title, room)
             .into_iter();
+        // Two columns for the rank: the tenth change stays in line with the others.
+        let number = rank.to_string();
+        let after = " ".repeat(3_usize.saturating_sub(len(&number)).max(1));
         let mut lines = vec![format!(
-            "  {}  {}{}{}",
-            screen.paint(&rank.to_string(), &[FAINT]),
+            "  {}{after}{}{}{}",
+            screen.paint(&number, &[FAINT]),
             title.next().unwrap_or_default(),
             " ".repeat(gap),
             screen.paint(risk, &[risk_colour(fix.risk)])
@@ -490,11 +493,16 @@ impl<'a> View<'a> {
         lines
     }
 
-    /// "TLS 1.0 and TLS 1.1: the server cut the connection"
+    /// "TLS 1.0 and TLS 1.1: the server cut the connection", "app/keys.py:6: the value is not on
+    /// this line". A few, and the others are in --all.
     fn cant_tell(&self) -> Vec<String> {
-        let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
+        const MOST: usize = 3;
+        let mut groups: Vec<(&str, Vec<String>)> = Vec::new();
         for doubt in &self.doubts {
-            let what = doubt.what.word();
+            let what = match is_its_place(doubt) {
+                true => doubt.place.to_string(),
+                false => doubt.what.word().to_owned(),
+            };
             match groups
                 .iter_mut()
                 .find(|(reason, _)| *reason == doubt.reason)
@@ -504,15 +512,22 @@ impl<'a> View<'a> {
                 None => groups.push((&doubt.reason, vec![what])),
             }
         }
-        let lines = groups
-            .iter()
-            .enumerate()
+        let shown = groups.iter().take(MOST).enumerate();
+        let mut lines: Vec<String> = shown
             .flat_map(|(at, (reason, subjects))| {
                 let label = if at == 0 { "Can't tell" } else { "" };
-                let text = format!("{}: {reason}", words::listed(subjects));
+                let text = format!("{}: {reason}", words::a_few(subjects, 3));
                 self.screen.labelled(2, label, &text, FACT)
-            });
-        lines.collect()
+            })
+            .collect();
+        if groups.len() > MOST {
+            let others = words::plural(groups.len() - MOST, "other doubt");
+            lines.extend(
+                self.screen
+                    .block(&format!("and {others}: --all"), FACT, &[]),
+            );
+        }
+        lines
     }
 
     fn footer(&self, hidden: usize, not_read: usize) -> Vec<String> {
@@ -580,7 +595,10 @@ impl<'a> View<'a> {
             .flat_map(|port| &port.seen.not_read);
         for (at, doubt) in doubts.enumerate() {
             let label = if at == 0 { "Not read" } else { "" };
-            let text = format!("{} of {}: {}", doubt.what.word(), doubt.place, doubt.reason);
+            let text = match is_its_place(doubt) {
+                true => format!("{}: {}", doubt.place, doubt.reason),
+                false => format!("{} of {}: {}", doubt.what.word(), doubt.place, doubt.reason),
+            };
             lines.extend(self.screen.labelled(2, label, &text, FACT));
             lines.extend(self.screen.block(&doubt.next, FACT, &[FAINT]));
         }
@@ -718,6 +736,11 @@ fn name_of(answer: &Answer, seen: &Seen) -> String {
     match (seen.service, &found.certificate) {
         (_, None) if is_elsewhere => format!("{} in {}", found.algorithm, found.place),
         (Service::Ssh, _) if found.place.line == 0 => found.written.clone(),
+        // In a file of SSH, the name is the first word: "ssh-rsa in: HostKeyAlgorithms ssh-rsa".
+        (Service::Ssh, None) => {
+            let name = found.written.split(' ').next().unwrap_or_default();
+            format!("{name}, line {}", found.place.line)
+        }
         (_, None) if found.place.line > 0 => {
             format!("{}, line {}", found.algorithm, found.place.line)
         }
@@ -726,6 +749,11 @@ fn name_of(answer: &Answer, seen: &Seen) -> String {
             format!("{} of {}", found.algorithm, certificate.name)
         }
     }
+}
+
+/// A file, an entry or a tool is where its doubt is: "this file of a.py:6" says it twice.
+fn is_its_place(doubt: &NotRead) -> bool {
+    matches!(doubt.what, Subject::File | Subject::Entry | Subject::Tool)
 }
 
 const NO_POST_QUANTUM: &str = " has no post-quantum";

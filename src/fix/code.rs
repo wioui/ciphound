@@ -1,13 +1,21 @@
 //! What to change in a file of code.
 
-use crate::model::{Answer, Fix, Judged, Kind, Risk, Role, State, Steps};
+use jiff::civil::date;
+
+use crate::model::{Answer, Fix, Judged, Kind, Risk, Role, Source, Standing, State, Steps};
 use crate::report::words;
 use crate::rules::Rules;
 
 /// The names that `look::code` gives to `Seen.program`.
 pub const LANGUAGES: [&str; 4] = ["python", "javascript", "typescript", "go"];
 
-/// The changes for one file of code: one for each line that holds something weak.
+const GO: &str = "https://go.dev/doc/go1.24#cryptotlspkgcryptotls";
+/// "The default TLS supported groups list has been changed to include and prefer hybrid PQC KEM
+/// groups."
+const OPENSSL: &str = "https://openssl-library.org/news/openssl-3.5-notes/";
+
+/// The changes for one file of code: one for each line that holds something weak, and one for
+/// each list of curves that leaves post-quantum out.
 pub fn fixes(port: &Judged, _rules: &Rules) -> Vec<Fix> {
     let language = port.seen.program.as_deref().unwrap_or_default();
     let mut lines: Vec<usize> = Vec::new();
@@ -21,7 +29,69 @@ pub fn fixes(port: &Judged, _rules: &Rules) -> Vec<Fix> {
         let answers: Vec<&Answer> = weak().filter(|it| it.found.place.line == line).collect();
         fix(&answers, language)
     };
-    lines.into_iter().filter_map(of).collect()
+    let mut fixes: Vec<Fix> = lines.iter().copied().filter_map(of).collect();
+    let later = port
+        .answers
+        .iter()
+        .filter(|it| it.state == State::ReadableLater && it.found.standing == Standing::Chosen);
+    for first in later.filter(|it| !lines.contains(&it.found.place.line)) {
+        fixes.push(curves(first, port, language));
+    }
+    fixes
+}
+
+/// A list of curves in the code hides the post-quantum that the library has by itself.
+fn curves(first: &Answer, port: &Judged, language: &str) -> Fix {
+    let line = first.found.place.line;
+    let on_line = port
+        .answers
+        .iter()
+        .filter(|it| it.found.place.line == line && it.found.role == Role::KeyExchange);
+    let mut names: Vec<String> = Vec::new();
+    for answer in on_line {
+        if !names.contains(&answer.found.algorithm) {
+            names.push(answer.found.algorithm.clone());
+        }
+    }
+    let (say, url) = match language {
+        "go" => (
+            "Remove this setting: Go 1.24 or later then puts post-quantum first",
+            GO,
+        ),
+        "python" => (
+            "Remove this call: Python then has the list of its OpenSSL, with post-quantum from 3.5",
+            OPENSSL,
+        ),
+        _ => (
+            "Remove this setting: Node then has the list of its OpenSSL, with post-quantum from 3.5",
+            OPENSSL,
+        ),
+    };
+    let source = Some(Source {
+        url: url.to_owned(),
+        read: date(2026, 12, 29),
+    });
+    Fix {
+        kind: Kind::ChangeLine,
+        state: State::ReadableLater,
+        when: None,
+        risk: Risk::Test,
+        title: format!(
+            "this line allows only {}: no post-quantum",
+            words::a_few(&names, 3)
+        ),
+        repairs: names,
+        place: first.found.place.clone(),
+        holder: None,
+        change: Steps {
+            say: say.to_owned(),
+            source: source.clone(),
+            ..Steps::default()
+        },
+        others: Vec::new(),
+        undo: "Put the old line back".to_owned(),
+        source: first.source.clone().or(source),
+    }
 }
 
 /// What to say about one answer.
@@ -52,6 +122,13 @@ fn draft(answer: &Answer, language: &str) -> Draft {
                 .any(|word| written.contains(word))
             {
                 draft.say = "remove this highest version, or raise it to TLS 1.2 at least";
+            } else if written.contains("PROTOCOL_") {
+                // The old constants of Python fix one version.
+                draft.say = "let Python choose the version: write this constant instead";
+                draft.lines.push("ssl.PROTOCOL_TLS_CLIENT".to_owned());
+            } else if written.contains("_method") || written.contains("secureProtocol") {
+                draft.say = "remove secureProtocol, and ask for TLS 1.2 at least";
+                draft.lines.push("minVersion: 'TLSv1.2'".to_owned());
             } else {
                 draft.lines.push(
                     match language {
@@ -78,11 +155,11 @@ fn draft(answer: &Answer, language: &str) -> Draft {
         }
         (Role::Encryption, _) => {
             draft.title = format!("{name} is still accepted");
-            draft.say = "write ECDHE with AES-GCM or ChaCha20 instead";
+            draft.say = "keep only suites with ECDHE, and AES-GCM or ChaCha20";
         }
         (Role::KeyExchange, _) if found.written.starts_with("TLS_RSA_") => {
-            draft.title = "the RSA key exchange is still accepted".to_owned();
-            draft.say = "write ECDHE suites instead";
+            draft.title = "the key exchange RSA is still accepted".to_owned();
+            draft.say = "keep only suites with ECDHE, and AES-GCM or ChaCha20";
         }
         (Role::Signature, "DSA") => {
             draft.title = "a DSA key is made".to_owned();

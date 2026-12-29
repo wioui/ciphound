@@ -1,0 +1,1297 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-29T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "ciphound",
+          "version": "0.1.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "tests/project",
+      "bom-ref": "target"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/encryption/3des",
+      "name": "3DES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 2
+          },
+          {
+            "location": "deploy/sshd_config",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "NIST does not allow it since 2024, and Chrome and Firefox removed it in 2021."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/encryption/aes-128-cbc",
+      "name": "AES-128-CBC",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "parameterSetIdentifier": "128"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 11
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 2
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "The standard advises against CBC in TLS 1.2."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc9325.html#section-4.2"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/encryption/aes-128-gcm",
+      "name": "AES-128-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "parameterSetIdentifier": "128"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 11
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 2
+          },
+          {
+            "location": "deploy/k8s/ingress.yaml",
+            "line": 7
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "fine"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/encryption/aes-256-ctr",
+      "name": "AES-256-CTR",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/sshd_config",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "fine"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/encryption/rc4",
+      "name": "RC4",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "stream-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 15
+          },
+          {
+            "location": "deploy/k8s/ingress.yaml",
+            "line": 7
+          },
+          {
+            "location": "web/server.js",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "The standard forbids it: parts of what it hides can be recovered."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc7465.html"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/hash/md5",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app/client.py",
+            "line": 17
+          },
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 21
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "cant_tell"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "It is weak for a signature or a password. For a cache key it does not matter. Nothing here says which."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc6151.html"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/hash/sha-1",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "web/session.ts",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "cant_tell"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "NIST forbids it for a new signature, and accepts it where nothing is signed. Nothing here says which."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/hash/sha-256",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app/tokens.py",
+            "line": 14
+          },
+          {
+            "location": "deploy/sshd_config",
+            "line": 6
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "fine"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key-exchange/dh-2048",
+      "name": "DH-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "parameterSetIdentifier": "2048",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/sshd_config",
+            "line": 3
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "readable_later"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "chosen"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "What is recorded today can be read with a large quantum computer."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key-exchange/ecdh",
+      "name": "ECDH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 6
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 11
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 2
+          },
+          {
+            "location": "deploy/k8s/ingress.yaml",
+            "line": 7
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 12
+          },
+          {
+            "location": "deploy/openssl.cnf",
+            "line": 11
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "A large quantum computer breaks it. Nothing refuses it yet."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key-exchange/p-256",
+      "name": "P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "ellipticCurve": "nist/P-256",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 14
+          },
+          {
+            "location": "deploy/Caddyfile",
+            "line": 4
+          },
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 7
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 14
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 4
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 13
+          },
+          {
+            "location": "deploy/openssl.cnf",
+            "line": 12
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 8
+          },
+          {
+            "location": "web/server.js",
+            "line": 10
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "readable_later"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "chosen"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "What is recorded today can be read with a large quantum computer."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key-exchange/rsa",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 15
+          },
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 6
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 11
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 2
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 12
+          },
+          {
+            "location": "deploy/openssl.cnf",
+            "line": 11
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "The standard forbids it since 2026: who gets the key of the server can read the past."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc10015.html#section-4"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key-exchange/sha-1",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/sshd_config",
+            "line": 3
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "chosen"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "It is no longer strong enough for SSH, says its standard. OpenSSH stopped offering it."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/key-exchange/x25519",
+      "name": "X25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "ellipticCurve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 14
+          },
+          {
+            "location": "deploy/Caddyfile",
+            "line": 4
+          },
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 7
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 4
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 13
+          },
+          {
+            "location": "deploy/openssl.cnf",
+            "line": 12
+          },
+          {
+            "location": "deploy/sshd_config",
+            "line": 3
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 8
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "readable_later"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "chosen"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "What is recorded today can be read with a large quantum computer."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls-1.0",
+      "name": "TLS 1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app/client.py",
+            "line": 9
+          },
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 12
+          },
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 5
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 10
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 7
+          },
+          {
+            "location": "deploy/java.security",
+            "line": 1
+          },
+          {
+            "location": "deploy/k8s/ingress.yaml",
+            "line": 6
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 11
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 4
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 1
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 16
+          },
+          {
+            "location": "web/server.js",
+            "line": 8
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "The standard forbids it since 2021."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc8996.html"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls-1.1",
+      "name": "TLS 1.1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.1"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 5
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 10
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 7
+          },
+          {
+            "location": "deploy/java.security",
+            "line": 1
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 11
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 4
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 1
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 16
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "The standard forbids it since 2021."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc8996.html"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls-1.2",
+      "name": "TLS 1.2",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.2"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/Caddyfile",
+            "line": 3
+          },
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 5
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 10
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 7
+          },
+          {
+            "location": "deploy/k8s/ingress.yaml",
+            "line": 6
+          },
+          {
+            "location": "deploy/nginx.conf",
+            "line": 11
+          },
+          {
+            "location": "deploy/openssl.cnf",
+            "line": 10
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 4
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 1
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 16
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "Post-quantum only exists in TLS 1.3."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc9851.html#section-2"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls-1.3",
+      "name": "TLS 1.3",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/Caddyfile",
+            "line": 3
+          },
+          {
+            "location": "deploy/apache/ssl.conf",
+            "line": 5
+          },
+          {
+            "location": "deploy/envoy.yaml",
+            "line": 10
+          },
+          {
+            "location": "deploy/haproxy.cfg",
+            "line": 7
+          },
+          {
+            "location": "deploy/openssl.cnf",
+            "line": 10
+          },
+          {
+            "location": "deploy/traefik.yml",
+            "line": 4
+          },
+          {
+            "location": "infra/main.tf",
+            "line": 16
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "fine"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc9846.html"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/anonymous",
+      "name": "anonymous",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app/client.py",
+            "line": 13
+          },
+          {
+            "location": "cmd/proxy/main.go",
+            "line": 13
+          },
+          {
+            "location": "web/server.js",
+            "line": 15
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "Nothing proves who the server is."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.rfc-editor.org/rfc/rfc5246.html#appendix-A.5"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/ed25519",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "ellipticCurve": "other/Ed25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/sshd_config",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "A large quantum computer breaks it. Nothing refuses it yet."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/rsa",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/sshd_config",
+            "line": 5
+          },
+          {
+            "location": "keys/deploy.pub",
+            "line": 1
+          },
+          {
+            "location": "web/session.ts",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "A large quantum computer breaks it. Nothing refuses it yet."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/rsa-1024",
+      "name": "RSA-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "1024",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app/tokens.py",
+            "line": 10
+          },
+          {
+            "location": "deploy/k8s/ingress.yaml",
+            "line": 16
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "The key is too short: public certificates need 2048 bits."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://github.com/cabforum/servercert/blob/main/docs/BR.md"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/rsa-2048",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "2048",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "certs/shop.example.crt",
+            "line": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "A large quantum computer breaks it. Nothing refuses it yet."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/rsa-2048/b5cd19d3697e1d93",
+      "name": "shop.example (RSA-2048, b5cd19d3)",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "shop.example",
+          "notValidBefore": "2026-12-29T00:00:00Z",
+          "notValidAfter": "2036-12-26T00:00:00Z",
+          "signatureAlgorithmRef": "crypto/signature/rsa-2048",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "crypto/signature/rsa-2048"
+            }
+          ]
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "certs/shop.example.crt",
+            "line": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "plan"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "A large quantum computer breaks it. Nothing refuses it yet."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/signature/sha-1",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/sshd_config",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "ciphound:state",
+          "value": "weak"
+        },
+        {
+          "name": "ciphound:standing",
+          "value": "written"
+        },
+        {
+          "name": "ciphound:why",
+          "value": "OpenSSH does not use this signature by default since 2021."
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://www.openssh.org/releasenotes.html"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "target",
+      "dependsOn": [
+        "crypto/encryption/3des",
+        "crypto/encryption/aes-128-cbc",
+        "crypto/encryption/aes-128-gcm",
+        "crypto/encryption/aes-256-ctr",
+        "crypto/encryption/rc4",
+        "crypto/hash/md5",
+        "crypto/hash/sha-1",
+        "crypto/hash/sha-256",
+        "crypto/key-exchange/dh-2048",
+        "crypto/key-exchange/ecdh",
+        "crypto/key-exchange/p-256",
+        "crypto/key-exchange/rsa",
+        "crypto/key-exchange/sha-1",
+        "crypto/key-exchange/x25519",
+        "crypto/protocol/tls-1.0",
+        "crypto/protocol/tls-1.1",
+        "crypto/protocol/tls-1.2",
+        "crypto/protocol/tls-1.3",
+        "crypto/signature/anonymous",
+        "crypto/signature/ed25519",
+        "crypto/signature/rsa",
+        "crypto/signature/rsa-1024",
+        "crypto/signature/rsa-2048",
+        "crypto/signature/rsa-2048/b5cd19d3697e1d93",
+        "crypto/signature/sha-1"
+      ]
+    }
+  ]
+}

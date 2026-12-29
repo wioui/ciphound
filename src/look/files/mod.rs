@@ -378,8 +378,10 @@ impl Walk {
     }
 
     fn notes(&self) -> Vec<(String, String)> {
-        let kinds: Vec<String> = self
-            .kinds
+        // The kinds with the most files first: the list is cut after a few.
+        let mut sorted = self.kinds.clone();
+        sorted.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        let kinds: Vec<String> = sorted
             .iter()
             .map(|(kind, count)| match kind.starts_with("of ") {
                 true => format!("{count} {kind}"),
@@ -392,8 +394,12 @@ impl Walk {
             true => words::plural(self.files, "file"),
             false => format!("{known} of {}", words::plural(self.files, "file")),
         };
-        if !kinds.is_empty() {
-            read = format!("{read}: {}", kinds.join(", "));
+        if let Some(others) = sorted.get(3..).filter(|others| others.len() > 1) {
+            let count: usize = others.iter().map(|(_, count)| count).sum();
+            let first: Vec<&str> = kinds.iter().take(3).map(String::as_str).collect();
+            read = format!("{read}: {} and {count} of other kinds", first.join(", "));
+        } else if !kinds.is_empty() {
+            read = format!("{read}: {}", words::listed(&kinds));
         }
         let mut notes = vec![("Read".to_owned(), read)];
         let mut skipped = Vec::new();

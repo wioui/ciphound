@@ -16,7 +16,7 @@ use crate::net::Network;
 use crate::report::terminal::{self, Screen};
 use crate::report::{cyclonedx, data, html, lock};
 use crate::rules::Rules;
-use crate::{VERSION, clean, fix, judge, look, profile, without};
+use crate::{VERSION, clean, fix, profile, without};
 
 const SLOGAN: &str = "Where do we use it, and how do we fix it?";
 const EXAMPLES: [(&str, &str); 7] = [
@@ -146,10 +146,7 @@ fn report(
     today: Date,
     options: &ArgMatches,
 ) -> Result<Report> {
-    let found = look::look(place, network)?;
-    let mut report = judge::report(place.unwrap_or(""), found.seen, rules, today);
-    report.title = found.title;
-    report.notes = found.notes;
+    let mut report = crate::report(place, rules, network, today)?;
     if let Some(name) = options.get_one::<String>("profile") {
         report.mismatches = profile::check(&report, name)?;
         report.profile = Some(name.clone());
@@ -190,9 +187,15 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
         return Err(CiphoundError::usage(message, "ciphound lock, in a project"));
     }
     let file = Path::new(folder).join(lock::NAME);
-    let old = std::fs::read_to_string(&file).unwrap_or_default();
-    let found = look::look(Some(folder), &Network::default())?;
-    let report = judge::report(folder, found.seen, rules, today);
+    // A file that is not text is there all the same: `check` says that it cannot be read.
+    let old = std::fs::read(&file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    let old = old.unwrap_or_default();
+    let report = crate::report(Some(folder), rules, &Network::default(), today)?;
+    // What could not be read can hold a use that nobody sees: it is said each time.
+    let doubts = report.ports.iter().flat_map(|port| &port.seen.not_read);
+    let doubts: Vec<String> = doubts
+        .map(|doubt| format!("can't tell: {}: {}", doubt.place, doubt.reason))
+        .collect();
     if out.options.get_flag("check") {
         if old.is_empty() {
             let message = format!("There is no {} in {}", lock::NAME, clean::text(folder, 200));
@@ -203,11 +206,13 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
             ));
         }
         let problems = lock::check(&report, &old, today);
-        let text = match problems.is_empty() {
-            true => format!("\n  {} says all that ciphound found\n", lock::NAME),
-            false => format!("\n  {}\n", problems.join("\n  ")),
+        let mut lines = match problems.is_empty() {
+            true => vec![format!("{} says all that ciphound found", lock::NAME)],
+            false => problems.clone(),
         };
-        out.console.write(&text);
+        lines.extend(lock::gone(&report, &old));
+        lines.extend(doubts);
+        out.console.write(&format!("\n  {}\n", lines.join("\n  ")));
         return Ok(u8::from(!problems.is_empty()));
     }
     let text = lock::write(&report, &old);
@@ -217,8 +222,9 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
     })?;
     let uses = text.matches("[[use]]").count();
     let count = crate::report::words::plural(uses, "use");
-    out.console
-        .write(&format!("\n  {} written: {count}\n", file.display()));
+    let mut lines = vec![format!("{} written: {count}", file.display())];
+    lines.extend(doubts);
+    out.console.write(&format!("\n  {}\n", lines.join("\n  ")));
     Ok(0)
 }
 

@@ -1,0 +1,37 @@
+$ ciphound without RSA tests/project
+
+  tests/project without RSA                                              stops
+
+  stops         app/tokens.py:10            it names nothing else
+  stops         certs/shop.example.crt:1    it names nothing else
+  stops         cmd/proxy/main.go:15        it names nothing else
+  stops         deploy/k8s/ingress.yaml:16  it names nothing else
+  stops         deploy/traefik.yml:5        it names nothing else
+  stops         keys/deploy.pub:1           it names nothing else
+  stops         web/session.ts:5            it names nothing else
+  can't tell    tests/project               1 file or entry was not read
+  still works   deploy/apache/ssl.conf:6    with ECDH
+  still works   deploy/envoy.yaml:11        with ECDH
+  still works   deploy/haproxy.cfg:2        with ECDH
+  still works   deploy/nginx.conf:12        with ECDH
+  still works   deploy/openssl.cnf:11       with ECDH
+  still works   deploy/sshd_config:5        with Ed25519
+
+  Rules of 29 December 2026
+
+$ ciphound without X25519 tests/project
+
+  tests/project without X25519                                           stops
+
+  stops         cmd/proxy/main.go:14      it names nothing else
+  stops         deploy/Caddyfile:4        it names nothing else
+  stops         deploy/apache/ssl.conf:7  it names nothing else
+  stops         deploy/haproxy.cfg:4      it names nothing else
+  stops         deploy/nginx.conf:13      it names nothing else
+  stops         deploy/openssl.cnf:12     it names nothing else
+  stops         deploy/traefik.yml:8      it names nothing else
+  can't tell    tests/project             1 file or entry was not read
+  still works   deploy/sshd_config:3      with DH-2048
+
+  Rules of 29 December 2026
+

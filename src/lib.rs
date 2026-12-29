@@ -16,3 +16,17 @@ pub mod shell;
 pub mod without;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Look at a place, and say what its uses are worth today. No place is this machine.
+pub fn report(
+    place: Option<&str>,
+    rules: &rules::Rules,
+    network: &net::Network,
+    today: jiff::civil::Date,
+) -> errors::Result<model::Report> {
+    let found = look::look(place, network)?;
+    let mut report = judge::report(place.unwrap_or(""), found.seen, rules, today);
+    report.title = found.title;
+    report.notes = found.notes;
+    Ok(report)
+}

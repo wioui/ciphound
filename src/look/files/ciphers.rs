@@ -82,6 +82,7 @@ pub(super) fn read(reading: &mut Reading<'_>, line: usize, written: &str, value:
     let is_removed = |names: &[&str]| removed.iter().any(|word| names.contains(&word.as_str()));
     let no_rsa = is_removed(&["RSA", "KRSA"]);
     let no_dh = is_removed(&["DH", "DHE", "EDH", "KDHE", "KEDH"]);
+    let no_ecdh = is_removed(&["ECDH", "ECDHE", "EECDH", "KECDHE", "KEECDH"]);
     let shown = value.trim();
     let mut unknown = Vec::new();
     for word in words() {
@@ -110,6 +111,10 @@ pub(super) fn read(reading: &mut Reading<'_>, line: usize, written: &str, value:
                 .any(|start| is_suite && word.starts_with(start));
         if let Some(name) = encryption(&word) {
             reading.write(line, written, name, Role::Encryption);
+        }
+        // What a list also has decides what is left without a name: "RSA" alone, or with others.
+        if (is_ephemeral || has(&["HIGH", "ALL", "DEFAULT", "MEDIUM"])) && !no_ecdh {
+            reading.write(line, written, "ECDH", Role::KeyExchange);
         }
         if is_ephemeral {
         } else if is_dh {
@@ -145,14 +150,15 @@ mod tests {
 
     #[test]
     fn what_is_removed_is_not_used() {
-        assert_eq!(found("HIGH:!aNULL:!MD5"), "RSA");
-        assert_eq!(found("HIGH:!aNULL:!kRSA:!3DES"), "");
+        assert_eq!(found("HIGH:!aNULL:!MD5"), "ECDH RSA");
+        assert_eq!(found("HIGH:!aNULL:!kRSA:!3DES"), "ECDH");
         assert_eq!(
             found("ECDHE+AESGCM:ECDHE+CHACHA20:!RC4"),
-            "ChaCha20-Poly1305"
+            "ECDH ChaCha20-Poly1305"
         );
         assert_eq!(found("RC4:DES-CBC3-SHA"), "RC4 3DES");
-        assert_eq!(found("ECDHE-RSA-AES128-GCM-SHA256"), "AES-128-GCM");
+        assert_eq!(found("ECDHE-RSA-AES128-GCM-SHA256"), "AES-128-GCM ECDH");
         assert_eq!(found("DHE-RSA-AES256-GCM-SHA384"), "AES-256-GCM DH");
+        assert_eq!(found("AES128-SHA"), "AES-128-CBC RSA");
     }
 }
