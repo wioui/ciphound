@@ -12,6 +12,8 @@ categories = ["command-line-utilities", "cryptography"]
 include = ["/src", "/rules", "/build.rs", "/LICENSE", "/NOTICE"]
 
 [dependencies]
+ast-grep-core = "=0.51.4"
+ast-grep-language = { version = "=0.51.4", default-features = false, features = ["tree-sitter-go", "tree-sitter-javascript", "tree-sitter-python", "tree-sitter-typescript"] }
 clap = { version = "4", features = ["string"] }
 jiff = "1"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
