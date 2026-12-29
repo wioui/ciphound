@@ -408,16 +408,48 @@ pub fn ask_groups(
     groups: &[u16],
     until: Instant,
 ) -> Answer {
+    ask_with(network, address, name, groups, &SIGNATURES, &[], until)
+}
+
+/// Does the server have a certificate for a visitor who takes only these signatures? The hello
+/// holds a key for X25519, so that the server chooses its certificate before it answers.
+pub fn ask_signatures(
+    network: &Network,
+    address: SocketAddr,
+    name: Option<&str>,
+    without: &[u16],
+    until: Instant,
+) -> Answer {
+    let left: Vec<u16> = SIGNATURES
+        .into_iter()
+        .filter(|signature| !without.contains(signature))
+        .collect();
+    // Only X25519: with another group in the list, a server can ask to start again before it
+    // chooses its certificate. Any 32 bytes are a key of X25519, and nobody finishes this exchange.
+    let random = random();
+    let share = [&[0x00, 0x1d][..], &sized(&random[..32])].concat();
+    ask_with(network, address, name, &[0x001d], &left, &share, until)
+}
+
+fn ask_with(
+    network: &Network,
+    address: SocketAddr,
+    name: Option<&str>,
+    groups: &[u16],
+    signatures: &[u16],
+    share: &[u8],
+    until: Instant,
+) -> Answer {
     let mut extensions = Vec::new();
     if let Some(name) = name {
         let name = [&[0][..], &sized(name.as_bytes())].concat();
         extensions.extend(extension(0, &sized(&name)));
     }
     extensions.extend(extension(10, &sized(&numbers(groups.iter().copied()))));
-    extensions.extend(extension(13, &sized(&numbers(SIGNATURES))));
+    extensions.extend(extension(13, &sized(&numbers(signatures.iter().copied()))));
     extensions.extend(extension(43, &[2, 3, 4]));
     extensions.extend(extension(45, &[1, 1]));
-    extensions.extend(extension(51, &sized(&[])));
+    extensions.extend(extension(51, &sized(share)));
     let random = random();
     let (random, session) = random.split_at(32);
     let suites = numbers(names::TLS13_SUITES.iter().map(|(number, _)| *number));

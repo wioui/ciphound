@@ -66,6 +66,7 @@ pub fn look(
     let asked = Asked {
         name: algorithm,
         rules,
+        network: Some(network),
     };
     let lines = lines(&asked, &found, |seen, without| {
         ask_exchange(seen, without, network)
@@ -92,6 +93,8 @@ enum Hit {
 struct Asked<'a> {
     name: &'a str,
     rules: &'a Rules,
+    /// To ask a server again. None when nothing may be asked.
+    network: Option<&'a Network>,
 }
 
 impl Asked<'_> {
@@ -113,6 +116,21 @@ impl Asked<'_> {
                 names::group(*number).is_some_and(|(name, _)| self.hit(name) == Hit::Yes)
             })
             .collect()
+    }
+
+    /// The signatures of TLS that need a key of this algorithm.
+    fn signatures(&self) -> Vec<u16> {
+        match self.name {
+            "P-256" => vec![0x0403],
+            "P-384" => vec![0x0503],
+            "P-521" => vec![0x0603],
+            "Ed25519" => vec![0x0807],
+            "Ed448" => vec![0x0808],
+            name if name == "RSA" || name.starts_with("RSA-") => {
+                vec![0x0401, 0x0501, 0x0601, 0x0804, 0x0805, 0x0806]
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// Can a certificate hold it, as a key or as the hash of its signature?
@@ -469,6 +487,29 @@ fn chain_part(asked: &Asked<'_>, seen: &Seen) -> Option<Part> {
         };
         let name = clean::text(&found.algorithm, 60);
         let is_hash = name.starts_with("SHA-") || name.starts_with("MD");
+        // A server can hold two certificates: it shows the other one to who cannot read this one.
+        let signatures = asked.signatures();
+        if !is_authority && !is_hash && !signatures.is_empty() && seen.origin == Origin::Server {
+            match asked
+                .network
+                .map(|network| ask_other(seen, &signatures, network))
+            {
+                Some(Some(true)) => return Some(works_with("another certificate")),
+                // Asked for real: the alert is its answer to a visitor without these signatures.
+                Some(Some(false)) => {
+                    return Some(stops(format!(
+                        "its certificate has a {name} key, and it refuses a visitor who \
+                         cannot read it"
+                    )));
+                }
+                Some(None) => {
+                    return Some(cant_tell(format!(
+                        "its certificate has a {name} key, and it did not say if it has another"
+                    )));
+                }
+                None => {}
+            }
+        }
         return Some(stops(if is_hash {
             format!("{whose} is signed with {name}")
         } else {
@@ -537,6 +578,31 @@ fn ask_exchange(seen: &Seen, without: &[u16], network: &Network) -> Part {
         }
     }
     worst.unwrap_or_else(|| cant_tell("ciphound does not know its address"))
+}
+
+/// Does the server answer a visitor who cannot read these signatures? None when it does not say.
+fn ask_other(seen: &Seen, without: &[u16], network: &Network) -> Option<bool> {
+    let host = seen.place.host.as_str();
+    let name = host.parse::<IpAddr>().is_err().then_some(host);
+    let of_uses = seen.uses.iter().map(|found| found.place.address);
+    let address = std::iter::once(seen.place.address)
+        .chain(of_uses)
+        .flatten()
+        .next()?;
+    let address = SocketAddr::new(address, seen.place.port);
+    let ask = |without: &[u16]| {
+        let until = Instant::now() + network.patience;
+        tls::ask_signatures(network, address, name, without, until)
+    };
+    // The same question with every signature says if the server answers it at all.
+    if !matches!(ask(&[]), tls::Answer::Hello(..)) {
+        return None;
+    }
+    match ask(without) {
+        tls::Answer::Hello(..) => Some(true),
+        tls::Answer::Alert(40 | 47 | 80) => Some(false),
+        _ => None,
+    }
 }
 
 /// `answer` is only asked when the control got a group.
@@ -752,6 +818,7 @@ mod tests {
         let asked = Asked {
             name,
             rules: &rules,
+            network: None,
         };
         let none = |_: &Seen, _: &[u16]| cant_tell("no network");
         lines(&asked, found, none).remove(0)
@@ -790,6 +857,7 @@ mod tests {
             Asked {
                 name,
                 rules: &rules,
+                network: None,
             }
             .hit(found)
         };
