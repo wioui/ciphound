@@ -180,10 +180,11 @@
     <table>
       <thead><tr><th scope="col">What</th><th scope="col">How many, and why</th></tr></thead>
       <tbody>
-        <tr><th scope="row">22 known servers</th><td>204 answers are the same, 12 are in doubt, 0 are different.</td></tr>
-        <tr><th scope="row">18 servers made to be bad</th><td>236 answers are the same, 3 are in doubt, 3 are different.</td></tr>
+        <tr><th scope="row">22 known servers</th><td>202 answers are the same, 12 are in doubt, 0 are different.</td></tr>
+        <tr><th scope="row">18 servers made to be bad</th><td>236 answers are the same, 3 are in doubt, 2 are different.</td></tr>
         <tr><th scope="row">In doubt</th><td>ciphound said “can't tell”, and the other program got no connection.</td></tr>
-        <tr><th scope="row">Different</th><td>openssl got one connection without a certificate, so it had none to compare. It gives no name to one key exchange. And it refuses one that is too short: ciphound says that the server uses it, but not that browsers refuse it.</td></tr>
+        <tr><th scope="row">Different</th><td>openssl got one connection without a certificate, so it had none to compare. And it gives no name to one key exchange.</td></tr>
+        <tr><th scope="row">Corrected</th><td>An earlier version of this table compared one row with itself: does a server refuse browsers? Now each program answers alone, and the whole test was done again.</td></tr>
         <tr><th scope="row">Not measured</th><td>Projects and code, the tools of a machine, and the changes for Cloudflare and AWS on a real account.</td></tr>
       </tbody>
     </table>

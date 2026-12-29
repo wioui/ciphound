@@ -5,13 +5,13 @@ Does ciphound say the same as `openssl` and `ssh-keyscan`? We asked 40 servers w
 
 | Servers | Same | In doubt | Different |
 |---|---|---|---|
-| 22 known servers | 204 | 12 | 0 |
-| 18 servers made to be bad | 236 | 3 | 3 |
+| 22 known servers | 202 | 12 | 0 |
+| 18 servers made to be bad | 236 | 3 | 2 |
 
 - **Same**: ciphound and the reference gave the same answer.
 - **In doubt**: ciphound said `can't tell`, and the reference got no connection. It is not a
   mistake, and it is not a success: so it has its own count.
-- **Different**: each one is [below](#the-three-differences), with its reason.
+- **Different**: each one is [below](#the-two-differences), with its reason.
 
 It is a small test, on one day, from one place. It shows that ciphound reads these servers as the
 reference does. It does not give a percentage for the whole web, and a large part of ciphound was
@@ -21,7 +21,7 @@ reference does. It does not give a percentage for the whole web, and a large par
 
 | Program | Version | For |
 |---|---|---|
-| ciphound | 0.1.0, before its release | |
+| ciphound | 0.1.0, before its release, at the commit `a73e349` | |
 | OpenSSL | 3.5.10 | What a browser gets, the certificates, post-quantum, the old key exchanges |
 | LibreSSL | 3.3.6, the one of macOS 27.3 | TLS 1.0 and TLS 1.1, 3DES, RC4: OpenSSL forgot them |
 | OpenSSH | 10.6p2 | `ssh-keyscan -vv`, for the lists of SSH |
@@ -31,20 +31,21 @@ ciphound used.
 
 Several machines can answer at one address, and not the same way. So a server with a difference is
 asked up to six times, and the difference counts only when each look has one. This could hide a
-mistake that comes only from time to time. It did not here: 4 servers were asked more than once, and
-all 4 are [below](#the-three-differences).
+mistake that comes only from time to time. Here, 3 servers were asked more than once. 2 of them are
+[below](#the-two-differences). The other one is a known server: its first look had a difference, and
+its second look had none. We did not keep what it was.
 
 ## What is compared
 
 | What is compared | Known: same | In doubt | Different | Bad: same | In doubt | Different |
 |---|---|---|---|---|---|---|
-| The version of TLS | 10 | 0 | 0 | 12 | 0 | 0 |
-| The key exchange | 10 | 0 | 0 | 11 | 0 | 1 |
-| A browser is refused | 0 | 0 | 0 | 5 | 0 | 1 |
+| The version of TLS | 10 | 0 | 0 | 11 | 0 | 0 |
+| The key exchange | 10 | 0 | 0 | 10 | 0 | 1 |
+| A browser is refused | 0 | 0 | 0 | 7 | 0 | 0 |
 | The chain of certificates | 10 | 0 | 0 | 11 | 0 | 1 |
 | A certificate that is not trusted | 0 | 0 | 0 | 6 | 0 | 0 |
-| The key of each certificate | 30 | 0 | 0 | 39 | 0 | 0 |
-| The signature of each certificate | 24 | 0 | 0 | 35 | 0 | 0 |
+| The key of each certificate | 29 | 0 | 0 | 39 | 0 | 0 |
+| The signature of each certificate | 23 | 0 | 0 | 35 | 0 | 0 |
 | Is there post-quantum? | 8 | 2 | 0 | 0 | 0 | 0 |
 | Is TLS 1.2 accepted? | 10 | 0 | 0 | 18 | 0 | 0 |
 | Is TLS 1.1 accepted? | 8 | 2 | 0 | 17 | 1 | 0 |
@@ -58,26 +59,34 @@ all 4 are [below](#the-three-differences).
 | SSH: the ciphers and the hashes | 14 | 0 | 0 | 0 | 0 | 0 |
 | SSH: the post-quantum exchange that `ssh` gets | 8 | 0 | 0 | 0 | 0 | 0 |
 | SSH: Terrapin is repaired | 11 | 0 | 0 | 0 | 0 | 0 |
-| **All** | **204** | **12** | **0** | **236** | **3** | **3** |
+| **All** | **202** | **12** | **0** | **236** | **3** | **2** |
 
 Only facts are compared. That something is weak, or stops on a day, comes from the
 [rules](rules.md): each one has a link to read, and no program to compare it with.
 
-## The three differences
+"A browser is refused" is counted when one of the two says it. The version and the key exchange are
+then not compared.
+
+**An earlier version of this page compared one row with itself.** For "a browser is refused", the
+answer of ciphound was partly read from the one of openssl. A server with only TLS 1.0 or TLS 1.1 was
+then the same, whatever ciphound said. Now each side answers alone, and the whole test was done again.
+No other row had this mistake. But the answer of ciphound chose which certificates were compared, and
+now openssl chooses them. The offer of a browser has no Diffie-Hellman any more, as in Chrome and
+Firefox.
+
+## The two differences
 
 1. **A server without encryption, its chain of certificates.** openssl took a connection without a
    certificate, so it had none to show. ciphound asked for one too, and read it. Both are right.
-2. **A server with a prime of 1024 bits, "a browser is refused".** openssl refuses so short a prime by
-   itself. ciphound says what the server gives to a client that accepts it. But it does not say that
-   a browser of today does not have this key exchange, and cannot open the site: this is a limit of
-   ciphound.
-3. **A server with only the key exchange RSA, its name.** openssl does not print a name for it.
+2. **A server with only the key exchange RSA, its name.** openssl does not print a name for it.
    ciphound says RSA-2048, the key of the certificate.
 
-The first look had two more differences, and there ciphound was wrong. An old certificate wrote its
-name in an alphabet that ciphound did not read, and ciphound showed the name of a department
-instead. It is repaired, with a test. This one server was then asked again, and the counts above are
-the ones after the repair.
+Earlier looks found two mistakes of ciphound. Both are repaired, with a test, and the counts above are
+the ones after the repairs:
+
+- An old certificate wrote its name in an alphabet that ciphound did not read, and ciphound showed the
+  name of a department instead.
+- A server had only the old Diffie-Hellman, and ciphound did not say that Chrome and Firefox refuse it.
 
 ## What was never measured
 
@@ -94,7 +103,7 @@ the ones after the repair.
 - **Terrapin on a server that did not repair it**: `ssh-keyscan` does not say it.
 
 The website uses the same program, and only looks at TLS on port 443. The part about SSH, 61 of the
-204, is not about it.
+202, is not about it.
 
 ## The servers
 

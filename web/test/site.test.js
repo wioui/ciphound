@@ -107,7 +107,7 @@ test("the counts of the comparison are the ones of docs/accuracy.md", () => {
   assert.ok(shown.includes(`${ssh} of the answers of the known servers are about SSH`));
   assert.ok(text.includes(`SSH, ${ssh} of the\n${known[0]}`));
   // As many reasons as there are differences.
-  const reasons = text.split("## The three differences")[1].split("\n## ")[0];
+  const reasons = text.split(/## The \w+ differences\n/)[1].split("\n## ")[0];
   assert.equal(reasons.match(/^\d\. /gm).length, known[2] + bad[2]);
 });
 
