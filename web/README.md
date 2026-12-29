@@ -52,8 +52,8 @@ run.**
 ```sh
 cd web
 cp .dev.vars.example .dev.vars
-npx wrangler d1 execute ciphound --local --file schema.sql
-npx wrangler dev
+bunx wrangler d1 execute ciphound --local --file schema.sql
+bunx wrangler dev
 ```
 
 ## The first page
@@ -127,9 +127,9 @@ the newest Wrangler, because the settings of the container are new.
 
    ```sh
    cd web
-   npx wrangler login
-   npx wrangler d1 create ciphound
-   npx wrangler d1 execute ciphound --remote --file schema.sql
+   bunx wrangler login
+   bunx wrangler d1 create ciphound
+   bunx wrangler d1 execute ciphound --remote --file schema.sql
    ```
 
 3. Fill the legal notice of `/about`: `grep -n "TO FILL" src/pages.js` must find nothing.
@@ -137,16 +137,16 @@ the newest Wrangler, because the settings of the container are new.
    is asked or kept.
 
    ```sh
-   npx wrangler deploy
-   openssl rand -base64 32 | npx wrangler secret put SALT
+   bunx wrangler deploy
+   openssl rand -base64 32 | bunx wrangler secret put SALT
    ```
 
 5. Wait a few minutes: after a first deploy, Cloudflare is not ready to start a container at once.
    Then look at a site, and read the logs when it fails:
 
    ```sh
-   npx wrangler containers list
-   npx wrangler tail
+   bunx wrangler containers list
+   bunx wrangler tail
    ```
 
 The first build is slow: it compiles the whole program for `linux/amd64`, and a Mac with an Apple
@@ -223,7 +223,8 @@ The prices were read on 29 December 2026:
 
 **Written and never run**, because only Cloudflare can run them:
 
-- `wrangler.toml` and `check/wrangler.toml`. A TOML reader accepts them. Wrangler never read them.
+- `wrangler.toml` and `check/wrangler.toml`. Wrangler 4.177 accepts both with `deploy --dry-run`, which
+  sends nothing. Cloudflare never got them.
 - `src/container.js`. Its logic was tried with a fake container. The real calls were not.
 - `container/Dockerfile`. The image was never built.
 - `check/worker.js`. The script that it runs in the container was run on a Mac. The rest was not.

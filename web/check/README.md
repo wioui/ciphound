@@ -24,10 +24,10 @@ It needs the paid plan of Workers, $5 a month: the free plan has no containers.
 
 ```sh
 cd web/check
-npx wrangler login
-npx wrangler deploy
+bunx wrangler login
+bunx wrangler deploy
 curl https://ciphound-check.YOUR-SUBDOMAIN.workers.dev/
-npx wrangler delete
+bunx wrangler delete
 ```
 
 `wrangler deploy` prints the real address. After a first deploy, Cloudflare needs a few minutes
@@ -77,7 +77,7 @@ the same. What changes:
 
 1. Build `web/container/Dockerfile` and run the image there, with the variable `PROBE_KEY`: a long
    random secret. On another host anybody can reach the probe, and the key lets only the Worker ask.
-2. In `web/`: `npx wrangler secret put PROBE_KEY` with the same secret, and
+2. In `web/`: `bunx wrangler secret put PROBE_KEY` with the same secret, and
    `PROBE_URL = "https://the address of the probe"` under `[vars]` in `wrangler.toml`. The Worker
    uses `PROBE_URL` instead of the container as soon as it is set.
 3. Take the container out of `wrangler.toml`: `[[containers]]`, `[containers.images.probe]`,
