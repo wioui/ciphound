@@ -30,6 +30,37 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - run: shellcheck tools/*.sh
+        if: runner.os == 'Linux'
+
+  # What a release holds, installed elsewhere.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-musl
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: tools/package.sh x86_64-unknown-linux-musl
+      - name: Install the package elsewhere and run it
+        run: |
+          cp -R dist/. tests/project "$RUNNER_TEMP"
+          cp tests/saved/project.lock "$RUNNER_TEMP/project/cbom.lock"
+          cd "$RUNNER_TEMP"
+          uvx --from ./*.whl ciphound project
+          tar -xzf ciphound-*.tar.gz
+          ./ciphound lock --check project
+      - name: Write the formula of Homebrew, with this archive for each system
+        run: |
+          for target in aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-apple-darwin; do
+            cp dist/ciphound-x86_64-unknown-linux-musl.tar.gz "dist/ciphound-$target.tar.gz"
+          done
+          tools/formula.sh 0.0.0 dist | ruby -c
 
   # Each change of rules/products, made on the real nginx, Apache, HAProxy, Caddy and OpenSSH.
   products:

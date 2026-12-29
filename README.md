@@ -1,0 +1,150 @@
+<h1 align="center">ciphound</h1>
+
+<p align="center"><b>Where do we use it, and how do we fix it?</b></p>
+
+Old cryptography stops, one algorithm after the other, and post-quantum takes its place. Show
+ciphound a server, this machine, a project or a CBOM: it shows what they use, the day it stops
+working, and the exact change.
+
+```
+$ ciphound old.example
+
+  old.example                                                        5 changes
+
+  1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
+              nginx.conf, instead of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+     Undo     Put the old line back
+     Check    ciphound old.example
+
+  Uses          TLS 1.3 with X25519
+                SSH with ecdh-sha2-nistp384
+  1 Jan 2030    The certificate ends
+
+  Can't tell    post-quantum: the server cut the connection
+
+  +4 more changes, 2 not read: --all. Rules of 29 December 2026
+```
+
+The names are invented. This screen is the one of [tests/saved/old.txt](tests/saved/old.txt).
+
+## Start
+
+```sh
+cargo install --git https://github.com/wioui/ciphound --locked
+ciphound example.com
+```
+
+It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C compiler. ciphound is
+one program for Linux and macOS, with no account and nothing to configure. On Windows, use WSL.
+
+After the first release, these will work too:
+
+```sh
+cargo install ciphound --locked      # from crates.io
+brew install wioui/tap/ciphound      # Homebrew
+uvx ciphound example.com             # PyPI, without installing it
+```
+
+## Commands
+
+| Command | What it answers |
+|---|---|
+| `ciphound` | What do the tools and services of this machine really use? |
+| `ciphound example.com` | What does this server use, and what stops working next? Its site and its SSH. |
+| `ciphound ./code` | What do the files of these projects use? Settings, certificates and code. |
+| `ciphound cbom.json` | The same, from the CBOM of another tool. |
+| `ciphound without p-256 example.com` | What stops working without it? |
+| `ciphound lock` | Writes `cbom.lock`, the cryptography of a project. `--check` fails in CI on a new one. |
+
+A word is a file or a folder when one exists with this name, and a server if not: `./example.com`
+is always the folder, and `example.com:8443` asks one port. ciphound keeps nothing: each run looks
+again.
+
+`--all` shows every change and every use, with the proof. `--json`, `--html` and `--cbom` change the
+format, and `-o` writes a file. `--profile eu`, `nist` or `cnsa2` says what does not match these
+rules, and `--fail-on` makes a CI job fail. More in [docs/commands.md](docs/commands.md).
+
+## The words of the screen
+
+| On screen | JSON | Meaning |
+|---|---|---|
+| weak today | `weak` | Broken or refused today: TLS 1.0, RC4, RSA-1024, a SHA-1 signature. |
+| stops on 15 March 2027 | `stops` | Somebody said that they will refuse it. With who, when and the link. |
+| readable later | `readable_later` | The key exchange is not post-quantum. What is recorded today can be read with a large quantum computer. |
+| to plan | `plan` | It has to change one day, and nothing refuses it yet: RSA and elliptic curve signatures. |
+| can't tell | `cant_tell` | No answer, not readable, or unknown. Never counted as fine. |
+| fine | `fine` | Nothing known against it. |
+
+| Fix | Meaning |
+|---|---|
+| change a line | A setting holds it back. |
+| upgrade | The version is too old. |
+| new certificate | The certificate has to be made again. |
+| waits for Apple | Only someone else can change it. The name says who. |
+
+Each fix says its risk: `safe` when nothing is expected to stop working, `test it` when an old
+client could, `your call` when only your team knows. More in [docs/words.md](docs/words.md).
+
+## What it never does
+
+- **It changes nothing.** It reads, and you make the change. It writes `cbom.lock` when you ask,
+  and the file named with `-o`.
+- **No login, no attack.** It sends what a browser or an SSH client sends before the login, and
+  leaves.
+- **Private keys are never opened.** When a file holds a certificate and a key, only the
+  certificate is read.
+- **A doubt is never shown as fine.** It says `can't tell`, why, and what to do about it.
+- **No command comes from outside.** A server, a file or a CBOM gives data, never a line to run.
+- **On your machine, it starts six of your tools and no other:** `ssh`, `git`, `curl`, `python3`,
+  `node` and `openssl`, with fixed arguments, toward `127.0.0.1`, never as root. See
+  [docs/machine.md](docs/machine.md).
+
+## What leaves the machine
+
+| Who | What it learns | When |
+|---|---|---|
+| The server you name | A few ordinary connections from your address | A command that names it |
+| Your DNS resolver | The name of this server | The same command |
+| Nobody | | Everything else: this machine, a folder, a CBOM, `lock` |
+
+No telemetry, and no account. A later version will download newer dates when it looks at a server.
+`--offline` is there to refuse that: today it changes nothing.
+
+## In CI, and for coding agents
+
+```sh
+ciphound example.com --fail-on stops    # exit code 1 when something is weak or stops
+ciphound lock --check                   # exit code 1 when a use is not in cbom.lock
+```
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+- uses: wioui/ciphound@v0   # after the first release
+```
+
+The action checks a project against its `cbom.lock`: a pull request that brings a new use of
+cryptography fails, and names the line. More in [docs/ci.md](docs/ci.md). A coding agent can ask,
+make the change and ask again: answers and errors are JSON with fixed names, in
+[docs/json.md](docs/json.md), and there is a [skill](skills/ciphound/SKILL.md) to copy.
+
+## Limits
+
+- ciphound sees only a part of what you have: what a server answers, what your tools offer, and
+  what is written in files. Behind a CDN, the answer is the CDN's, and ciphound says so.
+- It does not read compiled programs, key vaults, HSMs or VPNs, and it does not walk the whole disk.
+- In code, only clear settings count, in Python, JavaScript, TypeScript and Go. A value behind a
+  variable is `can't tell`.
+- `--profile` names the rules that something does not match, never that a company follows them.
+- The dates are those of the program: each report ends with the day of its rules.
+- A website will come.
+
+## More
+
+[Commands](docs/commands.md) · [Words](docs/words.md) · [JSON](docs/json.md) · [CI](docs/ci.md) ·
+[CBOM, profiles and HTML](docs/cbom.md) · [This machine](docs/machine.md) ·
+[Rules](docs/rules.md) · [How it works](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) ·
+[Security](SECURITY.md) · [Changes](CHANGELOG.md)
+
+Apache-2.0. What the program holds from others is in [NOTICE](NOTICE).

@@ -1,0 +1,214 @@
+# Words
+
+The screen, the JSON and these pages use the same words. The examples come from the screens of our
+tests, with invented names.
+
+## States
+
+Each use of cryptography gets one state. This is the order, from the worst.
+
+| On screen | JSON | Meaning |
+|---|---|---|
+| [weak today](#weak-today) | `weak` | Broken or refused today. |
+| [stops on 15 March 2027](#stops) | `stops` | Somebody said that they will refuse it. |
+| [readable later](#readable-later) | `readable_later` | The key exchange is not post-quantum. |
+| [to plan](#to-plan) | `plan` | It has to change one day, and nothing refuses it yet. |
+| [can't tell](#cant-tell) | `cant_tell` | No answer, not readable, or unknown. |
+| [fine](#fine) | `fine` | Nothing known against it. |
+
+**Chosen or offered?** A server can offer many things and choose one. The screen marks what a
+real connection got with `(chosen)`. For `readable later`, only what is chosen counts. For
+`weak today`, offered is enough: "TLS 1.0 is still accepted".
+
+### weak today
+
+Broken or refused today: TLS 1.0, RC4, RSA-1024, a SHA-1 signature. Each one has a link that
+proves it.
+
+```
+  weak today      protocol: TLS 1.1, TLS 1.0
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+```
+
+**What to do.** Make the change now. In CI: `--fail-on weak`.
+
+### stops
+
+Somebody said that they will refuse it. ciphound says who, when, and gives the link.
+
+```
+  stops           authority: P-256 of IT1
+                  Chrome, 15 March 2027:
+                  https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
+```
+
+- The day can be a date, or a release: "stops with the next OpenSSH".
+- A certificate that ends soon stops too: "stops on 3 January 2027: the certificate ends". When
+  the day is over, the screen says "stopped on".
+- ciphound does not only read the date. It tries it: is there a P-256 authority in the chain? Is
+  something left in the lists of SSH without the old Diffie-Hellman?
+
+**What to do.** Make the change before the day. In CI: `--fail-on stops`.
+
+### readable later
+
+The key exchange is not post-quantum: X25519, P-256, RSA or Diffie-Hellman. No public attack
+breaks them today. But what is recorded today can be read later, with a large quantum computer.
+
+```
+  readable later  key exchange: X25519 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+```
+
+**What to do.** Move to a post-quantum key exchange, such as X25519MLKEM768. Recent software
+chooses it by itself, so the fix is often an update, or one old line to remove. It counts most
+for what must stay secret for years.
+
+### to plan
+
+It has to change one day, and nothing refuses it yet: RSA and elliptic curve signatures, a key
+exchange that is offered and not chosen, TLS 1.2.
+
+```
+  to plan         signature: P-256 of p256.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+```
+
+**What to do.** Nothing today. Know where it is: `ciphound lock` writes the list, and `--profile`
+gives the dates of the rules of NIST, the EU and CNSA 2.0.
+
+### can't tell
+
+No answer, not readable, or unknown. It is never counted as fine. ciphound says why, and what to
+do about it.
+
+```
+  Can't tell    post-quantum: the server cut the connection
+```
+
+With `--all`:
+
+```
+  Not read      post-quantum of cuts-new.example:443: the server cut the
+                connection
+                Look for the list of groups in the settings of the server.
+```
+
+- A name that the rules do not know has the state `cant_tell`.
+- So has what is weak or not by what it protects, when nothing shows what that is: MD5 or SHA-1
+  in code.
+- What could not be read at all is in the `not_read` list of the JSON, with `what`, `reason` and
+  `next`. The first screen counts it: "2 not read".
+
+```
+  can't tell      hash: MD5, line 17
+                  It is weak for a signature or a password. For a cache key it
+                  does not matter. Nothing here says which.
+                  https://www.rfc-editor.org/rfc/rfc6151.html
+```
+
+**What to do.** Do what the line says, then ask again. In CI: `--fail-on any`.
+
+### fine
+
+Nothing known against it: TLS 1.3, X25519MLKEM768 for the key exchange, AES-256-GCM. It is not a
+promise. ciphound never says that an algorithm is safe: it says what is known today, with the day
+of its rules.
+
+## Fixes
+
+A fix comes whole: where, the change, how to undo it, and how to check it.
+
+| On screen | JSON `kind` | Meaning |
+|---|---|---|
+| [change a line](#change-a-line) | `change a line` | A setting holds it back. |
+| [upgrade](#upgrade) | `upgrade` | The version is too old. |
+| [new certificate](#new-certificate) | `new certificate` | The certificate has to be made again. |
+| [waits for Apple](#waits-for) | `wait` | Only someone else can change it. The name says who. |
+
+The first screen shows at most three fixes. `--all` shows every one, with the commands to run after
+the change and the links.
+
+### change a line
+
+```
+  1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
+              nginx.conf, instead of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+     Undo     Put the old line back
+     Check    ciphound versions.example
+```
+
+The line depends on what ciphound knows. In a folder, it knows the file and the line:
+`Where    deploy/nginx.conf:11`. For a server, it knows the product from an SSH greeting or from a
+provider. With only the answer of a site, it gives the line for nginx, and `--all` adds Apache,
+HAProxy and others. It never invents a line.
+
+### upgrade
+
+```
+  1  weak today: SSH is open to the Terrapin flaw                      test it
+     Change   Install the updates of the system: they repair it since the
+              start of 2024
+     Undo     Go back to the old version
+     Check    ciphound ssh-terrapin.example
+```
+
+A distribution repairs old versions without changing their number. So ciphound says what the
+server does, never "vulnerable" from a version number alone.
+
+### new certificate
+
+```
+  1  stops on 15 March 2027: Chrome, Edge, Firefox and Apple refuse the   safe
+     P-256 key of its authority IT1
+     Change   Make a new one, from an authority whose keys are P-384 or RSA
+     Undo     Keep the old certificate and its key until the check is good
+     Check    ciphound p256.example
+```
+
+### waits for
+
+```
+  git.cloud.example                                stops with the next OpenSSH
+
+  SSH only has the old Diffie-Hellman, and the next ssh turns it off
+  Waits for Microsoft. Until then, use HTTPS
+```
+
+Only the owner of this server can change it. ciphound names who, and what to use until then. On
+your machine, the tools in `/usr/bin` of a Mac wait for Apple, and a service that is a part of an
+application waits for this application. In the JSON, these fixes are in `waits`, with the name in
+`waits_for`.
+
+## Risks
+
+| Risk | Meaning |
+|---|---|
+| `safe` | Nothing is expected to stop working. Today: a new certificate, while the old one stays until the check is good. |
+| `test it` | Something could stop working, such as an old client. Try it before production. |
+| `your call` | Only your team knows if it is wanted. Today: a check of certificates that a test turns off. |
+
+## Other words
+
+| Word | Meaning |
+|---|---|
+| use | One algorithm, in one role, in one place. |
+| role | `key exchange`, `signature`, `authority`, `encryption`, `hash`, `protocol` or `library`. |
+| authority | The one that signed a certificate. Each one of the chain is read. |
+| chosen, offered | What a real connection got, and what is only possible. |
+| written | It is in a file: nothing shows that a program uses it. |
+| said | Another tool says it, in its CBOM. |
+| not read | What ciphound wanted to know and could not, with the reason. |
+| rules | The data that says what is weak, what stops and when. Each report ends with their day. See [rules.md](rules.md). |
+
+## Words that ciphound never prints
+
+- "safe" for an algorithm, and "quantum-safe": nobody can promise it.
+- "compliant": a program sees only a part of a company.
+- "broken" for P-256, X25519, RSA-2048 or AES-128: no public attack breaks them today.

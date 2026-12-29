@@ -1,6 +1,6 @@
 # Architecture
 
-Today the program looks at one server. What is marked *later* is the design of the next steps.
+This is how the program works today. What is marked *later* is not built yet.
 
 ## The flow
 
@@ -25,24 +25,31 @@ Facts and judgement are apart: a rule can change tomorrow, what was seen cannot.
 
 ```
 src/
-  main.rs  cli.rs            the command line
+  main.rs  cli.rs  lib.rs    the command line
   model.rs                   the objects below
   look/
     server.rs                a host: chooses TLS or SSH, and turns the answers into uses
     tls.rs  ssh.rs           the questions, and how to read the answers
     certificate.rs           a chain: its keys, its signatures, its authorities
     names.rs  bytes.rs       the names of TLS and SSH, and a reader of bytes
-    machine.rs               later: the tools, services and packages of this machine
-    files/                   later: one file per format: nginx, ssh, openssl, terraform...
-    bom.rs                   later: the CBOM of another tool
-  rules.rs  judge.rs  fix.rs
-  report/                    terminal, data (JSON), whippet. Later: html, cyclonedx, lock
+    machine.rs  machine/     the tools and the services of this machine
+    files/                   one file for each format: nginx, ssh, openssl, terraform...
+    code/                    Python, JavaScript, TypeScript and Go
+    bom.rs  bom/             the CBOM of another tool, and how other tools write the names
+  rules.rs  judge.rs         the rules, and what they say about a use
+  fix.rs  fix/               what to change: on a server, in a file, in code, for a tool
+  profile.rs                 what does not match the rules of NIST, the EU and CNSA 2.0
+  without.rs                 what stops without an algorithm
+  report/                    terminal, data (JSON), html, cyclonedx, lock, whippet
   clean.rs  console.rs  errors.rs  net.rs  shell.rs
-  bin/probe.rs               later: the check of a server, for the website
+  bin/probe.rs               the check of a server, for the website
 rules/                       the data. build.rs refuses a rule without its source
-tests/                       saved screens, saved answers of servers, and the programs to repair
-web/                         later: the website
-docs/   skills/ciphound/     later: documentation, and a skill for coding agents
+tests/                       saved screens, saved answers of servers, a project, and the
+                             programs to repair
+web/                         the website
+docs/  skills/ciphound/      the documentation, and a skill for coding agents
+tools/  pyproject.toml       what a release holds: the archives, and the package for PyPI
+action.yml                   the GitHub Action, which checks cbom.lock
 ```
 
 ## Objects
@@ -52,9 +59,9 @@ docs/   skills/ciphound/     later: documentation, and a skill for coding agents
 struct Use {
     algorithm: String,  // P-256, X25519MLKEM768, RSA-2048, TLS 1.0
     written: String,    // the name where it was seen: ecdh-sha2-nistp256
-    role: Role,         // key exchange, signature, authority, encryption, hash, protocol
-    place: Place,       // host, port, address. Later: file and line, tool, entry of a CBOM
-    standing: Standing, // chosen, offered. Later: written in a file, only present
+    role: Role,         // key exchange, signature, authority, encryption, hash, protocol, library
+    place: Place,       // a port of a server, a tool, a line of a file, or an entry of a CBOM
+    standing: Standing, // chosen, offered, written in a file, said by a CBOM
     certificate: Option<Certificate>, // the one that holds this key or this signature
 }
 
@@ -84,8 +91,8 @@ counts. For what is weak today, offered is enough: "still accepts TLS 1.0".
 
 | What ciphound knows | What it gives |
 |---|---|
-| The file and the line (*later*) | The new line, the undo, the check |
-| The product and its version, from a package or an SSH greeting | The change for this version |
+| The file and the line | The new line, the undo, the check |
+| The product and its version, from an SSH greeting. *Later*: from a package | The change for this version |
 | The provider, from its name or its address | The setting of this provider |
 | Only the answer of a site | What has to change, with the line for nginx. `--all` adds the other products |
 
@@ -126,10 +133,10 @@ read = 2026-12-29
 
 | Folder or file | Content |
 |---|---|
-| `algorithms.toml` | Names, other names, what a quantum computer breaks, what is weak today, what has to change one day. |
+| `algorithms.toml` | Names, other names, what a quantum computer breaks, what is weak today, what has to change one day, and what is weak or not by what it protects. |
 | `changes.toml` | What stops, when, who said it. |
 | `products/` | OpenSSH, OpenSSL, nginx, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
-| `profiles/` | *Later*: what NIST, the EU and CNSA 2.0 accept, and until when. |
+| `profiles/` | What the rules of NIST, the EU and CNSA 2.0 do not accept, and from which day. |
 
 - A rule without `source` and `read` does not build.
 - CI warns about a rule that nobody has read again for 90 days.
@@ -138,15 +145,17 @@ read = 2026-12-29
 
 **Dates move faster than releases.** Each report ends with the day of its rules. *Later*, when
 ciphound looks at a server, it also downloads a newer `changes.toml` from its website, at most once a
-day. The other commands never use the network.
+day. The other commands never use the network. `--offline` is there to refuse this download. Today
+nothing is downloaded, so the option changes nothing.
 
 A stolen website must not put a command on a screen. So this file holds names, dates and links, never
 a sentence: the program writes it. A link is shown only when its site is already in the built-in
 rules. Fixes hold commands, and only come with the program.
 
-**Profiles** (*later*) answer "what does not match these rules?". The answer names the rule and its
-date: "does not match NIST IR 8547 after 2030". It never says that a company is compliant: a program
-sees only a part of it.
+**Profiles** answer "what does not match these rules?", with `--profile eu`, `nist` or `cnsa2`. The
+answer names the rule, its date and its link: "Does not match NIST IR 8547 (deprecated) after 31
+December 2030". It never says that a company is compliant: a program sees only a part of it. The
+profile of the EU is a summary by ciphound, not an official list, and the screen says so.
 
 ## Look at a server
 
@@ -219,41 +228,52 @@ lists and leaves.
 - The greeting can change at each connection: AWS CodeCommit puts the time in it. It is shown, never
   compared.
 
-## Look at this machine (later)
+## Look at this machine
 
 **The tools: ask them, do not guess.** Two tools of the same version can choose differently, because
 of a setting. ciphound opens a port on `127.0.0.1`, starts the tool, lets it connect, reads what it
-offers and closes. Nothing leaves the machine, and it takes less than a second for each tool.
+offers and closes. Nothing leaves the machine. A tool gets three seconds, and all of them four and a
+half.
 
-On macOS 27.3, `/usr/bin/ssh` offers post-quantum and still chooses P-256 with GitHub: Apple puts it
-first in `/etc/ssh/crypto/apple.conf`. Its version number does not show it.
+On macOS 27.3, `/usr/bin/ssh` offers post-quantum and still chooses P-256: Apple puts it first in
+`/etc/ssh/crypto/apple.conf`. Its version number does not show it.
 
 | Tool | How it is started |
 |---|---|
-| `ssh` | `ssh -o HostName=127.0.0.1 -p PORT ... git@github.com`, so that the settings for this host apply |
+| `ssh` | `ssh -o HostName=127.0.0.1 -p PORT ... any-server.invalid`: a name that exists nowhere, so that only the settings for every server apply |
 | `curl`, `git` | One request to `https://127.0.0.1:PORT/` |
 | `python3`, `node`, `openssl` | One direct TLS connection to `127.0.0.1:PORT` |
 
-- Only tools of a fixed list, with fixed arguments. Never a program of a project.
-- Never as root: a program that a user can change must not run with more rights.
+- Only tools of a fixed list, with fixed arguments, found in the folders of `PATH` that are written
+  from `/`. Never a program of a project.
+- Never as root: a program that a user can change must not run with more rights. As root, ciphound
+  starts no tool, and only asks the services.
 - The tool is sent to `127.0.0.1` only, from an empty folder, with a clean environment. What could
-  take it elsewhere is off: `-q` for `curl`, no proxy for `git`, `-I -S` for Python. For `ssh`:
-  `ProxyCommand=none`, `KnownHostsCommand=none`, `ControlPath=none`, `IdentityAgent=none`,
-  `BatchMode=yes`. Without the second one, `ssh` can run a command of its settings first.
-- `Match exec` in the SSH settings runs commands. Then `ssh` is not started: `can't tell`.
-- On a Mac without the developer tools, `/usr/bin/git`, `python3` and `java` open a window instead of
-  running. Check that they are installed first.
+  take it elsewhere is off: `-q` for `curl`, `-I -S` for Python. For `git`: no proxy, only HTTPS, no
+  credential helper. For `ssh`: `ProxyCommand=none`, `KnownHostsCommand=none`, `ControlPath=none`,
+  `IdentityAgent=none`, `CanonicalizeHostname=no`, `BatchMode=yes`. Without the second one, `ssh`
+  can run a command of its settings first.
+- The tool is the head of a group of its own, so that the end of its time also stops what it started.
+- `Match exec` in the SSH settings runs commands. ciphound reads the settings first, and then `ssh`
+  is not started: `can't tell`.
+- On a Mac without the developer tools, `/usr/bin/git` and `/usr/bin/python3` open a window instead
+  of running. They are not started: `can't tell`.
 
-**The services.** ciphound lists the ports that listen, and asks each one like a server. The answer
-of a running service is the truth. Its file only says where to change it, and it can be newer than
-the service: "changed, not applied yet?".
+[docs/machine.md](docs/machine.md) has each argument.
 
-**The packages.** OpenSSL and OpenSSH, with the version of the system. A distribution repairs old
-versions, so an old number is not a flaw: say "no post-quantum by default", never "vulnerable".
+**The services.** ciphound lists the ports that listen, and asks each one like a server: at most 12
+ports, in four seconds. The answer of a running service is the truth. On a Mac, a port that is a part
+of an application, or of macOS, waits for its maker: it has no settings of its own. *Later*: the
+file of a service, which says where to change it, and can be newer than the service: "changed, not
+applied yet?".
+
+**The packages** (*later*). OpenSSL and OpenSSH, with the version of the system. A distribution
+repairs old versions, so an old number is not a flaw: say "no post-quantum by default", never
+"vulnerable".
 
 Without root, a part is not visible. The report counts what it could not read.
 
-## Look at a folder (later)
+## Look at a folder
 
 Recent software chooses post-quantum by itself. What holds it back is often one old line. So the
 settings come first, and the code second.
@@ -264,7 +284,7 @@ settings come first, and the code second.
 | `sshd_config`, `ssh_config` | `KexAlgorithms`, `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`, `Ciphers`, `MACs` |
 | `openssl.cnf` | `Groups`, `MinProtocol`, `CipherString` |
 | Terraform | `ssl_policy` on AWS and Google, `min_tls_version` on Azure |
-| Dockerfile | The base image, and the OpenSSL that it brings |
+| Dockerfile (*later*) | The base image, and the OpenSSL that it brings |
 | Certificates, public keys | Type, size, signature, end |
 | Apache, HAProxy | `SSLProtocol`, `SSLOpenSSLConfCmd`, `ssl-default-bind-curves`, `ssl-min-ver` |
 | Traefik, Envoy, Caddy | `curvePreferences`, `ecdh_curves`, `curves`, the lowest version |
@@ -279,19 +299,23 @@ type and size of a key, the algorithm of a token.
 
 | Trap | What ciphound does |
 |---|---|
-| MD5 or SHA-1 for a cache key | Listed, never `weak`. `usedforsecurity=False` is respected |
+| MD5 or SHA-1 for a cache key | `can't tell`, never `weak`: nothing in the code says what it protects. *Later*: `usedforsecurity=False` is respected |
 | A name in a comment or a text | Only a call or a setting counts |
 | `!MD5` in a list of ciphers | `!`, `-`, `+` and `^` are read |
-| Tests, copies of libraries | Shown apart, never fails CI |
+| Copies of libraries | `vendor`, `third_party` and `node_modules` are not read |
+| A check that a test turns off | The risk of its fix is `your call` |
 | The size is not on the line | `can't tell` |
 
-## CBOM (later)
+One file of a kind that ciphound does not read is an error: it is not a file with nothing to change.
+
+## CBOM
 
 **Read.** CycloneDX 1.6 and 1.7 from CBOMkit, cdxgen, Trivy and others. Each entry becomes a use
-whose proof is "said by another tool". Then the same judge gives dates and fixes. The tests use files
-made by the real tools.
+whose proof is "said by another tool". Then the same judge gives states and dates. A CBOM does not
+say which setting to change, so no fix is given. The tests hold the names as these tools write them.
 
-**Write.** CycloneDX 1.7, or 1.6 when asked, checked with the official schema.
+**Write.** CycloneDX 1.7, or 1.6 when asked. Both were checked by hand with the official schema: no
+test does it.
 
 - The same uses give the same file, except the date and the serial number.
 - `nistQuantumSecurityLevel` is 0 for RSA and elliptic curves. When it is not known, it is left out:
@@ -299,7 +323,8 @@ made by the real tools.
 - A hybrid group keeps its exact name, `X25519MLKEM768`, and the level of its post-quantum part.
 - The name of a certificate holds a part of its fingerprint, or Dependency-Track joins two of them.
 - Old and new reference fields are both written: the CBOMkit viewer only reads the old ones.
-- State, date and fix go in `properties`, with the prefix `ciphound:`.
+- State, standing, reason, dates and sources go in `properties`, with the prefix `ciphound:`. The
+  fixes are in the JSON of ciphound, not in the CBOM.
 
 ## What stops next
 
@@ -312,17 +337,17 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 | Chrome, Edge and Apple on 15 March 2027 | Is there a P-256 authority in the chain? |
 | The end of a certificate or a version | Its date |
 
-`ciphound without p-256` (*later*) uses the same code, with a change of your own.
+`ciphound without p-256` uses the same code, with a change of your own.
 
 | Place | How |
 |---|---|
-| TLS server | One more question, with every group except this one, and a look at the chain |
+| TLS server | One more question, with every group except this one, and a look at the chain. A server can hold two certificates: ciphound asks as a visitor who cannot read the first one |
 | SSH server, tools | What is left in the lists |
 | Folder, CBOM | The lines and entries that name nothing else |
 
 The answer is "still works, with X25519MLKEM768", "stops", or `can't tell`.
 
-## cbom.lock (later)
+## cbom.lock
 
 A project says in git which cryptography it uses. A pull request that changes it shows it.
 
@@ -347,20 +372,22 @@ file = "deploy/nginx.conf"
 - A person can add `accepted` and `until`. ciphound keeps them.
 - `ciphound lock --check` fails when a use is not in the file, or when `until` is over. It names the
   line. When a use is gone, it only says so.
+- What could not be read can hold a use that nobody sees: it is said each time.
 
-## The website (later)
+## The website
 
-Type the name of a site, get the same answer as the program.
+Type the name of a site, get the same answer as the program. The code is in `web/` and in
+`src/bin/probe.rs`.
 
 ```
-browser ─► Worker (Rust) ─► container (src/bin/probe.rs) ─► site:443
-             │  pages, limits, judge, report
+browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs) ─► site:443
+             │  pages, limits
              └─► D1: results, for 30 days
 ```
 
 - A Worker cannot open a connection to a site behind Cloudflare. So the look runs outside it, in a
-  container, and returns facts only. The judge and the report run in the Worker: the same code as the
-  program.
+  container: the probe. It looks, judges and writes the report with the same code as the program.
+  The Worker has the pages, the limits and the saved results.
 - **A result is private.** Its address holds a random secret, search engines are told to leave, and a
   button erases it. No list of the last checks, no ranking.
 - Port 443 only, public addresses only. The name is resolved once, and the connection goes to that
@@ -373,7 +400,8 @@ browser ─► Worker (Rust) ─► container (src/bin/probe.rs) ─► site:443
 | Who | What it learns | When |
 |---|---|---|
 | The server you name | A few ordinary connections from your address | A command that names it |
-| The website of ciphound | That this address downloads the dates | When you look at a server, once a day at most. Never with `--offline` |
+| Your DNS resolver | The name of this server | The same command |
+| The website of ciphound (*later*) | That this address downloads the dates | When you look at a server, once a day at most. Never with `--offline` |
 | Nobody | | Everything else: this machine, a folder, a CBOM, `lock` |
 
 ## Security
@@ -395,6 +423,7 @@ No test of `cargo test` needs the network, or another program.
 | The answers of servers | `tests/answers/recorded` holds what OpenSSL, LibreSSL and `sshd` said to ciphound, with invented names. `written` holds what no program of today can play: a cut, a silence, rubbish. |
 | Question 1 | Its answer is encrypted, so a small TLS server inside the test plays it. |
 | The screens | `tests/saved` holds what ciphound prints for each server. |
+| A project | `tests/project` holds one file of each kind that ciphound reads, with invented names. `tests/saved` holds its screen, its CBOM, its `cbom.lock`, and what stops without an algorithm. |
 | Damaged answers | 100,000 damaged copies of the recorded answers. No reader may crash. |
 | Each fix | The same server before and after the change: found, then not found. |
 | Each line and command of `rules/products` | Typed in a container, on the real nginx, Apache, HAProxy, Caddy and OpenSSH. It needs Docker: `cargo test --test servers products -- --ignored`. |
@@ -408,14 +437,14 @@ No test of `cargo test` needs the network, or another program.
 | The full handshake of question 1 | `rustls` with `aws-lc-rs`, which has ML-KEM |
 | Public authorities | `webpki-roots`, the list of Mozilla |
 | Certificates | `x509-parser` |
+| Code | `ast-grep-core` and `ast-grep-language`, with only Python, JavaScript, TypeScript and Go. Version pinned: it changes often |
+| Ports of this machine | No dependency: `lsof` on a Mac, `/proc` on Linux |
+| CBOM | No dependency: our own small types |
+| Website | No dependency: the probe is this program, and its Worker is plain JavaScript |
 
 | Later | Choice |
 |---|---|
 | Downloads | `ureq`, with the same `rustls` |
-| Ports of this machine | `procfs` on Linux, `listeners` on a Mac |
-| Code | `ast-grep-core`, with only the languages in use. Version pinned: it changes often |
-| CBOM | Our own small types, checked with the official schema |
-| Website | `worker` |
 
 The questions of TLS and SSH, and the readers of settings, are our own code.
 

@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0 (not released yet)
+
+First version.
+
+- Answers "what does it use, and what stops working next?" for a server: its site and its SSH.
+- Asks the tools and the services of this machine: `ssh`, `git`, `curl`, `python3`, `node` and
+  `openssl`.
+- Reads the files of a project: the settings of nginx, Apache, HAProxy, Caddy, Traefik, Envoy,
+  Kubernetes, OpenSSH, OpenSSL, Java and Terraform, certificates, and code in Python, JavaScript,
+  TypeScript and Go.
+- Reads the CBOM of another tool, and writes its own: CycloneDX 1.6 and 1.7.
+- `without` tries what stops working without an algorithm.
+- `lock` writes `cbom.lock`, the cryptography of a project. `lock --check` fails in CI on a new
+  use, and a GitHub Action runs it.
+- Each fix comes whole: where, the change, how to undo it, how to check it.
+- `--json`, `--html`, `--cbom`, `--profile eu`, `nist` or `cnsa2`, and `--fail-on`.
+- Errors in JSON and a skill, for coding agents.
+- One program for Linux and macOS, written in Rust.
