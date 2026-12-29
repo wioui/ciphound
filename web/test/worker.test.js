@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { fakeAssets } from "../dev/assets.js";
 import { fakeD1 } from "../dev/d1.js";
 import { worker } from "../dev/worker.js";
+import { SOON } from "../src/pages.js";
 
 const REPORT = {
   json: { ciphound: "0.1.0", schema: 1, target: "example.com" },
@@ -12,19 +15,56 @@ const REPORT = {
 };
 const NOBODY = `/r/${"A".repeat(43)}`;
 
+const CRAWLERS = [
+  "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+  "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+  "Claude-User/1.0",
+  "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+  "Perplexity-User/1.0",
+  "CCBot/2.0 (https://commoncrawl.org/faq/)",
+  "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Bytespider)",
+  "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+  "facebookexternalhit/1.1",
+  "MistralAI-User/1.0",
+  "GoogleOther",
+  "ia_archiver",
+  "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+  "WhatsApp/2.24",
+];
+const BROWSERS = [
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+  "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0",
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/390.0 Mobile/15E148 Safari/604.1",
+  "Mozilla/5.0 (Linux; Android 14; CUBOT NOTE 50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+  // A person can also use a program of their own.
+  "curl/8.17.0",
+];
+
 /** A website with nothing saved, a fake probe and a fake DNS. No request leaves the test. */
 function website(t) {
   const site = {
     dns: { A: ["93.184.216.34"], AAAA: ["2606:2800:220:1:248:1893:25c8:1946"] },
     calls: { dns: [], probe: [] },
+    /** What the probe answers. */
+    answer: () => Response.json(REPORT),
   };
   const probe = {
     async fetch(_url, request) {
       site.calls.probe.push(JSON.parse(request.body));
-      return Response.json(REPORT);
+      return site.answer();
     },
   };
-  site.env = { DB: fakeD1(), SALT: "the salt of the tests", PROBE: { getByName: () => probe } };
+  site.env = {
+    ASSETS: fakeAssets(),
+    DB: fakeD1(),
+    SALT: "the salt of the tests",
+    PROBE: { getByName: () => probe },
+  };
   t.mock.method(globalThis, "fetch", async (url) => {
     const asked = new URL(url);
     assert.equal(asked.origin + asked.pathname, "https://cloudflare-dns.com/dns-query");
@@ -124,14 +164,95 @@ test("a result has the headers that keep it out of search engines", async (t) =>
   const link = (await site.look("example.com")).headers.get("location");
   const answers = [await site.send(link), await site.send(NOBODY), await site.erase(link)];
   for (const response of answers) {
-    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow, noarchive");
-    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow, noarchive, nosnippet");
+    assert.equal(response.headers.get("cache-control"), "private, no-store, no-transform");
     assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.match(response.headers.get("content-security-policy"), /^default-src 'none'; /);
   }
-  const robots = await site.send("/robots.txt");
-  assert.equal(await robots.text(), "User-agent: *\nDisallow: /r/\n");
+});
+
+// A copy of the page on a disk has no header.
+test("the page of a result says itself that no search engine may keep it", async (t) => {
+  const site = website(t);
+  const link = (await site.look("example.com")).headers.get("location");
+  const text = await (await site.send(link)).text();
+  const head = text.split("</head>")[0];
+  assert.ok(head.includes('<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">'));
+});
+
+/** How a crawler reads robots.txt: its own group, or the one for all. */
+function isAllowed(robots, name, path) {
+  const groups = robots.trim().split("\n\n").map((group) => group.split("\n"));
+  const has = (it) => groups.find((lines) => lines.includes(`User-agent: ${it}`));
+  const closed = (has(name) ?? has("*")).filter((line) => line.startsWith("Disallow: "));
+  return !closed.some((line) => path.startsWith(line.slice("Disallow: ".length)));
+}
+
+test("robots.txt closes the results to every AI, and nothing else", async (t) => {
+  const robots = await (await website(t).send("/robots.txt")).text();
+  for (const name of ["GPTBot", "ClaudeBot", "CCBot", "PerplexityBot", "Google-Extended", "New"]) {
+    assert.equal(isAllowed(robots, name, NOBODY), false, name);
+    assert.equal(isAllowed(robots, name, "/"), true, name);
+  }
+  // These obey "noindex", and only when they can ask for the page. The next test says what they get.
+  for (const name of ["Googlebot", "Bingbot", "Applebot", "Yandex"]) {
+    assert.equal(isAllowed(robots, name, NOBODY), true, name);
+  }
+});
+
+test("a crawler never sees a result, nor if there is one", async (t) => {
+  const site = website(t);
+  const link = (await site.look("example.com")).headers.get("location");
+  const as = (agent, path) => site.send(path, { headers: { "user-agent": agent } });
+  for (const agent of CRAWLERS) {
+    const [there, nowhere] = [await as(agent, link), await as(agent, NOBODY)];
+    assert.equal(there.status, 403, agent);
+    assert.equal(there.headers.get("x-robots-tag"), "noindex, nofollow, noarchive, nosnippet");
+    const text = await there.text();
+    assert.ok(!text.includes("example.com:") && !text.includes("<iframe"), agent);
+    assert.equal(text, await nowhere.text(), agent);
+    // The rest of the website is for all.
+    for (const path of ["/", "/about"]) assert.equal((await as(agent, path)).status, 200, agent);
+  }
+  for (const agent of BROWSERS) assert.equal((await as(agent, link)).status, 200, agent);
+});
+
+test("a result is gone 24 hours after the look, to the minute", async (t) => {
+  let now = Date.UTC(2026, 11, 29, 16, 5);
+  t.mock.method(Date, "now", () => now);
+  const site = website(t);
+  const HOUR = 60 * 60 * 1000;
+  const first = (await site.look("example.com")).headers.get("location");
+  const page = await (await site.send(first)).text();
+  assert.ok(page.includes(">29 December 2026 at 16:05 UTC</time>"));
+  assert.ok(page.includes(">30 December 2026 at 16:05 UTC</time>"));
+
+  // A copy made later does not live longer than the look.
+  now += 7 * HOUR;
+  const copy = (await site.look("example.com")).headers.get("location");
+  now += 17 * HOUR - 1;
+  await worker.scheduled({}, site.env, {});
+  for (const link of [first, copy]) assert.equal((await site.send(link)).status, 200);
+
+  // The cleaning did not run yet, and nobody can open them any more.
+  now += 1;
+  for (const link of [first, copy]) assert.equal((await site.send(link)).status, 404);
+  assert.equal(site.env.DB.rows("SELECT id FROM results").length, 2);
+  await worker.scheduled({}, site.env, {});
+  for (const table of ["results", "looks", "visitors"]) {
+    assert.deepEqual(site.env.DB.rows(`SELECT * FROM ${table}`), [], table);
+  }
+
+  // It is another day: the site can be asked again.
+  const next = (await site.look("example.com")).headers.get("location");
+  assert.equal((await site.send(next)).status, 200);
+  assert.equal(site.calls.probe.length, 2);
+});
+
+test("the cleaning runs every ten minutes", () => {
+  const settings = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  assert.ok(settings.includes('crons = ["*/10 * * * *"]'));
 });
 
 test("a result is gone when erased", async (t) => {
@@ -168,4 +289,403 @@ test("the same site asked twice in a day calls the probe once", async (t) => {
   // Erasing one link leaves the other.
   assert.equal((await site.erase(first)).status, 200);
   assert.equal((await site.send(second)).status, 200);
+});
+
+// --- the headers ---------------------------------------------------------------------------------
+
+const POLICIES = {
+  site:
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
+    "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  page:
+    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; " +
+    "base-uri 'none'; frame-ancestors 'none'",
+  result:
+    "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; " +
+    "frame-src 'self' about: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+
+/** The headers that every response has, with the policy of its kind. */
+function hasPolicy(response, kind, what) {
+  const { headers } = response;
+  assert.equal(headers.get("content-security-policy"), POLICIES[kind], what);
+  assert.equal(headers.get("x-content-type-options"), "nosniff", what);
+  assert.equal(headers.get("referrer-policy"), "no-referrer", what);
+  assert.equal(headers.get("strict-transport-security"), "max-age=31536000", what);
+}
+
+/**
+ * Every page that a look can end with, when it is not a result: what the visitor typed, what is
+ * different from the usual website, the status and the title.
+ */
+const NOTES = [
+  ["a bad name", "10.0.0.1", () => {}, 400, "ciphound cannot look at this"],
+  [
+    "a site that is left out",
+    "www.example.com",
+    (site) => (site.env.LEFT_OUT = "example.com"),
+    403,
+    "www.example.com is left out",
+  ],
+  [
+    "no salt",
+    "example.com",
+    (site) => (site.env.SALT = undefined),
+    500,
+    "Something failed on our side",
+  ],
+  [
+    "the limit of a visitor",
+    "example.com",
+    async (site) => {
+      site.env.DAILY_LIMIT = "1";
+      await site.look("other.example.com");
+    },
+    429,
+    "That is all for today",
+  ],
+  [
+    "a site already asked, with no result",
+    "example.com",
+    async (site) => site.erase((await site.look("example.com")).headers.get("location")),
+    429,
+    "example.com was already asked today",
+  ],
+  [
+    "a name that DNS does not know",
+    "example.com",
+    (site) => (site.dns = {}),
+    400,
+    "Nothing is called example.com",
+  ],
+  [
+    "a private address",
+    "example.com",
+    (site) => (site.dns = { A: ["10.0.0.1"] }),
+    400,
+    "example.com is not a public site",
+  ],
+  [
+    "a probe that fails",
+    "example.com",
+    (site) => (site.answer = () => Response.json({ error: {} }, { status: 500 })),
+    502,
+    "The look did not work",
+  ],
+  [
+    "a site that does not answer",
+    "example.com",
+    (site) => (site.answer = () => Response.json({ error: NO_ANSWER })),
+    200,
+    "example.com does not answer",
+  ],
+  [
+    "a report that is too large",
+    "example.com",
+    (site) => (site.answer = () => Response.json({ ...REPORT, html: "x".repeat(1_500_000) })),
+    200,
+    "The report of example.com is too large to keep",
+  ],
+];
+
+/** What the probe says of a site that does not answer: the words of the program. */
+const NO_ANSWER = {
+  ciphound: "0.1.0",
+  schema: 1,
+  error: {
+    code: "no_answer",
+    message: "example.com does not answer. port 443: nothing listens there",
+    next: "Check the name, or give another port: ciphound example.com:8443",
+  },
+};
+
+for (const [what, typed, change, status, title] of NOTES) {
+  test(`the page for ${what} has its status and its policy`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const site = website(t);
+    await change(site);
+    const response = await site.look(typed);
+    assert.equal(response.status, status);
+    const text = await response.text();
+    assert.ok(text.includes(`<h1>${title}`), text);
+    hasPolicy(response, "page", what);
+    assert.equal(response.headers.get("cache-control"), "no-store, no-transform");
+  });
+
+  test(`the page for ${what} sends nobody to a program that is not there`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const site = website(t);
+    await change(site);
+    const text = await (await site.look(typed)).text();
+    assert.ok(!/github|cargo |brew |uvx|:8443/i.test(text), text);
+    assert.ok(!/program/i.test(text.replaceAll(SOON, "")), text);
+    // What to do now is there: the form, with the name that the visitor gave.
+    assert.match(text, /<form class="search" method="post" action="\/look">/);
+    if (what !== "no salt") assert.ok(text.includes(` value="${typed}"`), text);
+    // The whippet never stands next to bad news.
+    assert.ok(!/<img|whippet/.test(text), text);
+  });
+}
+
+test("the page of an error shows the reason, and never the command of the program", async (t) => {
+  const site = website(t);
+  site.answer = () => Response.json({ error: NO_ANSWER });
+  const text = await (await site.look("example.com")).text();
+  assert.ok(text.includes("port 443: nothing listens there"));
+  assert.ok(text.includes("The site did not answer on port 443. Check the name."));
+  assert.ok(!text.includes("give another port"));
+
+  // A code that this website does not know.
+  site.answer = () =>
+    Response.json({ error: { error: { code: "new", message: "What?", next: "ciphound x" } } });
+  const other = await (await site.look("example.org")).text();
+  assert.ok(other.includes("The look gave no result."));
+  assert.ok(!other.includes("ciphound x"));
+});
+
+test("what the visitor typed comes back as text", async (t) => {
+  const typed = '"><script>alert(1)</script>';
+  const text = await (await website(t).look(typed)).text();
+  assert.ok(text.includes('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"'));
+  assert.ok(!text.includes("<script"));
+});
+
+// --- the three facts -----------------------------------------------------------------------------
+
+/** The page of a result, for a report with this data. */
+async function resultOf(t, json) {
+  const site = website(t);
+  site.answer = () => Response.json({ ...REPORT, json });
+  return (await site.send((await site.look("example.com")).headers.get("location"))).text();
+}
+
+/** The report of an invented site, as the program wrote it. */
+function saved(name) {
+  const text = readFileSync(new URL(`../../tests/saved/${name}.txt`, import.meta.url), "utf8");
+  return JSON.parse(text.slice(text.indexOf("--json\n") + 7));
+}
+
+const words = (html) => html.replace(/<[^>]+>/g, " ").replaceAll("&#39;", "'").replace(/\s+/g, " ");
+const factsIn = (page) => words(page.match(/<dl class="facts">[^]*?<\/dl>/)[0]);
+
+test("a result starts with the three facts of its report", async (t) => {
+  const page = await resultOf(t, saved("old"));
+  assert.equal(
+    factsIn(page).trim(),
+    "Key exchange can't tell X25519 (chosen). Asked for post-quantum, the server cut the connection. " +
+      "Certificate signature not post-quantum yet RSA-1024 " +
+      "What is missing 5 changes to make First: TLS 1.0 and TLS 1.1 are still accepted",
+  );
+  assert.ok(!page.includes("whippet"));
+  assert.ok(!page.includes('class="behind"'));
+});
+
+/** A report with one certificate, where `change` puts what a test is about. */
+function report(change = () => {}) {
+  const use = (role, algorithm, post_quantum, certificate = null) => ({
+    role, algorithm, post_quantum, certificate, standing: "chosen", state: "fine",
+  });
+  const port = {
+    service: "TLS",
+    answers_for: null,
+    not_read: [],
+    uses: [
+      use("key exchange", "X25519MLKEM768", true),
+      use("signature", "P-256", false, { name: "example.com" }),
+      use("signature", "SHA-256", null, { name: "example.com" }),
+    ],
+  };
+  const summary = {
+    changes: 0, waits: 0, weak: 0, stops: 0, readable_later: 0, plan: 1, cant_tell: 0, fine: 2,
+    not_read: 0,
+  };
+  const made = { schema: 1, summary, ports: [port], fixes: [], waits: [] };
+  change(made, port);
+  return made;
+}
+
+test("each fact is what the report says, and a doubt is never a yes", async (t) => {
+  const say = async (change) => factsIn(await resultOf(t, report(change)));
+  assert.match(await say(), /exchange post-quantum X25519MLKEM768 \(chosen\) .* not post-quantum yet P-256/);
+
+  for (const [what, change, expected] of [
+    ["another exchange", (_, port) => (port.uses[0].post_quantum = false), "not post-quantum X"],
+    ["an unknown name", (_, port) => (port.uses[0].post_quantum = null), "can't tell X"],
+    ["an older probe", (_, port) => delete port.uses[0].post_quantum, "can't tell X"],
+    ["no exchange", (_, port) => port.uses.shift(), "can't tell Certificate"],
+    ["only offered", (_, port) => (port.uses[0].standing = "offered"), "can't tell Certificate"],
+    [
+      "no answer to post-quantum",
+      (_, port) => port.not_read.push({ what: "post-quantum", reason: "the server cut" }),
+      "can't tell X25519MLKEM768 (chosen). Asked for post-quantum, the server cut.",
+    ],
+  ]) {
+    assert.ok((await say(change)).includes(`Key exchange ${expected}`), what);
+  }
+
+  const key = (port, at) => port.uses.filter((use) => use.role !== "key exchange")[at];
+  const above = { role: "authority", algorithm: "P-384", post_quantum: false, standing: "chosen" };
+  for (const [what, change, expected] of [
+    ["a new key", (_, port) => (key(port, 0).post_quantum = true), "post-quantum P-256"],
+    [
+      "a new key under an old authority",
+      (_, port) => {
+        key(port, 0).post_quantum = true;
+        port.uses.push({ ...above, state: "plan", certificate: { name: "R1" } });
+      },
+      "not post-quantum yet P-384, in an authority above it",
+    ],
+    [
+      "a new key under an authority that nobody knows",
+      (_, port) => {
+        key(port, 0).post_quantum = true;
+        port.uses.push({ ...above, post_quantum: null, certificate: { name: "R1" } });
+      },
+      "can't tell",
+    ],
+    ["an unknown key", (_, port) => (key(port, 0).post_quantum = null), "can't tell"],
+    ["no certificate", (_, port) => port.uses.splice(1), "can't tell"],
+  ]) {
+    assert.ok((await say(change)).includes(`Certificate signature ${expected}`), what);
+  }
+
+  for (const [what, change, expected] of [
+    ["one of each", { changes: 1, waits: 1 }, "1 change to make 1 waits for someone else. First: A"],
+    ["only waiting", { waits: 2 }, "2 wait for someone else First: A"],
+    ["weak, with no change", { weak: 1 }, "no change found But something is weak, or stops."],
+    ["a doubt", { cant_tell: 1 }, "no change found But something could not be read."],
+    ["not read", { not_read: 1 }, "no change found But something could not be read."],
+  ]) {
+    const text = await say((made) => {
+      Object.assign(made.summary, change);
+      if (change.changes) made.fixes = [{ title: "A" }, { title: "B" }];
+      if (change.waits) made.waits = [{ title: change.changes ? "C" : "A" }];
+    });
+    assert.ok(text.includes(`What is missing ${expected}`), `${what}: ${text}`);
+  }
+});
+
+test("the whippet only comes when there is nothing to change", async (t) => {
+  const isThere = async (change) => (await resultOf(t, report(change))).includes("/img/whippet.");
+  const good = await resultOf(t, report());
+  assert.ok(good.includes("<b>Nothing to change today</b>"));
+  assert.ok(good.includes("/img/whippet."));
+  // Apart from the facts, where another answer can be a "not".
+  assert.ok(!good.match(/<dl class="facts">[^]*?<\/dl>/)[0].includes("<img"));
+  for (const name of ["changes", "waits", "weak", "stops", "readable_later", "cant_tell", "not_read"]) {
+    const change = (made) => {
+      made.summary[name] = 1;
+      made.fixes = [{ title: "A" }];
+    };
+    assert.equal(await isThere(change), false, name);
+  }
+});
+
+test("a result says when a CDN answered", async (t) => {
+  const page = await resultOf(t, report((_, port) => (port.answers_for = "Cloudflare <x>")));
+  assert.ok(words(page).includes("This is the answer of Cloudflare &lt;x&gt;, not of your server."));
+});
+
+test("a link of the report to its own text stays in the frame", async (t) => {
+  const site = website(t);
+  const html = '<head>\n</head><a href="#more">2 more changes</a><a href="https://a.example/">a</a>';
+  site.answer = () => Response.json({ ...REPORT, html });
+  const page = await (await site.send((await site.look("a.example")).headers.get("location"))).text();
+  const frame = page.match(/srcdoc="([^"]*)"/)[1].replaceAll("&quot;", '"');
+  assert.ok(frame.includes('a target="_self" href="about:srcdoc#more"'), frame);
+  assert.ok(frame.includes('base target="_blank"') && frame.includes('a href="https://a.example/"'));
+});
+
+test("a report whose data cannot be read is shown alone", async (t) => {
+  for (const [what, json] of [
+    ["nothing", null],
+    ["a text", "report"],
+    ["no summary", { schema: 1 }],
+    ["another number", report((made) => (made.schema = 2))],
+    ["a count that is not one", report((made) => (made.summary.changes = "2"))],
+    ["no TLS", report((_, port) => (port.service = "SSH"))],
+    ["a port with no uses", report((_, port) => delete port.uses)],
+  ]) {
+    const page = await resultOf(t, json);
+    assert.ok(!page.includes('class="facts"') && !page.includes("whippet"), what);
+    assert.ok(page.includes("<iframe") && page.includes("Erase this result"), what);
+  }
+});
+
+test("/about says who is responsible, and where to write", async (t) => {
+  const site = website(t);
+  site.env.CONTACT = "somebody@example.com";
+  const page = await (await site.send("/about")).text();
+  const text = words(page);
+  for (const it of [
+    "WELVET SASU, SIREN 910 403 120",
+    "WELVET SASU is responsible for this data",
+    "Cloudflare, Inc.",
+    "24 hours after the look",
+    "CNIL",
+    SOON,
+  ]) {
+    assert.ok(text.includes(it), it);
+  }
+  assert.ok(page.includes('<a href="mailto:somebody@example.com">'));
+  for (const id of ["legal", "data"]) assert.ok(page.includes(` id="${id}"`), id);
+  assert.ok(!/github|cargo |brew |uvx/i.test(page));
+});
+
+test("each route has its policy", async (t) => {
+  const site = website(t);
+  const asked = await site.look("example.com");
+  assert.equal(asked.status, 303);
+  hasPolicy(asked, "page", "the way to a result");
+  const link = asked.headers.get("location");
+  const foreign = { method: "POST", headers: { "sec-fetch-site": "cross-site" } };
+  for (const [path, request, status, kind] of [
+    ["/", {}, 200, "site"],
+    ["/", { method: "HEAD" }, 200, "site"],
+    ["/index.html", {}, 307, "site"],
+    ["/fonts/OFL.txt", {}, 200, "site"],
+    ["/about", {}, 200, "page"],
+    ["/robots.txt", {}, 200, "page"],
+    ["/nothing", {}, 404, "page"],
+    ["/css/nothing.css", {}, 404, "page"],
+    ["/%2e%2e/wrangler.toml", {}, 404, "page"],
+    ["/..%2fwrangler.toml", {}, 404, "page"],
+    ["/%ff", {}, 404, "page"],
+    ["/", { method: "POST" }, 404, "page"],
+    ["/look", {}, 404, "page"],
+    ["/look", foreign, 403, "page"],
+    [NOBODY, {}, 404, "page"],
+    [link, {}, 200, "result"],
+    [link, { method: "HEAD" }, 200, "result"],
+    [`${link}/erase`, foreign, 403, "page"],
+    [`${link}/erase`, { method: "POST" }, 200, "page"],
+    [`${link}/erase`, { method: "POST" }, 404, "page"],
+  ]) {
+    const what = `${request.method ?? "GET"} ${path}`;
+    const response = await site.send(path, request);
+    assert.equal(response.status, status, what);
+    hasPolicy(response, kind, what);
+  }
+});
+
+test("a browser keeps the files, and asks again for the first page", async (t) => {
+  const site = website(t);
+  const first = await site.send("/");
+  assert.equal(first.headers.get("cache-control"), "public, max-age=0, must-revalidate, no-transform");
+  const files = (await first.text()).match(/\/(?:css|js|fonts|img)\/[\w.-]+/g);
+  assert.ok(files.length > 3);
+  for (const path of new Set(files)) {
+    const response = await site.send(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    hasPolicy(response, "site", path);
+  }
+  // A page that is not there is not kept for a year.
+  const gone = await site.send("/css/nothing.css");
+  assert.equal(gone.headers.get("cache-control"), "no-transform");
+
+  const etag = first.headers.get("etag");
+  const again = await site.send("/", { headers: { "if-none-match": etag } });
+  assert.equal(again.status, 304);
+  hasPolicy(again, "site", "a page that did not change");
 });

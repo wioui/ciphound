@@ -7,6 +7,22 @@ const CLOSED = new Set([
   "alt", "arpa", "internal", "invalid", "local", "localhost", "onion", "test",
 ]);
 
+/**
+ * The programs that index a page, copy it, show a piece of it, or read it for an AI, by the name
+ * that they give. A program can lie: the secret of the link is what keeps a result private.
+ * "Cubot" makes phones.
+ */
+const CRAWLERS = new RegExp(
+  "(?<!cu)bot|crawl|spider|slurp|scrap|archiv|preview|whatsapp|facebookexternal|meta-external|" +
+    "googleother|google-|gpt|openai|claude|anthropic|perplexity|cohere|mistral|gemini|omgili|" +
+    "diffbot|headless|-user\\b|-agent\\b",
+  "i",
+);
+
+export function isCrawler(agent) {
+  return CRAWLERS.test(agent ?? "");
+}
+
 /** No real name ends with a number. An address does, in each of its forms: 127.1, 0x7f.0.0.1. */
 const END = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 

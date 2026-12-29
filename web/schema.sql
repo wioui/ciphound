@@ -4,15 +4,16 @@
 CREATE TABLE IF NOT EXISTS results (
   id      TEXT PRIMARY KEY,
   host    TEXT NOT NULL,
-  day     TEXT NOT NULL,    -- 2026-12-29, in UTC
+  day     TEXT NOT NULL,    -- the day of the look: 2026-12-29, in UTC
   json    TEXT NOT NULL,    -- the report as data
   html    TEXT NOT NULL,    -- the report as one page
-  created INTEGER NOT NULL  -- milliseconds since 1970
+  created INTEGER NOT NULL  -- the time of the look, in milliseconds since 1970
 );
 
--- For the copy of the result that a site already has today, and for the cleaning of what is
--- older than 30 days.
+-- For the copy of the result that a site already has today.
 CREATE INDEX IF NOT EXISTS results_by_day ON results (day, host);
+-- For the cleaning of what is 24 hours old.
+CREATE INDEX IF NOT EXISTS results_by_time ON results (created);
 
 -- One look for each site in a day. The day comes first: the cleaning reads it.
 CREATE TABLE IF NOT EXISTS looks (

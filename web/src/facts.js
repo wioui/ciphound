@@ -1,0 +1,66 @@
+// The three facts at the top of a result, read from the report that the program wrote.
+//
+// Nothing is judged here: an algorithm is post-quantum when the report says so. What the report
+// does not say is a doubt, and a doubt is "unknown", never "yes".
+
+const isCount = (value) => Number.isInteger(value) && value >= 0;
+
+/** The facts of a report, or null when it cannot be read: then the report is shown alone. */
+export function factsOf(json) {
+  try {
+    const report = JSON.parse(json);
+    const { changes, waits } = report.summary;
+    const site = report.ports.find((port) => port.service === "TLS");
+    if (report.schema !== 1 || !isCount(changes) || !isCount(waits) || !site) return null;
+    const chosen = site.uses.filter((use) => use.standing === "chosen");
+    // Waiting, a use to change that has no fix, and a doubt: each one is something.
+    const rest = ["weak", "stops", "readable_later", "cant_tell", "not_read"];
+    const open = rest.filter((name) => report.summary[name] !== 0);
+    const [first] = [...report.fixes, ...report.waits];
+    return {
+      exchange: exchangeOf(chosen, site.not_read),
+      signature: signatureOf(chosen),
+      missing: {
+        changes,
+        waits,
+        first: first ? String(first.title) : null,
+        isNothing: changes === 0 && waits === 0 && open.length === 0,
+        isDoubt: open.includes("cant_tell") || open.includes("not_read"),
+      },
+      // A CDN answers for itself, and not for the server behind it.
+      behind: site.answers_for ? String(site.answers_for) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The key exchange that the server chose. */
+function exchangeOf(chosen, notRead) {
+  const uses = chosen.filter((use) => use.role === "key exchange");
+  const doubt = notRead.find((it) => it.what === "post-quantum");
+  const algorithm = uses.length > 0 ? String(uses[0].algorithm) : null;
+  if (doubt) return { state: "unknown", algorithm, why: String(doubt.reason) };
+  const no = uses.find((use) => use.post_quantum === false);
+  if (no) return { state: "no", algorithm: String(no.algorithm) };
+  const isYes = uses.length > 0 && uses.every((use) => use.post_quantum === true);
+  return { state: isYes ? "yes" : "unknown", algorithm };
+}
+
+/** The certificate and the authorities above it: one that is not post-quantum is enough for "no". */
+function signatureOf(chosen) {
+  const uses = chosen.filter((use) => use.role === "signature" || use.role === "authority");
+  const no = uses.filter((use) => use.post_quantum === false);
+  const own = no.find((use) => use.role === "signature");
+  if (own) return { state: "no", algorithm: String(own.algorithm) };
+  if (no.length > 0) return { state: "no", algorithm: String(no[0].algorithm), isAbove: true };
+  // A hash has no answer of its own. So each certificate needs one use that says yes.
+  const yes = uses.filter((use) => use.post_quantum === true);
+  const names = (list) => new Set(list.map((use) => use.certificate?.name));
+  const isYes =
+    yes.some((use) => use.role === "signature") &&
+    names(yes).size === names(uses).size &&
+    uses.every((use) => use.state !== "cant_tell");
+  if (!isYes) return { state: "unknown", algorithm: null };
+  return { state: "yes", algorithm: String(yes[0].algorithm) };
+}

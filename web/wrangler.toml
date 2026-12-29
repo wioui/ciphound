@@ -9,22 +9,40 @@ compatibility_date = "2026-12-01"
 # Wrangler sends no usage data about this project.
 send_metrics = false
 
+# One public address. Cloudflare makes its DNS record and its certificate at the first deploy.
+routes = [{ pattern = "ciphound.welvet.co", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+# These logs keep the address of each request, and the address of a result is its secret.
+# `wrangler tail` still shows an error while somebody looks, and keeps nothing.
+[observability]
+enabled = false
+
 [vars]
 # Looks that one visitor can ask for in a day.
 DAILY_LIMIT = "20"
-# Who to write to, to be left out. /about shows it: fill it before the first deploy.
-CONTACT = ""
-# The sites whose owner asked to be left out, with a space between them. A name covers the names
-# under it.
-LEFT_OUT = ""
+# Who to write to, to be left out and for the data. /about shows it.
+CONTACT = "wogou@welvet.co"
 
 # Not here, because they are secrets or belong to one place:
 #
+#   LEFT_OUT   The sites whose owner asked to be left out, with a space between them. A name covers
+#              the names under it. Not a secret of ours, but this file is public, and this list is
+#              nobody's business.
+#              wrangler secret put LEFT_OUT
 #   SALT       A secret. It hides the addresses of visitors in the table `visitors`.
 #              wrangler secret put SALT
 #   PROBE_URL  Where the probe is, when it does not run in the container below. On this machine,
 #              in .dev.vars:  PROBE_URL=http://127.0.0.1:8080
 #   PROBE_KEY  A secret, the same as the PROBE_KEY of a probe that others can reach.
+
+# The first page, its styles, its fonts and its images.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# The Worker answers first, also for a file: the headers of every response come from one place.
+run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
@@ -33,8 +51,8 @@ database_name = "ciphound"
 database_id = "00000000-0000-0000-0000-000000000000"
 
 [triggers]
-# Each night, erase what is older than 30 days.
-crons = ["17 3 * * *"]
+# Every ten minutes, erase what is 24 hours old.
+crons = ["*/10 * * * *"]
 
 # The probe. The class Probe of src/container.js starts the image, and gives it the Internet.
 [[containers]]

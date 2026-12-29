@@ -1,41 +1,7 @@
 // The pages. No script, no outside resource, and every value goes through `escape`.
 
-const PROGRAM = "https://github.com/wioui/ciphound";
-
-// The colors of the report, so that the frame and the report look like one page.
-const STYLE = `
-:root{color-scheme:light dark;--text:#1b1b1f;--soft:#5c5c66;--line:#dcdce2;--back:#fff;
---field:#fff;--link:#0b57d0;--button:#1b1b1f;--on-button:#fff}
-@media (prefers-color-scheme:dark){:root{--text:#e6e6ea;--soft:#a5a5b0;--line:#38383f;
---back:#16161a;--field:#202027;--link:#8ab4f8;--button:#e6e6ea;--on-button:#16161a}}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--back);color:var(--text);
-font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-wrap:anywhere}
-main{margin:0 auto;max-width:40rem;padding:3rem 1.25rem}
-h1{font-size:1.6rem;margin:0}
-h2{font-size:1.1rem;margin:2rem 0 .4rem}
-p{margin:.5rem 0}
-a{color:var(--link)}
-.soft{color:var(--soft);font-size:.9rem}
-.lead{font-size:1.15rem;margin:.2rem 0 2rem}
-label{display:block;font-weight:600;margin-bottom:.4rem}
-.row{display:flex;gap:.5rem}
-input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--field);
-border:1px solid var(--line);border-radius:6px;padding:.6rem .7rem}
-button{font:inherit;font-weight:600;cursor:pointer;color:var(--on-button);
-background:var(--button);border:1px solid var(--button);border-radius:6px;padding:.6rem 1rem}
-button.quiet{color:var(--text);background:transparent;border-color:var(--line);font-weight:400}
-form{margin:0}
-.what{margin-top:2.5rem}
-footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line)}
-.frame{display:flex;flex-direction:column;height:100vh;height:100dvh}
-.bar{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:space-between;
-padding:.8rem 1.25rem;border-bottom:1px solid var(--line)}
-.bar h1{font-size:1.15rem}
-.bar p{margin:0}
-iframe{flex:1;min-height:0;width:100%;border:0}
-`.replaceAll("\n", "");
+/** Until the first release, nobody can get the program: this is all that a page says of it. */
+export const SOON = "The program comes with the first release.";
 
 /** Text from outside, as text: in an element and in an attribute. */
 export function escape(value) {
@@ -43,14 +9,15 @@ export function escape(value) {
   return String(value).replace(/[&<>"']/g, (found) => codes[found]);
 }
 
-function page(title, body) {
+function page(title, body, head = "") {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title>
-<style>${STYLE}</style>
+${head}<link rel="icon" type="image/svg+xml" href="/img/icon.8470b849.svg">
+<link rel="stylesheet" href="/css/site.ef66a541.css">
 </head>
 <body>
 ${body}
@@ -59,58 +26,43 @@ ${body}
 `;
 }
 
+/** The same form as the one of the first page. A page that says no has what was typed in it. */
+export function form(typed = "") {
+  const value = typed ? ` value="${escape(String(typed).slice(0, 2000))}"` : "";
+  return `<form class="search" method="post" action="/look">
+<label for="host">The name of a site</label>
+<div class="row pixels">
+<input id="host" name="host" type="text" inputmode="url" placeholder="example.com" required maxlength="2000" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"${value}>
+<button type="submit">Look</button>
+</div>
+</form>`;
+}
+
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
 
-/** "2026-12-29" as "29 December 2026", the way the report writes a day. */
-function long(day) {
-  const [year, month, date] = String(day).split("-").map(Number);
-  const name = MONTHS[month - 1];
-  return name && date ? `${date} ${name} ${year}` : String(day);
-}
-
-const FORM = `<form method="post" action="/look">
-<label for="host">The name of a site</label>
-<div class="row">
-<input id="host" name="host" type="text" inputmode="url" placeholder="example.com" required
-maxlength="2000" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
-<button type="submit">Look</button>
-</div>
-<p class="soft">A look takes a few seconds. The result is private: only its link opens it.</p>
-</form>`;
-
-export function home() {
-  return page(
-    "ciphound: what does this site use, and what stops working next?",
-    `<main>
-<h1>ciphound</h1>
-<p class="lead">What does this site use, and what stops working next?</p>
-${FORM}
-<div class="what">
-<p>Old cryptography stops, one algorithm after the other, and post-quantum takes its place.
-ciphound shows what a site uses, the day it stops working, and the exact change.
-The program does the same for your machine, your projects and your CBOM.</p>
-<p><a href="${PROGRAM}">Get the program</a></p>
-</div>
-<footer class="soft"><a href="/about">Who asks, what is sent, and how to be left out</a></footer>
-</main>`,
-  );
+/** A time as "29 December 2026 at 16:05 UTC": the report writes its day in the same way. */
+function moment(time) {
+  const text = new Date(time).toISOString();
+  const [year, month, day] = text.slice(0, 10).split("-").map(Number);
+  const words = `${day} ${MONTHS[month - 1]} ${year} at ${text.slice(11, 16)} UTC`;
+  return `<time datetime="${text}">${words}</time>`;
 }
 
 export function about(contact) {
   const address = String(contact ?? "").trim();
-  let write = "<strong>No address is set on this copy of the website.</strong>";
+  let mail = "<strong>no address is set on this copy of the website</strong>";
   if (/^[^\s@]+@[^\s@]+$/.test(address)) {
-    write = `Write to <a href="mailto:${escape(address)}">${escape(address)}</a>, with the name of
-the site.`;
+    mail = `<a href="mailto:${escape(address)}">${escape(address)}</a>`;
   } else if (address !== "") {
-    write = `Write to ${escape(address)}, with the name of the site.`;
+    mail = escape(address);
   }
   return page(
     "ciphound: who asks, and what is sent",
-    `<main>
+    `<main class="plain">
+<a class="brand" href="/"><img src="/img/icon.8470b849.svg" alt="" width="40" height="40">ciphound</a>
 <h1>Who asks, and what is sent</h1>
 <p class="lead">For the people who run a site, and for those who look at one here.</p>
 
@@ -127,62 +79,158 @@ handshake. A site gets one look a day: who asks again that day gets a copy of th
 Only a look that failed on our side can start again.</p>
 
 <h2>How to be left out</h2>
-<p>${write} ciphound will not look at it again.</p>
+<p>Write to ${mail}, with the name of the site. ciphound will not look at it again.</p>
 
 <h2>Results</h2>
 <p>A result is private. Its address holds a random secret, and nobody can open it without the
-link. Search engines are told to leave. A button erases it, and every result is erased after 30
-days. There is no list of the sites that people asked for, and no ranking.</p>
+link. A button erases it, and it is erased 24 hours after the look. There is no list of the sites
+that people asked for, and no ranking.</p>
+<p>Search engines and AI are told to stay out of the results, and a program that says it is one of
+them gets a page that says no. A link that you publish can still be read by others: erase the
+result first.</p>
 
-<h2>What is kept</h2>
-<p>The name of the site, its result and the day. To limit the looks of one visitor, ciphound
-keeps a salted hash of the address of the visitor, for one day. It never keeps the address
-itself. This website runs at Cloudflare, which sees its requests as any host does.</p>
+<h2 id="data">What is kept, and your rights</h2>
+<table>
+<thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">Until</th></tr></thead>
+<tbody>
+<tr><th scope="row">The result: the name of the site, the report, the hour</th>
+<td>To show it to who has the link</td><td>24 hours after the look, or when you erase it</td></tr>
+<tr><th scope="row">The name of the site, alone</th>
+<td>To ask a site once a day</td><td>The end of the day, in UTC</td></tr>
+<tr><th scope="row">A salted hash of your address</th>
+<td>To limit the looks of one visitor</td><td>The end of the day, in UTC</td></tr>
+</tbody>
+</table>
+<p>ciphound never keeps the address itself. There is no cookie and no tracker, and nothing is loaded
+from another site.</p>
+<p>What is erased is out of every page at once, and out of the database in ten minutes at most.
+Cloudflare keeps a history of the database, to repair it, for 30 days at most. It cannot be turned
+off, and no page opens it.</p>
+<p>WELVET SASU is responsible for this data. The reason in law is its legitimate interest: to give
+the answer that you ask for, and to stop one visitor from using this website to ask thousands of
+sites. Cloudflare runs the website, the database and the DNS question for us, and sees the
+requests as any host does. Nobody else receives anything, and nothing is sold.</p>
+<p>You can ask to see, correct or erase what is about you, or say no to its use: write to ${mail},
+with the link of the result. You can also complain to the
+<a href="https://www.cnil.fr/">CNIL</a>, the French authority for data.</p>
 
 <h2>The program</h2>
-<p>The program asks from your own machine, and keeps nothing between two runs:
-<a href="${PROGRAM}">${PROGRAM}</a></p>
+<p>The program asks from your own machine, and keeps nothing between two runs. ${SOON}</p>
 
-<footer class="soft"><a href="/">Look at a site</a></footer>
+<h2 id="legal">Legal notice</h2>
+<dl class="legal">
+<div><dt>Publisher</dt><dd>WELVET SASU, SIREN 910 403 120</dd></div>
+<div><dt>Registered office</dt><dd>[TO FILL]</dd></div>
+<div><dt>Share capital</dt><dd>[TO FILL]</dd></div>
+<div><dt>Telephone</dt><dd>[TO FILL]</dd></div>
+<div><dt>Director of publication</dt><dd>[TO FILL]</dd></div>
+<div><dt>Contact</dt><dd>${mail}</dd></div>
+<div><dt>Host</dt><dd>Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, United States.
+Telephone: [TO FILL]</dd></div>
+</dl>
+
+<footer><a href="/">Look at a site</a></footer>
 </main>`,
   );
+}
+
+// --- a result ------------------------------------------------------------------------------------
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+/** One fact: its name, its answer, and what explains it. */
+function fact(name, answer, more) {
+  const text = more ? ` ${more}` : "";
+  return `<div><dt>${name}</dt><dd><b>${answer}</b>${text}</dd></div>`;
+}
+
+function exchange({ state, algorithm, why }) {
+  const answer = { yes: "post-quantum", no: "not post-quantum", unknown: "can't tell" }[state];
+  const name = algorithm ? `${escape(algorithm)} (chosen)` : "";
+  const reason = why ? `. Asked for post-quantum, ${escape(why)}.` : "";
+  return fact("Key exchange", answer, name + reason);
+}
+
+function signature({ state, algorithm, isAbove }) {
+  const answer = { yes: "post-quantum", no: "not post-quantum yet", unknown: "can't tell" }[state];
+  const where = isAbove ? ", in an authority above it" : "";
+  return fact("Certificate signature", answer, algorithm ? escape(algorithm) + where : "");
+}
+
+function missing({ changes, waits, first, isNothing, isDoubt }) {
+  const name = "What is missing";
+  if (isNothing) return fact(name, "Nothing to change today", "");
+  if (changes + waits === 0) {
+    const more = isDoubt ? "But something could not be read." : "But something is weak, or stops.";
+    return fact(name, "no change found", `${more} <a href="#report">The report says what.</a>`);
+  }
+  const waiting = `${plural(waits, "waits", "wait")} for someone else`;
+  const [answer, rest] =
+    changes === 0 ? [waiting, ""] : [plural(changes, "change to make", "changes to make"), waiting];
+  const more = waits > 0 && rest ? `${rest}. ` : "";
+  return fact(name, answer, `${more}First: <a href="#report">${escape(first)}</a>`);
+}
+
+export function facts(found) {
+  return `<dl class="facts">
+${exchange(found.exchange)}
+${signature(found.signature)}
+${missing(found.missing)}
+</dl>`;
 }
 
 /**
  * Our frame around the report. The report is a whole document made by our own program. It still
  * goes in a closed frame: nothing in it can run, or reach this page.
  */
-export function result(secret, host, day, report) {
+export function result(secret, host, times, found, report) {
   // Links to the sources open in a new tab: the frame itself may not leave this page.
-  const framed = String(report).replace("<head>", '<head>\n<base target="_blank">');
+  // The other ones stay in it: only "about:srcdoc" is the address of the frame, and "#more" alone
+  // would be a part of this page.
+  const framed = String(report)
+    .replace("<head>", '<head>\n<base target="_blank">')
+    .replaceAll('<a href="#', '<a target="_self" href="about:srcdoc#');
   const allowed = "allow-popups allow-popups-to-escape-sandbox allow-downloads";
+  const behind = found?.behind
+    ? `<p class="behind"><strong>This is the answer of ${escape(found.behind)}, not of your
+server.</strong></p>\n`
+    : "";
+  // He never stands next to bad news (src/report/whippet.rs): only when there is nothing to change.
+  const whippet = found?.missing.isNothing
+    ? '<img class="glad" src="/img/whippet.9b6c57f1.svg" alt="" width="88" height="64">\n'
+    : "";
   return page(
     `${host}: cryptography`,
-    `<div class="frame">
+    `<main class="frame">
 <header class="bar">
-<div>
+<div class="who">
+${whippet}<div>
 <h1>${escape(host)}</h1>
-<p class="soft">Looked on ${escape(long(day))}. Only this link opens this result. It is erased
-after 30 days. <a href="/">Look at another site</a></p>
+${behind}<p>Looked on ${moment(times.looked)}. Only this link opens this result, and it is erased on
+${moment(times.erased)}. <a href="/">Look at another site</a></p>
+</div>
 </div>
 <form method="post" action="/r/${escape(secret)}/erase">
 <button class="quiet" type="submit">Erase this result</button>
 </form>
 </header>
-<iframe title="The report of ${escape(host)}"
+${found ? `${facts(found)}\n` : ""}<iframe id="report" title="The report of ${escape(host)}"
 sandbox="${allowed}" srcdoc="${escape(framed)}"></iframe>
-</div>`,
+</main>`,
+    '<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">\n',
   );
 }
 
-/** A short page: what happened, what to do, and the way back. */
-export function note(title, text, again = "Look at a site") {
+/** A short page: what happened, what to do, and the form again. No whippet: it can be bad news. */
+export function note(title, text, typed) {
   return page(
     `ciphound: ${title}`,
-    `<main>
+    `<main class="plain">
+<a class="brand" href="/">ciphound</a>
 <h1>${escape(title)}</h1>
 <p class="lead">${escape(text)}</p>
-<p><a href="/">${escape(again)}</a> · <a href="${PROGRAM}">Get the program</a></p>
+${form(typed)}
+<footer><a href="/">The first page</a> · <a href="/about">Who asks, what is sent</a></footer>
 </main>`,
   );
 }

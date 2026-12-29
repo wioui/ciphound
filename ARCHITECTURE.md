@@ -386,14 +386,22 @@ Type the name of a site, get the same answer as the program. The code is in `web
 ```
 browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs) ─► site:443
              │  pages, limits
-             └─► D1: results, for 30 days
+             ├─► web/public/: the first page, its styles, fonts and images
+             └─► D1: results, for 24 hours
 ```
 
 - A Worker cannot open a connection to a site behind Cloudflare. So the look runs outside it, in a
   container: the probe. It looks, judges and writes the report with the same code as the program.
   The Worker has the pages, the limits and the saved results.
-- **A result is private.** Its address holds a random secret, search engines are told to leave, and a
-  button erases it. No list of the last checks, no ranking.
+- The first page works without JavaScript, and loads nothing from another site. The Worker sets the
+  headers of every response, also of a file.
+- A result starts with three facts: the key exchange, the signature of the certificate, and what is
+  missing. The Worker reads them in the JSON of the program, and judges nothing itself.
+- **A result is private.** Its address holds a random secret, and a button erases it. It opens for
+  24 hours after the look, also a copy made later. No list of the last checks, no ranking.
+- Search engines and AI stay out of the results. `robots.txt` closes them, each one says `noindex`,
+  and a program that says it is a crawler gets a page that says no. The secret does the rest: a
+  program can lie.
 - Port 443 only, public addresses only. The name is resolved once, and the connection goes to that
   address.
 - One look for each site in a day, then the saved one. A limit for each visitor.

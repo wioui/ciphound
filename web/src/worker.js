@@ -1,16 +1,17 @@
 // The website: the pages, the limits and the saved results. The look itself runs in the probe.
 //
 //   browser ─► this Worker ─► the probe ─► site:443
-//                  └─► D1: results, for 30 days
+//                  └─► D1: results, for 24 hours
 
-import { cleanHost, isLeftOut, pickAddress, visitorOf } from "./guard.js";
+import { factsOf } from "./facts.js";
+import { cleanHost, isCrawler, isLeftOut, pickAddress, visitorOf } from "./guard.js";
 import * as pages from "./pages.js";
 
 // Cloudflare looks for the class of the container in the module that it starts.
 export { Probe } from "./container.js";
 
-const KEPT_DAYS = 30;
-const DAY = 24 * 60 * 60 * 1000;
+/** A result is gone after this time, counted from the look. */
+const KEPT = 24 * 60 * 60 * 1000;
 /** The form sends less than this. */
 const FORM = 4096;
 /** The probe gives itself 20 seconds, and its container needs a few more to start. */
@@ -19,10 +20,42 @@ const PATIENCE = 45 * 1000;
 const LARGEST = 1_500_000;
 const DNS = "https://cloudflare-dns.com/dns-query";
 
-// The frame of the report is "about:srcdoc", and its calendar links are "data:".
-const POLICY =
-  "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' about: data:; " +
-  "form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+/** What a page may load and do. Every response gets one of the three, and they are only here. */
+const POLICIES = {
+  // The files of web/public/: the first page, and what the pages load.
+  site:
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
+    "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  // What pages.js writes, and all the rest. No script.
+  page:
+    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; " +
+    "base-uri 'none'; frame-ancestors 'none'",
+  // The frame of the report is "about:srcdoc", and its calendar links are "data:". It inherits
+  // this policy, and its style is inside.
+  result:
+    "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; " +
+    "frame-src 'self' about: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+const POLICY = "content-security-policy";
+/** No search engine keeps the page, a copy of it, or a piece of it for an answer written by an AI. */
+const PRIVATE = "noindex, nofollow, noarchive, nosnippet";
+/** A new content is a new name (web/dev/names.js): a browser can keep these files. */
+const KEPT_FILES = /^\/(?:css|js|fonts|img)\//;
+
+/**
+ * Nobody else than a person opens a result. The first ones only forget a page when they can read
+ * "noindex" on it, so they may ask: they get a page that says no. All the others, and every AI, are
+ * told to stay out of /r/. The rest of the website is open to all.
+ */
+const ROBOTS = `User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: Yandex
+Allow: /
+
+User-agent: *
+Disallow: /r/
+`;
 
 const COUNT =
   "INSERT INTO visitors (day, visitor, count) VALUES (?, ?, 1) " +
@@ -31,8 +64,10 @@ const TAKE = "INSERT OR IGNORE INTO looks (day, host) VALUES (?, ?)";
 const FREE = "DELETE FROM looks WHERE day = ? AND host = ?";
 const SAVE = "INSERT INTO results (id, host, day, json, html, created) VALUES (?, ?, ?, ?, ?, ?)";
 const COPY =
+  // The hour of the look goes with it: a copy does not make a result live longer.
   "INSERT INTO results (id, host, day, json, html, created) " +
-  "SELECT ?, host, day, json, html, ? FROM results WHERE day = ? AND host = ? LIMIT 1";
+  "SELECT ?, host, day, json, html, created FROM results WHERE day = ? AND host = ? LIMIT 1";
+const OPEN = "SELECT host, json, html, created FROM results WHERE id = ? AND created > ?";
 
 export default {
   async fetch(request, env, ctx) {
@@ -46,25 +81,32 @@ export default {
       response = note(500, "Something failed on our side", "Try again in a minute.");
     }
     const headers = response.headers;
-    headers.set("content-security-policy", POLICY);
+    if (!headers.has(POLICY)) headers.set(POLICY, POLICIES.page);
     headers.set("x-content-type-options", "nosniff");
     headers.set("referrer-policy", "no-referrer");
+    headers.set("strict-transport-security", "max-age=31536000");
     if (url.pathname.startsWith("/r/")) {
-      headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+      headers.set("x-robots-tag", PRIVATE);
       headers.set("cache-control", "private, no-store");
     } else if (request.method === "POST") {
       // The answer to a look holds the secret of a result.
       headers.set("cache-control", "no-store");
     }
+    if (headers.get("content-type")?.startsWith("text/html")) {
+      // Without this word, Cloudflare can write in a page: a script that counts visitors, and a
+      // mail address that only a script can read.
+      const kept = headers.get("cache-control");
+      headers.set("cache-control", kept ? `${kept}, no-transform` : "no-transform");
+    }
     return response;
   },
 
-  /** Each night: erase what is older than 30 days. */
+  /** Every ten minutes: erase what is 24 hours old. Its link stops at the minute: see `show`. */
   async scheduled(_event, env, _ctx) {
     const now = Date.now();
     const today = dayOf(now);
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM results WHERE day < ?").bind(dayOf(now - KEPT_DAYS * DAY)),
+      env.DB.prepare("DELETE FROM results WHERE created <= ?").bind(now - KEPT),
       // Only today counts for the limits. The hashes of visitors do not stay longer.
       env.DB.prepare("DELETE FROM looks WHERE day < ?").bind(today),
       env.DB.prepare("DELETE FROM visitors WHERE day < ?").bind(today),
@@ -75,11 +117,14 @@ export default {
 async function route(request, url, env, ctx) {
   const path = url.pathname;
   const method = request.method === "HEAD" ? "GET" : request.method;
-  if (method === "GET" && path === "/") return html(200, pages.home());
   if (method === "GET" && path === "/about") return html(200, pages.about(env.CONTACT));
   if (method === "GET" && path === "/robots.txt") {
     const type = { "content-type": "text/plain; charset=utf-8" };
-    return new Response("User-agent: *\nDisallow: /r/\n", { headers: type });
+    return new Response(ROBOTS, { headers: type });
+  }
+  // Before any question to the database: the answer says nothing of the link.
+  if (path.startsWith("/r/") && isCrawler(request.headers.get("user-agent"))) {
+    return note(403, "A result is private", "It is not for search engines, and not for AI.");
   }
   // A browser says where a form comes from. The form of another website is not ours.
   const from = request.headers.get("sec-fetch-site");
@@ -91,20 +136,37 @@ async function route(request, url, env, ctx) {
   if (secret && method === "GET" && !action) return show(env, secret);
   if (secret && method === "POST" && action) return erase(env, secret);
   if (path.startsWith("/r/")) return missing();
-  return note(404, "There is no page here", "The first page has the form.");
+  const found = method === "GET" ? await file(request, path, env) : null;
+  if (found) return found;
+  return note(404, "There is no page here", "The name of a site goes in this field.");
 }
 
-function html(status, body) {
-  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+/** A file of web/public/, or null when there is none. */
+async function file(request, path, env) {
+  const found = await env.ASSETS.fetch(request);
+  if (found.status === 404) return null;
+  // The headers of this answer are locked: only a copy can change.
+  const response = new Response(found.body, found);
+  response.headers.set(POLICY, POLICIES.site);
+  if (KEPT_FILES.test(path)) {
+    response.headers.set("cache-control", "public, max-age=31536000, immutable");
+  }
+  return response;
 }
 
-function note(status, title, text, again) {
-  return html(status, pages.note(title, text, again));
+function html(status, body, policy = POLICIES.page) {
+  const headers = { "content-type": "text/html; charset=utf-8", [POLICY]: policy };
+  return new Response(body, { status, headers });
+}
+
+/** `typed` is what the visitor typed: the form of the page shows it again. */
+function note(status, title, text, typed) {
+  return html(status, pages.note(title, text, typed));
 }
 
 /** The same answer for a secret that never was and for an erased one. */
 function missing() {
-  return note(404, "There is no result here", "It was erased, or its link is not whole.");
+  return note(404, "There is no result here", "It was erased, it is more than 24 hours old, or its link is not whole.");
 }
 
 function redirect(path) {
@@ -114,16 +176,17 @@ function redirect(path) {
 // --- a look --------------------------------------------------------------------------------------
 
 async function look(request, env, ctx) {
-  const host = cleanHost(await typed(request));
+  const written = await typed(request);
+  const host = cleanHost(written);
   if (!host) {
     const text =
       "Give the name of a public site, such as example.com. An address, another port than 443 " +
       "and the names of private networks are refused. A name with other letters than a to z " +
       "needs its ASCII form, the one that starts with xn--.";
-    return note(400, "ciphound cannot look at this", text, "Try another name");
+    return note(400, "ciphound cannot look at this", text, written);
   }
   if (isLeftOut(host, env.LEFT_OUT)) {
-    return note(403, `${host} is left out`, "Its owner asked ciphound not to look at it.");
+    return note(403, `${host} is left out`, "Its owner asked ciphound not to look at it.", written);
   }
   if (!env.SALT) {
     throw new Error("SALT is not set: the addresses of the visitors would not be hidden");
@@ -136,14 +199,14 @@ async function look(request, env, ctx) {
   const count = await env.DB.prepare(COUNT).bind(day, visitor).first("count");
   if (count > limit) {
     const text =
-      `One visitor can ask for ${limit} looks a day. Come back tomorrow, or use the program: ` +
-      "it has no limit, and it asks from your machine.";
-    return note(429, "That is all for today", text, "Back to the first page");
+      `One visitor can ask for ${limit} looks a day. Come back tomorrow. ${pages.SOON} ` +
+      "It has no limit, and it asks from your machine.";
+    return note(429, "That is all for today", text, written);
   }
 
   // The first visitor of the day takes the look of this site. The others get a copy of its result.
   const taken = await env.DB.prepare(TAKE).bind(day, host).run();
-  if (taken.meta.changes !== 1) return copy(env, host, day, now);
+  if (taken.meta.changes !== 1) return copy(env, host, day);
 
   // A visitor who leaves must not stop the look: the site would stay taken, with no result.
   const work = finish(env, host, day, now);
@@ -167,15 +230,14 @@ async function typed(request) {
 }
 
 /** A new link to the result that this site already has today. */
-async function copy(env, host, day, now) {
+async function copy(env, host, day) {
   const secret = newSecret();
-  const copied = await env.DB.prepare(COPY).bind(secret, now, day, host).run();
+  const copied = await env.DB.prepare(COPY).bind(secret, day, host).run();
   if (copied.meta.changes === 1) return redirect(`/r/${secret}`);
   const text =
     "ciphound asks a site once a day, and it has no result to show: the look is not finished, " +
-    "the site did not answer, or the result was erased. Try again in a minute, then tomorrow. " +
-    "The program has no such limit.";
-  return note(429, `${host} was already asked today`, text);
+    "the site did not answer, or the result was erased. Try again in a minute, then tomorrow.";
+  return note(429, `${host} was already asked today`, text, host);
 }
 
 /** Asks the site, saves the result, and sends the visitor to its secret link. */
@@ -185,7 +247,7 @@ async function finish(env, host, day, now) {
     found = await ask(env, host);
   } catch (error) {
     console.error(error);
-    found = { page: note(502, "The look did not work", "It failed on our side.", "Try again") };
+    found = { page: note(502, "The look did not work", "It failed on our side. Try again.", host) };
   }
   if (found.page) {
     // No answer from the site, and the fault is not its own: the next visitor may ask.
@@ -194,7 +256,7 @@ async function finish(env, host, day, now) {
   }
   if (found.error) {
     const text = `${found.error.next} ciphound asks a site once a day: the next look is tomorrow.`;
-    return note(200, found.error.message, text.trim());
+    return note(200, found.error.message, text, host);
   }
   const secret = newSecret();
   await env.DB.prepare(SAVE).bind(secret, host, day, found.json, found.html, now).run();
@@ -210,14 +272,13 @@ async function finish(env, host, day, now) {
 async function ask(env, host) {
   const answers = await resolve(host);
   if (!answers.some((answer) => answer?.type === 1 || answer?.type === 28)) {
-    return { page: note(400, `Nothing is called ${host}`, "Check the name.", "Try another name") };
+    return { page: note(400, `Nothing is called ${host}`, "Check the name.", host) };
   }
   const address = pickAddress(answers);
   if (!address) {
     const text =
-      "One of its addresses is private or reserved, and ciphound only looks at public " +
-      "addresses. The program can look from inside your network.";
-    return { page: note(400, `${host} is not a public site`, text, "Try another name") };
+      "One of its addresses is private or reserved, and ciphound only looks at public addresses.";
+    return { page: note(400, `${host} is not a public site`, text, host) };
   }
 
   const response = await askProbe(env, host, address);
@@ -227,7 +288,9 @@ async function ask(env, host) {
   }
   if (answer.error) {
     const error = answer.error.error ?? answer.error;
-    return { error: { message: String(error.message ?? ""), next: String(error.next ?? "") } };
+    // Its own "next" is for the program: it can name a command, and nobody has it here.
+    const next = NEXT[error.code] ?? "The look gave no result.";
+    return { error: { message: String(error.message ?? ""), next } };
   }
   const json = JSON.stringify(answer.json);
   if (typeof answer.html !== "string" || typeof json !== "string") {
@@ -235,11 +298,16 @@ async function ask(env, host) {
   }
   if (new TextEncoder().encode(json + answer.html).length > LARGEST) {
     // The site was asked: it is not asked again today.
-    const next = "The program shows it: it keeps nothing, so it has no such limit.";
+    const next = `${pages.SOON} It keeps nothing, so it has no such limit.`;
     return { error: { message: `The report of ${host} is too large to keep`, next } };
   }
   return { json, html: answer.html };
 }
+
+/** What to do about an error of the probe, by its code (docs/json.md). */
+const NEXT = {
+  no_answer: "The site did not answer on port 443. Check the name.",
+};
 
 /** The answers of DNS for a name: its A records, then its AAAA records. One question for each. */
 async function resolve(host) {
@@ -278,11 +346,13 @@ function askProbe(env, host, address) {
 // --- a result ------------------------------------------------------------------------------------
 
 async function show(env, secret) {
-  const found = await env.DB.prepare("SELECT host, day, html FROM results WHERE id = ?")
-    .bind(secret)
-    .first();
+  // The cleaning comes some minutes late: the hour decides.
+  const found = await env.DB.prepare(OPEN).bind(secret, Date.now() - KEPT).first();
   if (!found) return missing();
-  return html(200, pages.result(secret, found.host, found.day, found.html));
+  const { host, created } = found;
+  const times = { looked: created, erased: created + KEPT };
+  const page = pages.result(secret, host, times, factsOf(found.json), found.html);
+  return html(200, page, POLICIES.result);
 }
 
 async function erase(env, secret) {

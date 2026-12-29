@@ -3,17 +3,21 @@
 //   cargo run --features probe --bin ciphound-probe
 //   node web/dev/serve.js
 //
-// Node plays Cloudflare: its own HTTP server, and SQLite in memory for D1. So the results are
-// gone when it stops. The Worker, the probe and the question to DNS are the real ones.
+// Node plays Cloudflare: its own HTTP server, SQLite in memory for D1, and web/public/ read from
+// the disk. So the results are gone when it stops. A file of web/public/ that changes is there at
+// once, and a change of the Worker needs a new start. The Worker, the probe and the question to DNS
+// are the real ones.
 
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 
+import { fakeAssets } from "./assets.js";
 import { fakeD1 } from "./d1.js";
 import { worker } from "./worker.js";
 
 const port = Number(process.env.PORT) || 8787;
 const env = {
+  ASSETS: fakeAssets(),
   DB: fakeD1(),
   SALT: "only for this machine",
   PROBE_URL: process.env.PROBE_URL || "http://127.0.0.1:8080",

@@ -1,0 +1,202 @@
+/* The first page. It goes forward: a field, a track, and the dates that come. */
+
+/* The field, where the search is */
+.field {
+  overflow: hidden;
+  background: linear-gradient(var(--sun) 0 34%, #fbd77d 0 50%, #fce09a 0 63%, #fde9b7 0 74%, #fef1d2 0);
+}
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 22px; }
+.nav ul { display: flex; flex-wrap: wrap; gap: 4px 30px; }
+.nav li a { text-decoration-color: transparent; }
+.nav li a:hover { text-decoration-color: currentColor; }
+h1 { margin-top: clamp(20px, 4vh, 44px); margin-left: -.02em; font-size: clamp(56px, 9.6vw, 142px); line-height: .8; }
+h1 span { white-space: nowrap; }
+.ask { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.lead { max-width: 25em; padding-block: clamp(24px, 4vh, 40px) clamp(72px, 9vh, 96px); font-size: clamp(20px, 1.75vw, 25px); line-height: 1.45; }
+/* His feet are on the field that you type in. */
+.whippet { --square: clamp(5px, .75vw, 10px); position: relative; z-index: 1; flex: none; width: calc(22 * var(--square)); margin-right: clamp(0px, 14vw, 230px); margin-bottom: 6px; }
+.whippet img { width: 100%; height: auto; }
+.whippet::after { content: ""; position: absolute; bottom: 0; image-rendering: pixelated; }
+/* Somebody types: he sniffs. */
+.field:has(#host:focus) .whippet img, .is-looking .whippet img { visibility: hidden; }
+.field:not(.is-looking):has(#host:focus) .whippet::after { left: 0; width: calc(26 * var(--square)); height: calc(16 * var(--square)); background: url(/img/sniff.097ea84e.svg) 0 0 / 100% 100%; }
+/* A look runs: so does he, and the hedge goes by. One step is one square. */
+.field.is-looking .whippet::after { left: calc(-3 * var(--square)); width: calc(28 * var(--square)); height: calc(17 * var(--square)); background: url(/img/run.aab986f4.svg) 0 0 / 400% 100%; animation: gallop .44s steps(4, jump-none) infinite; }
+.is-looking .start::before { animation: hedge 4.4s steps(70) infinite; }
+.is-looking .start::after { animation: grass 2.4s steps(64) infinite; }
+@keyframes gallop { to { background-position: 100% 0; } }
+@keyframes hedge { to { -webkit-mask-position: -560px 100%; mask-position: -560px 100%; } }
+@keyframes grass { to { -webkit-mask-position: -384px 100%; mask-position: -384px 100%; } }
+
+/* The track: sand between two lines, and grass behind it */
+.start { position: relative; padding-bottom: 44px; background: linear-gradient(var(--grass) 0 40px, var(--fawn) 0 46px, var(--sand) 0); }
+.start::before, .start::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); }
+.start::before { height: 48px; background: var(--hedge); -webkit-mask: url(/img/hedge.5a30ee2f.svg) 0 100% / auto 48px repeat-x; mask: url(/img/hedge.5a30ee2f.svg) 0 100% / auto 48px repeat-x; }
+.start::after { height: 18px; background: var(--grass); -webkit-mask: url(/img/grass.1a24902f.svg) 0 100% / auto 18px repeat-x; mask: url(/img/grass.1a24902f.svg) 0 100% / auto 18px repeat-x; }
+.start .search { position: relative; z-index: 1; }
+/* The way of the keyboard ends in the field: the question stays above it. */
+.start input { scroll-margin-top: 75vh; }
+.start .search .row { margin-inline: 6px; }
+.start label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wait { font: 400 clamp(32px, 3vw, 42px)/1.1 var(--pixel); overflow-wrap: anywhere; }
+.wait:not(:empty) { margin-top: 26px; }
+.is-looking .under { display: none; }
+.is-looking .search button { background: var(--scarf-deep); cursor: default; }
+.under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; margin-top: 26px; }
+.under p { max-width: 41em; }
+
+/* Sections, and the lines of a track between two of them */
+section { position: relative; padding-block: clamp(72px, 8.5vw, 128px); scroll-margin-top: 0; }
+.lines { height: 28px; background: linear-gradient(var(--fawn) 0 6px, var(--sand) 0 22px, var(--fawn) 0); }
+
+/* What you get back */
+.back { display: grid; grid-template: "sheet title" auto "sheet states" 1fr / minmax(0, 1.18fr) minmax(0, 1fr); gap: 34px clamp(40px, 6vw, 96px); align-items: start; }
+.back h2 { grid-area: title; }
+.back figure { grid-area: sheet; }
+.back .words { grid-area: states; }
+.sheet { margin: var(--line); background: #fff; }
+.sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; padding: 18px 26px 20px; background: var(--sun); }
+.sheet-head .name { font: 400 40px/1 var(--pixel); }
+.sheet .facts { padding: 10px 26px; border-block: var(--line) solid var(--ink); }
+.sheet .facts > div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 0 18px; padding-block: 12px; }
+.sheet .facts > div + div { border-top: 2px solid #dfe0e6; }
+.changes { padding: 12px 26px 22px; counter-reset: change; }
+.changes > li { position: relative; padding: 13px 0 13px 32px; counter-increment: change; }
+.changes > li + li { border-top: 2px solid #dfe0e6; }
+.changes > li::before { content: counter(change); position: absolute; left: 0; font-weight: 700; }
+.title { display: flex; justify-content: space-between; gap: 20px; }
+.title b { font-weight: 700; }
+.title i { flex: none; font-style: normal; color: var(--soft); }
+.whole { margin-top: 8px; font-size: 16px; }
+.whole > div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); padding-block: 4px; }
+.whole dt { color: var(--soft); }
+.whole pre { margin-block: 6px 2px; padding: 9px 14px; background: var(--scarf-pale); }
+figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
+.states > div { padding-block: 11px; }
+.states dt { font: 400 32px/1 var(--pixel); }
+.states dd { max-width: 33em; margin-top: 3px; }
+.states + p { margin-top: 20px; font-size: 16px; color: var(--soft); }
+
+/* What stops next: 29 December 2026 is at 0 and 1 April 2027 at 72%, so a day is 0.774%. What has
+   no day stands after that, in a part of the track that is not a calendar. */
+.next { overflow-x: clip; background: var(--grass); }
+.next::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 42px; background: inherit; -webkit-mask: url(/img/hedge.5a30ee2f.svg) 0 100% / auto 42px repeat-x; mask: url(/img/hedge.5a30ee2f.svg) 0 100% / auto 42px repeat-x; }
+.dates { display: grid; grid-template-columns: [now] 43.4% [february] 15.4% [march] 17.2% [after] minmax(0, 1fr) [end]; grid-template-rows: auto 128px auto; }
+/* Together on a phone, and apart in the grid of a large screen */
+.run { display: contents; }
+.dates-head { grid-area: 1 / now / 2 / february; padding: 0 40px 56px 0; }
+.dates-head p { max-width: 27em; margin-top: 24px; }
+.lane { grid-area: 2 / now / 3 / end; position: relative; }
+.lane::before { content: ""; position: absolute; inset: 0 -100vw; background: linear-gradient(var(--fawn) 0 6px, var(--sand) 0 61px, var(--fawn) 0 67px, var(--sand) 0 122px, var(--fawn) 0); }
+.lane::after { content: ""; position: absolute; inset: 67px -100vw 6px 72%; background: repeating-linear-gradient(90deg, var(--fawn) 0 6px, transparent 0 18px); opacity: .35; }
+.lane span { position: absolute; z-index: 1; top: 80px; padding-left: 12px; font: 400 32px/1 var(--pixel); color: #7d5b3b; }
+.lane span::before { content: ""; position: absolute; left: 0; top: -13px; width: 6px; height: 55px; background: var(--fawn); }
+.january { left: 2.3%; }
+.february { left: 26.3%; }
+.march { left: 48%; }
+.lane .no-calendar { left: 72%; top: 67px; height: 55px; padding: 13px 14px 0 12px; background: var(--sand); }
+.lane .no-calendar::before { top: 0; }
+.date { position: relative; z-index: 1; padding-left: 30px; }
+.date::before { content: ""; position: absolute; left: 0; width: 6px; background: var(--ink); }
+.date::after { content: ""; position: absolute; left: 0; width: 60px; height: 48px; background: url(/img/marker.e5555009.svg) 0 0 / 60px 48px no-repeat; image-rendering: pixelated; }
+.date h3 { font-size: clamp(34px, 2.9vw, 42px); line-height: .9; }
+.date p { margin-top: 10px; }
+.date .proof { font-size: 16px; }
+.above { grid-row: 1; align-self: end; padding-bottom: 40px; padding-right: 16px; }
+.above h3 { padding-left: 46px; }
+.above::before { top: 0; bottom: -61px; }
+.above::after { top: 0; }
+.d-2027-02-23 { grid-column: february / after; }
+.no-day { grid-column: after / end; padding-right: 0; }
+.d-2027-03-15 { grid-area: 3 / march / 4 / end; padding-top: 32px; }
+.d-2027-03-15::before { top: -110px; bottom: 0; }
+.d-2027-03-15::after { top: -110px; }
+.then { grid-area: 3 / now / 4 / march; max-width: 31em; padding: 32px 40px 0 0; }
+
+/* How it looks: four lanes, with their number painted at the start */
+.how { padding-bottom: 0; background: var(--sand); }
+.how h2 { padding-bottom: clamp(36px, 4.5vw, 64px); }
+.lanes li { border-top: 6px solid var(--fawn); }
+.lanes .wrap { display: grid; grid-template-columns: 1.5fr 4fr 6fr; align-items: center; gap: 12px 32px; padding-block: 20px 24px; }
+.lanes b { font: 400 clamp(96px, 10vw, 148px)/.7 var(--pixel); color: var(--paper); text-shadow: 6px 0 var(--fawn), 0 6px var(--fawn), 6px 6px var(--fawn); }
+.lanes h3 { font-size: clamp(34px, 3.4vw, 50px); }
+.lanes p { max-width: 36em; }
+
+/* The program */
+.program { background: var(--scarf-pale); border-top: 6px solid var(--fawn); }
+.program-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px clamp(40px, 6vw, 96px); align-items: end; }
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px clamp(40px, 6vw, 96px); margin-top: 60px; }
+.ways pre { margin: 16px var(--line) 18px; padding: 14px 20px; background: var(--ink); color: var(--paper); }
+/* With JavaScript: the names on one side, one way on the other */
+.ways.is-tabs { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: auto; }
+.is-tabs article { grid-column: 2; }
+.is-tabs pre { margin-top: var(--line); padding: 26px 28px; font-size: clamp(18px, 1.7vw, 23px); }
+.is-tabs article p { max-width: 34em; margin-top: 24px; font-size: 20px; }
+[role="tablist"] { grid-row: 1; display: flex; flex-direction: column; border-top: 2px solid #c9b8e6; }
+[role="tab"] { border: 0; border-bottom: 2px solid #c9b8e6; border-radius: 0; padding: 9px 18px 13px; background: none; font: 400 clamp(28px, 2.5vw, 36px)/1 var(--pixel); text-align: left; cursor: pointer; }
+[role="tab"]:hover { background: #dccff0; }
+[role="tab"][aria-selected="true"] { background: var(--scarf); color: var(--paper); }
+[role="tab"]:focus-visible { outline-offset: calc(-1 * var(--line)); outline-color: var(--ink); }
+
+/* What is kept, and the limits */
+.kept { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 36px clamp(40px, 6vw, 96px); }
+.kept-text p { max-width: 30em; margin-top: 20px; }
+.limits { padding-top: 0; }
+.limits li { max-width: 41em; padding-block: 14px; }
+.limits li + li { border-top: 2px solid #d3d5de; }
+.limits li:first-child { padding-top: 0; }
+
+/* Get the program */
+.get { background: var(--sun); }
+.get::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 18px; background: inherit; -webkit-mask: url(/img/grass.1a24902f.svg) 0 100% / auto 18px repeat-x; mask: url(/img/grass.1a24902f.svg) 0 100% / auto 18px repeat-x; }
+.get .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 44px clamp(40px, 6vw, 96px); align-items: end; }
+.get h2 { font-size: clamp(50px, 7vw, 100px); }
+.get-text p { max-width: 31em; margin-top: 24px; }
+.later h3 { font-size: 32px; }
+.later ul { margin: 20px var(--line) 0; background: #fbe3a6; color: #6b6352; --edge: #b39a5c; }
+.later li { padding: 13px 20px; overflow-wrap: anywhere; }
+.later li + li { border-top: 2px solid #e3c67c; }
+.later span { display: block; font-size: 15px; }
+.later code { user-select: none; }
+
+.end { background: var(--ink); color: var(--paper); }
+
+@media (max-width: 1080px) {
+  .back { grid-template: "title" auto "sheet" auto "states" auto / minmax(0, 1fr); }
+  .kept, .get .wrap, .program-head { grid-template-columns: minmax(0, 1fr); }
+  .lanes .wrap { grid-template-columns: 96px minmax(0, 1fr); }
+  .lanes b { grid-row: span 2; align-self: center; }
+
+  /* The track goes down the page: a screen this narrow has no room to run across. */
+  .dates { display: block; }
+  .run { display: block; position: relative; }
+  .lane { position: absolute; margin: 0; left: 0; top: 0; bottom: 0; width: 46px; background: linear-gradient(90deg, var(--fawn) 0 4px, var(--sand) 0 21px, var(--fawn) 0 25px, var(--sand) 0 42px, var(--fawn) 0); }
+  .lane::before, .lane::after, .lane span { display: none; }
+  .dates-head { padding: 0 0 40px; }
+  .date, .d-2027-03-15 { max-width: 42em; margin-left: 21px; padding: 0 0 44px 48px; }
+  .date::before { display: none; }
+  .date::after, .d-2027-03-15::after { top: -4px; }
+  .date h3, .above h3 { padding-left: 24px; }
+  .date:last-child { padding-bottom: 4px; }
+  .then { padding: 40px 0 0; }
+}
+
+@media (max-width: 620px) {
+  .nav { padding-block: 16px; }
+  .nav li:nth-child(n+2) { display: none; }
+  h1 { font-size: clamp(50px, 16.6vw, 100px); }
+  .ask { gap: 8px; }
+  .lead { padding-bottom: 84px; }
+  .whippet { margin-right: 26px; margin-left: -56px; }
+  .start { padding-bottom: 32px; }
+  .sheet-head, .sheet .facts, .changes { padding-inline: 18px; }
+  .sheet .facts > div { grid-template-columns: minmax(0, 1fr); }
+  .title { gap: 12px; }
+  .ways, .ways.is-tabs { grid-template-columns: minmax(0, 1fr); gap: 40px; margin-top: 44px; }
+  .ways.is-tabs { gap: 26px; }
+  .is-tabs article { grid-column: 1; }
+  .is-tabs pre { padding: 18px 18px; }
+  .is-tabs article p { font-size: 18px; }
+  .lanes .wrap { grid-template-columns: 60px minmax(0, 1fr); column-gap: 18px; }
+  .lanes b { align-self: start; padding-top: 14px; }
+}

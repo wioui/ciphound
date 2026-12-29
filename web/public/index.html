@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ciphound: is your site ready for post-quantum?</title>
+<meta name="description" content="Type the name of a site. ciphound shows if its key exchange and its certificate are post-quantum, what stops working next, and the exact changes. Free, no account.">
+<meta name="theme-color" content="#face62">
+<link rel="canonical" href="https://ciphound.welvet.co/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ciphound">
+<meta property="og:url" content="https://ciphound.welvet.co/">
+<meta property="og:title" content="Is your site ready for post-quantum?">
+<meta property="og:description" content="Type its name. ciphound answers in three facts, then shows the exact changes.">
+<meta property="og:image" content="https://ciphound.welvet.co/img/social.49cfb0b8.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="An orange whippet with a purple scarf, on a track.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/img/icon.8470b849.svg">
+<link rel="preload" href="/fonts/jersey-10.faa31dac.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-next.0a86f280.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.ef66a541.css">
+<link rel="stylesheet" href="/css/home.1b147140.css">
+<script src="/js/home.ba1218de.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#host">Skip to the search</a>
+
+<header class="field" id="top">
+  <div class="wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="/"><img src="/img/icon.8470b849.svg" alt="" width="40" height="40">ciphound</a>
+      <ul>
+        <li><a href="#next">What stops next</a></li>
+        <li><a href="#how">How it looks</a></li>
+        <li><a href="#program">The program</a></li>
+        <li><a href="#limits">Limits</a></li>
+      </ul>
+    </nav>
+    <h1>Is your site ready for <span>post-quantum?</span></h1>
+    <div class="ask">
+      <p class="lead">Type its name. ciphound answers in three facts, then shows the exact changes.</p>
+      <div class="whippet"><img src="/img/whippet.9b6c57f1.svg" alt="" width="220" height="160"></div>
+    </div>
+  </div>
+  <div class="start">
+    <div class="wrap">
+      <form class="search" method="post" action="/look">
+        <label for="host">The name of a site</label>
+        <div class="row pixels">
+          <input id="host" name="host" type="text" inputmode="url" placeholder="example.com" required maxlength="2000" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+          <button type="submit">Look</button>
+        </div>
+      </form>
+      <p class="wait" id="wait" role="status"></p>
+      <div class="under">
+        <p>Free. A few seconds. Only port 443. The result is private: only its link opens it, and it is erased after 24 hours.</p>
+        <p><a href="/about">Who asks, what is sent</a></p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="lines" aria-hidden="true"></div>
+
+<section id="back" aria-labelledby="back-title">
+  <div class="wrap back">
+    <h2 id="back-title">Three facts, then the change to make</h2>
+    <figure>
+      <div class="sheet pixels" id="sample">
+        <div class="sheet-head">
+          <p class="name">old.example</p>
+          <p>Looked on <time datetime="2026-12-29">29 December 2026</time></p>
+        </div>
+        <dl class="facts">
+          <div><dt>Key exchange</dt><dd><b>can't tell</b> X25519 (chosen). Asked for post-quantum, the server cut the connection.</dd></div>
+          <div><dt>Certificate signature</dt><dd><b>not post-quantum yet</b> RSA-1024</dd></div>
+          <div><dt>What is missing</dt><dd><b>4 changes to make</b> First: TLS 1.0 and TLS 1.1 are still accepted</dd></div>
+        </dl>
+        <ol class="changes">
+          <li>
+            <p class="title"><span><b class="weak">weak today:</b> TLS 1.0 and TLS 1.1 are still accepted</span> <i>test it</i></p>
+            <dl class="whole">
+              <div><dt>Change</dt><dd>Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of nginx.conf, instead of each ssl_protocols line:
+                <pre><code>ssl_protocols TLSv1.2 TLSv1.3;</code></pre></dd></div>
+              <div><dt>Undo</dt><dd>Put the old line back</dd></div>
+              <div><dt>Why</dt><dd><a href="https://www.rfc-editor.org/rfc/rfc8996.html">RFC 8996</a> (read on <time datetime="2026-12-29">29 December 2026</time>)</dd></div>
+            </dl>
+          </li>
+          <li><p class="title"><span><b class="weak">weak today:</b> the certificate has an <span class="one">RSA-1024</span> key and is signed with SHA-1</span> <i>safe</i></p></li>
+          <li><p class="title"><span><b class="weak">weak today:</b> 3DES and the key exchange <span class="one">RSA-1024</span> are still accepted</span> <i>test it</i></p></li>
+          <li><p class="title"><span><b class="readable_later">readable later:</b> TLS uses X25519, and not post-quantum</span> <i>test it</i></p></li>
+        </ol>
+      </div>
+      <figcaption>An invented site, from the tests of ciphound. The word on the right is the risk of the change.</figcaption>
+    </figure>
+
+    <div class="words">
+      <dl class="states">
+        <div><dt class="weak">weak today</dt>
+          <dd>Broken or refused today: <a href="https://www.rfc-editor.org/rfc/rfc8996.html">TLS 1.0</a>, <a href="https://www.rfc-editor.org/rfc/rfc7465.html">RC4</a>, <a href="https://github.com/cabforum/servercert/blob/main/docs/BR.md">RSA-1024</a>, a <a href="https://chromium.googlesource.com/chromium/src/+/main/docs/security/tls-sha1-server-signatures.md">SHA-1 signature</a>.</dd></div>
+        <div><dt class="stops">stops on 15 March 2027</dt>
+          <dd>Somebody said that they will refuse it. With who, when and <a href="https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o">the link</a>.</dd></div>
+        <div><dt class="readable_later">readable later</dt>
+          <dd>The key exchange is not post-quantum. What is recorded today <a href="https://www.rfc-editor.org/rfc/rfc10024.html#section-6">can be read with a large quantum computer</a>.</dd></div>
+        <div><dt class="plan">to plan</dt>
+          <dd>It has to change one day, and nothing refuses it yet: <a href="https://csrc.nist.gov/pubs/ir/8547/final">RSA and elliptic curve signatures</a>.</dd></div>
+        <div><dt>can't tell</dt>
+          <dd>No answer, not readable, or unknown. Never counted as fine.</dd></div>
+        <div><dt class="fine">fine</dt>
+          <dd>Nothing known against it.</dd></div>
+      </dl>
+      <p>We read these links on <time datetime="2026-12-29">29 December 2026</time>. In a report, each date has an “Add to my calendar” file.</p>
+    </div>
+  </div>
+</section>
+
+<section class="next" id="next" aria-labelledby="next-title">
+  <div class="wrap">
+    <div class="dates">
+      <div class="dates-head">
+        <h2 id="next-title">What stops next, and who said it</h2>
+        <p>Old cryptography stops, one algorithm after the other. These are the announcements that ciphound knows. If one is about your site, your result says so.</p>
+      </div>
+      <div class="run">
+      <div class="lane" aria-hidden="true"><span class="january">January 2027</span><span class="february">February</span><span class="march">March</span><span class="no-calendar">No day yet</span></div>
+      <article class="date above d-2027-02-23">
+        <h3><time datetime="2027-02-23">23 February 2027</time></h3>
+        <p><b>Windows</b> refuses a public certificate whose root has a <span class="one">P-256</span> key.</p>
+        <p class="proof"><a href="https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md">The announcement</a>, read on <time datetime="2026-12-29">29 December 2026</time></p>
+      </article>
+      <article class="date d-2027-03-15">
+        <h3><time datetime="2027-03-15">15 March 2027</time></h3>
+        <p><b>Chrome, Edge, Firefox and Apple</b> refuse a public certificate when any authority above it has a <span class="one">P-256</span> key.</p>
+        <p class="proof">The announcements of
+          <a href="https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o">Chrome</a>,
+          <a href="https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/">Edge</a>,
+          <a href="https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c">Firefox</a> and
+          <a href="https://github.com/apple/apple-root-program/blob/main/policy.md">Apple</a>,
+          read on <time datetime="2026-12-29">29 December 2026</time></p>
+      </article>
+      <article class="date above no-day">
+        <h3>The next OpenSSH</h3>
+        <p>Its <b>ssh</b> no longer offers the old Diffie-Hellman by default. Nobody gave a day.</p>
+        <p class="proof"><a href="https://www.openssh.org/releasenotes.html">The announcement</a>, read on <time datetime="2026-12-29">29 December 2026</time></p>
+      </article>
+      </div>
+      <p class="then">For the first two, the change is a new certificate, from an authority whose keys are <span class="one">P-384</span> or RSA. The third is about SSH, and this website only looks at port 443: the program will see it.</p>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="wrap"><h2 id="how-title">How it looks at a site</h2></div>
+  <ol class="lanes">
+    <li><div class="wrap"><b aria-hidden="true">1</b>
+      <h3>It asks like a browser</h3>
+      <p>About ten short connections to port 443, and to no other port. Each one sends the first message that every browser sends. No request for a page, no login, no attack.</p></div></li>
+    <li><div class="wrap"><b aria-hidden="true">2</b>
+      <h3>It reads what is chosen</h3>
+      <p>A server can offer many algorithms, and choose one. ciphound says what a real connection got, and keeps it apart from what is only possible.</p></div></li>
+    <li><div class="wrap"><b aria-hidden="true">3</b>
+      <h3>It judges with dated sources</h3>
+      <p>Each “weak” and each date has a link, and the day somebody read it. No answer is “can't tell”, with the reason. It is never shown as fine.</p></div></li>
+    <li><div class="wrap"><b aria-hidden="true">4</b>
+      <h3>It gives the whole change</h3>
+      <p>Where, the line to write, how to undo it and how to check it. ciphound changes nothing by itself.</p></div></li>
+  </ol>
+</section>
+
+<section class="program" id="program" aria-labelledby="program-title">
+  <div class="wrap">
+    <div class="program-head">
+      <h2 id="program-title">More than one site: the program</h2>
+      <p>The same answers for your machine, your projects and your CBOM. One program for Linux and macOS, with no account. All of this comes with the first release.</p>
+    </div>
+    <div class="ways">
+      <article>
+        <h3>This machine</h3>
+        <pre class="pixels"><code>ciphound</code></pre>
+        <p>What do <code>ssh</code>, <code>git</code>, <code>curl</code>, <code>python3</code>, <code>node</code> and <code>openssl</code> really use here, and the services that listen? Nothing leaves the machine.</p>
+      </article>
+      <article>
+        <h3>A project, and its cbom.lock</h3>
+        <pre class="pixels"><code>ciphound ./code
+ciphound lock</code></pre>
+        <p>It reads settings, certificates and code. <code>cbom.lock</code> is the list of the cryptography that the project uses, and it goes in git.</p>
+      </article>
+      <article>
+        <h3>A CBOM, and a profile</h3>
+        <pre class="pixels"><code>ciphound cbom.json <span class="one">--profile eu</span></code></pre>
+        <p>A CBOM is the list of the cryptography that something uses. ciphound reads the one of another tool, and writes its own. A profile, <code>eu</code>, <code>nist</code> or <code>cnsa2</code>, says what does not match.</p>
+      </article>
+      <article>
+        <h3>A day without P-256</h3>
+        <pre class="pixels"><code>ciphound without p-256 example.com</code></pre>
+        <p>What stops working without it? For each place, the answer is “still works”, “stops” or “can't tell”.</p>
+      </article>
+      <article>
+        <h3>In CI</h3>
+        <pre class="pixels"><code>ciphound lock --check
+ciphound example.com <span class="one">--fail-on stops</span></code></pre>
+        <p>The job fails when a change brings a use that is not in <code>cbom.lock</code>, or when something is weak or stops.</p>
+      </article>
+      <article>
+        <h3>With a coding agent</h3>
+        <pre class="pixels"><code>ciphound ./code --json</code></pre>
+        <p>Answers and errors are JSON with fixed names. The agent asks, makes the change, and asks again.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="kept" aria-labelledby="kept-title">
+  <div class="wrap kept">
+    <div class="kept-text">
+      <h2 id="kept-title">What the website sees, and what is kept</h2>
+      <p>A result is private. Only its link opens it, search engines and AI are told to stay out, and a button erases it. There is no list of the sites that people asked for, and no ranking.</p>
+      <p>A site gets one look a day. Who asks again that day gets a copy of the same result.</p>
+    </div>
+    <table>
+      <thead><tr><th scope="col">Who</th><th scope="col">What it learns</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">The site you name</th><td>That ciphound looked: about ten connections, from our address and not from yours.</td></tr>
+        <tr><th scope="row">ciphound</th><td>The name of the site and its result, for 24 hours. A salted hash of your address, for one day, to count your looks. Never the address itself.</td></tr>
+        <tr><th scope="row">Cloudflare</th><td>It hosts this website, and sees its requests as any host does. Its DNS gives the address of the site.</td></tr>
+        <tr><th scope="row">Nobody else</th><td>No tracker, no cookie, and nothing loaded from another site.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="limits" id="limits" aria-labelledby="limits-title">
+  <div class="wrap kept">
+    <h2 id="limits-title">What it does not see</h2>
+    <ul>
+      <li>Behind a CDN, the answer is the CDN's and not your server's. The result says so when ciphound knows the CDN.</li>
+      <li>A name can have several addresses. The website looks at one, the first IPv4 address.</li>
+      <li>It only looks at port 443. Your SSH, your code and your keys are out of its sight.</li>
+      <li>It uses the default options of the program: no profile, and no “without”.</li>
+      <li>A name with other letters than a to z needs its ASCII form, the one that starts with <code>xn--</code>.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="get" id="get" aria-labelledby="get-title">
+  <div class="wrap">
+    <div class="get-text">
+      <h2 id="get-title">The program comes with the first release</h2>
+      <p>Want to try it before? Write to <a href="mailto:wogou@welvet.co">wogou@welvet.co</a>.</p>
+      <p>Open source under Apache-2.0 at the first release. For Linux and macOS.</p>
+    </div>
+    <div class="later">
+      <h3>From the first release</h3>
+      <ul class="pixels">
+        <li><span>crates.io</span><code>cargo install ciphound <span class="one">--locked</span></code></li>
+        <li><span>Homebrew</span><code>brew install <span class="one">wioui/tap/ciphound</span></code></li>
+        <li><span>PyPI, without installing it</span><code>uvx ciphound example.com</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="end">
+  <div class="wrap foot">
+    <p>ciphound is made by <a href="https://welvet.co">WELVET</a>.</p>
+    <ul>
+      <li><a href="/about">Who asks, what is sent</a></li>
+      <li><a href="/about#legal">Legal notice</a></li>
+      <li><a href="mailto:wogou@welvet.co">Contact</a></li>
+    </ul>
+    <p>No tracker, no cookie, and nothing loaded from another site.</p>
+  </div>
+</footer>
+</body>
+</html>
