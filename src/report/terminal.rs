@@ -259,16 +259,20 @@ impl<'a> View<'a> {
 
     /// The server, and in a few words whether there is something to do.
     fn head(&self) -> Vec<String> {
-        let (status, styles) = match (self.mine.len(), self.waits.first()) {
-            (0, Some(first)) => (self.state(first), state_styles(first.state)),
+        let worst = words::worst(self.report);
+        let (status, styles) = match (self.mine.len(), self.waits.first(), &worst) {
+            (0, Some(first), _) => (self.state(first), state_styles(first.state)),
+            (0, None, Some((state, words))) => (words.clone(), state_styles(*state)),
             // A doubt is never shown as fine.
-            (0, None) if !self.doubts.is_empty() => {
+            (0, None, None) if !self.doubts.is_empty() => {
                 (State::CantTell.word().to_owned(), &[BOLD][..])
             }
             // Nothing was read: nobody knows if there is something to change.
-            (0, None) if self.report.ports.is_empty() => ("nothing read".to_owned(), &[BOLD][..]),
-            (0, None) => ("nothing to change".to_owned(), &[BOLD, GREEN][..]),
-            (count, _) => (words::plural(count, "change"), &[BOLD][..]),
+            (0, None, None) if self.report.ports.is_empty() => {
+                ("nothing read".to_owned(), &[BOLD][..])
+            }
+            (0, None, None) => ("nothing to change".to_owned(), &[BOLD, GREEN][..]),
+            (count, ..) => (words::plural(count, "change"), &[BOLD][..]),
         };
         let screen = self.screen;
         let room = screen.right().saturating_sub(2 + 2 + len(&status));
@@ -276,7 +280,8 @@ impl<'a> View<'a> {
         let gap = screen
             .right()
             .saturating_sub(2 + len(&target) + len(&status));
-        let is_good = self.mine.is_empty() && self.waits.is_empty() && self.doubts.is_empty();
+        let has_fixes = !self.mine.is_empty() || !self.waits.is_empty();
+        let is_good = !has_fixes && self.doubts.is_empty() && worst.is_none();
         if screen.whippet && is_good && !self.report.ports.is_empty() {
             let lines = [
                 screen.paint(&target, &[BOLD]),
@@ -479,6 +484,10 @@ impl<'a> View<'a> {
         for (label, text) in notes.chain(crate::profile::lines(self.report)) {
             lines.extend(screen.labelled(2, &label, &text, FACT));
         }
+        for (at, text) in self.said().iter().enumerate() {
+            let label = if at == 0 { "Found" } else { "" };
+            lines.extend(screen.labelled(2, label, text, FACT));
+        }
         for event in self.report.events.iter().take(events) {
             let text = match event.more.as_str() {
                 "" => event.what.clone(),
@@ -487,6 +496,24 @@ impl<'a> View<'a> {
             lines.extend(screen.labelled(2, &words::short_day(event.day), &text, FACT));
         }
         lines
+    }
+
+    /// "weak today: 3DES, RC4 and 4 others", for a CBOM: no change names them.
+    fn said(&self) -> Vec<String> {
+        let ports = self.report.ports.iter();
+        let ports = ports.filter(|port| port.seen.origin == Origin::Bom);
+        let answers: Vec<&Answer> = ports.flat_map(|port| &port.answers).collect();
+        let line = |state: State| {
+            let mut names: Vec<&str> = Vec::new();
+            for answer in answers.iter().filter(|answer| answer.state == state) {
+                if !names.contains(&answer.found.algorithm.as_str()) {
+                    names.push(&answer.found.algorithm);
+                }
+            }
+            (!names.is_empty()).then(|| format!("{}: {}", state.word(), words::a_few(&names, 4)))
+        };
+        let states = [State::Weak, State::Stops, State::ReadableLater];
+        states.into_iter().filter_map(line).collect()
     }
 
     /// "TLS 1.0 and TLS 1.1: the server cut the connection", "app/keys.py:6: the value is not on

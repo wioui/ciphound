@@ -2,7 +2,7 @@
 
 use jiff::civil::Date;
 
-use crate::model::{State, When};
+use crate::model::{Answer, Origin, Report, State, When};
 use crate::shell;
 
 const MONTHS: [&str; 12] = [
@@ -87,6 +87,25 @@ pub fn state(state: State, when: Option<When>, today: Date) -> String {
         (State::Stops, Some(When::NextRelease)) => "stops with the next OpenSSH".to_owned(),
         _ => state.word().to_owned(),
     }
+}
+
+/// What the first line says when there is no change to give. A CBOM names what is weak, and not
+/// which setting to change: its worst state. For the other places, the changes and the dates already
+/// say the rest: only a doubt.
+pub fn worst(report: &Report) -> Option<(State, String)> {
+    let mut found: Vec<&Answer> = Vec::new();
+    for port in &report.ports {
+        let is_bom = port.seen.origin == Origin::Bom;
+        let counts = |answer: &&Answer| match answer.state {
+            State::Plan | State::Fine => false,
+            State::CantTell => true,
+            _ => is_bom,
+        };
+        found.extend(port.answers.iter().filter(counts));
+    }
+    let worst = found.into_iter().min_by_key(|answer| answer.state)?;
+    let when = worst.changes.first().map(|change| change.when);
+    Some((worst.state, state(worst.state, when, report.day)))
 }
 
 #[cfg(test)]

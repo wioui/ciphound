@@ -40,9 +40,20 @@ $ ciphound other.cbom.json
 Then the same rules give the states and the dates, as for a server. `--all` shows each use, its
 state and its proof.
 
-A CBOM does not say which setting to change, so ciphound gives no change for it. The first line
-counts changes: it says `nothing to change` even when a use of the CBOM is weak. Read `--all`, or
-use `--fail-on`.
+A CBOM does not say which setting to change, so ciphound gives no change for it. The first line says
+the worst state that it found, and `Found` names what is weak, what stops and what is readable later:
+
+```
+$ ciphound project.cbom.json
+
+  project.cbom.json                                                 weak today
+
+  Read          25 entries of ciphound: 25 uses, 0 can't tell
+  Found         weak today: 3DES, RC4, SHA-1, TLS 1.0 and 3 others
+  26 Dec 2036   The certificate ends
+
+  Everything: --all. Rules of 29 December 2026
+```
 
 A CBOM larger than 8 MB is refused, and so is a file that is not JSON. After 50,000 components,
 the rest is counted as not read.
