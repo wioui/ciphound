@@ -17,6 +17,8 @@ const LARGEST_PACKET: usize = 35_000;
 const LONGEST_START: usize = 16 * 1024;
 /// RFC 4251, section 6.
 const LONGEST_NAME: usize = 64;
+/// Names in one list. A real server has a few dozen, and each one takes room in the report.
+const MOST_NAMES: usize = 200;
 
 /// What a server offers, in its own order.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -106,6 +108,9 @@ fn read_lists(packet: &[u8]) -> Option<Offer> {
     let mut list = || {
         let names = content.sized(4)?.0;
         let names = names.split(|byte| *byte == b',');
+        if names.clone().count() > MOST_NAMES {
+            return None;
+        }
         let names = names.map(|name| clean::text(&String::from_utf8_lossy(name), LONGEST_NAME));
         Some(names.filter(|name| !name.is_empty()).collect::<Vec<_>>())
     };
@@ -246,6 +251,19 @@ mod tests {
             read_answer(b"SSH-1.5-old\n"),
             Some(Answer::Ssh1("SSH-1.5-old".to_owned()))
         );
+    }
+
+    #[test]
+    fn a_list_without_an_end() {
+        let answer = |names: usize| {
+            let list = vec!["a"; names].join(",");
+            let mut lists = LISTS;
+            lists[1] = &list;
+            read_answer(&[b"SSH-2.0-x\r\n".to_vec(), packet(lists)].concat())
+        };
+        assert!(matches!(answer(MOST_NAMES), Some(Answer::Offer(_))));
+        let damaged = Answer::Other("a damaged answer".to_owned());
+        assert_eq!(answer(MOST_NAMES + 1), Some(damaged));
     }
 
     #[test]
