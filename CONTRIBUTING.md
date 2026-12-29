@@ -104,7 +104,9 @@ A commit is one short sentence that says what changes, such as "Read the groups 
 5. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.0 && git push -f origin v0`.
 
 The first release needs more, once. crates.io only trusts a workflow for a crate that exists, so
-the first version goes there by hand:
+the first version goes there by hand. Do all of it on the same day, and step 4 before the
+repository is public: the documents name `ciphound` on crates.io and on PyPI, and until it is there
+anybody can take the name.
 
 1. Create the three environments in the settings of the repository, each with a required reviewer.
 2. On PyPI, add a pending trusted publisher: project `ciphound`, workflow `release.yml`,
