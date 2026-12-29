@@ -39,7 +39,7 @@ ciphound example.com
 It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C compiler. ciphound is
 one program for Linux and macOS, with no account and nothing to configure. On Windows, use WSL.
 
-After the first release, the program is ready for Linux and macOS, without Rust:
+Without Rust, each release has the program ready for Linux and macOS:
 [docs/ci.md](docs/ci.md#any-other-ci) downloads it, and checks which workflow built it. ciphound is
 only on GitHub: a package with this name somewhere else is not this program.
 
@@ -117,7 +117,7 @@ ciphound lock --check                   # exit code 1 when a use is not in cbom.
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-- uses: wioui/ciphound@v0   # after the first release
+- uses: wioui/ciphound@v0
 ```
 
 The action checks a project against its `cbom.lock`: a pull request that brings a new use of

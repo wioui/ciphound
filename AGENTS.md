@@ -9,9 +9,6 @@ working, and the exact change. It also writes the CBOM, the list of the cryptogr
 One Rust program, with no account and nothing to configure. [ARCHITECTURE.md](ARCHITECTURE.md) says
 how it works.
 
-Every command below is built: `private/PLAN.md` says what to build next, and the `private/` folder
-is not in git, so never quote it in a public file.
-
 ## Commands
 
 | Command | What it answers |

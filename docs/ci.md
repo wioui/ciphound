@@ -101,7 +101,7 @@ Other lines are there to be read, and do not fail:
 
 ## GitHub Actions
 
-The action checks a project against its `cbom.lock`. It needs the first release of ciphound.
+The action checks a project against its `cbom.lock`.
 
 ```yaml
 name: cryptography
@@ -136,15 +136,7 @@ some minutes. The runners of GitHub have Rust.
 
 ## Any other CI
 
-Today, from the source:
-
-```sh
-cargo install --git https://github.com/wioui/ciphound --locked
-ciphound lock --check
-```
-
-After the first release, the program is ready for Linux and macOS, and says which workflow built
-it:
+Each release has the program ready for Linux and macOS, and says which workflow built it:
 
 ```sh
 gh release download v0.1.0 --repo wioui/ciphound --pattern 'ciphound-x86_64-unknown-linux-musl.tar.gz'
@@ -153,7 +145,13 @@ tar -xzf ciphound-*.tar.gz
 ./ciphound lock --check
 ```
 
-On Linux the program holds everything that it needs: it runs on every distribution.
+On Linux the program holds everything that it needs: it runs on every distribution. Or build it from
+its source, with Rust:
+
+```sh
+cargo install --git https://github.com/wioui/ciphound --locked
+ciphound lock --check
+```
 
 ## A server, every night
 
