@@ -1,9 +1,303 @@
-//! What to change in a file of settings.
+//! What to change in a file of settings: one change for each line.
 
-use crate::model::{Fix, Judged};
+use crate::model::{Answer, Fix, Judged, Kind, Place, Risk, Role, Standing, State, Steps};
+use crate::report::words;
 use crate::rules::Rules;
 
+const POLICIES: &str = "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html";
+
 /// The changes for one file.
-pub fn fixes(_port: &Judged, _rules: &Rules) -> Vec<Fix> {
-    Vec::new()
+pub fn fixes(port: &Judged, rules: &Rules) -> Vec<Fix> {
+    let program = port.seen.program.as_deref().unwrap_or("");
+    if program == "certificate" {
+        return Vec::new();
+    }
+    let mut lines: Vec<usize> = port.answers.iter().map(|it| it.found.place.line).collect();
+    lines.sort_unstable();
+    lines.dedup();
+    let fixes = lines.into_iter().filter_map(|line| {
+        let answers: Vec<&Answer> = port
+            .answers
+            .iter()
+            .filter(|it| it.found.place.line == line)
+            .collect();
+        fix(program, line, &answers, port, rules)
+    });
+    fixes.collect()
+}
+
+fn add(names: &mut Vec<String>, name: &str) {
+    if !names.iter().any(|old| old == name) {
+        names.push(name.to_owned());
+    }
+}
+
+/// The name of SSH in "ssh-rsa in: HostKeyAlgorithms ssh-rsa".
+fn ssh_name(answer: &Answer) -> &str {
+    answer.found.written.split(' ').next().unwrap_or("")
+}
+
+fn fix(
+    program: &str,
+    line: usize,
+    answers: &[&Answer],
+    port: &Judged,
+    rules: &Rules,
+) -> Option<Fix> {
+    let is_ssh = program == "OpenSSH";
+    let has = |name: &str| answers.iter().any(|it| it.found.algorithm == name);
+    let mut shown = Vec::new();
+    let mut names = Vec::new();
+    let mut topic = "";
+    let mut state = State::Fine;
+    let mut source = None;
+    for answer in answers.iter().filter(|it| it.state == State::Weak) {
+        let found = &answer.found;
+        let is_of_list = found.written.starts_with("TLS_");
+        let phrase = match (found.role, found.algorithm.as_str()) {
+            _ if is_ssh => ssh_name(answer).to_owned(),
+            (Role::Protocol, name) => name.to_owned(),
+            (Role::KeyExchange, name) => format!("the key exchange {name}"),
+            (Role::Signature, "anonymous") => "a connection without a certificate".to_owned(),
+            (_, "NULL") => "a connection without encryption".to_owned(),
+            (_, "export") => "an export cipher".to_owned(),
+            (_, name) => name.to_owned(),
+        };
+        add(&mut shown, &phrase);
+        add(
+            &mut names,
+            if is_ssh {
+                ssh_name(answer)
+            } else {
+                &found.algorithm
+            },
+        );
+        if topic.is_empty() || topic == "groups" {
+            topic = match found.role {
+                Role::Protocol => "versions",
+                Role::KeyExchange if !is_of_list => "groups",
+                Role::Signature if !is_ssh && found.algorithm != "anonymous" => "keys",
+                _ => "ciphers",
+            };
+        }
+        if state != State::Weak {
+            (state, source) = (State::Weak, answer.source.clone());
+        }
+    }
+    let mut title = match shown.len() {
+        0 => String::new(),
+        count => {
+            let are = if count == 1 { "is" } else { "are" };
+            format!("{} {are} still accepted", words::a_few(&shown, 3))
+        }
+    };
+    if title.is_empty() {
+        let is_later = |it: &&&Answer| it.state == State::ReadableLater;
+        if let Some(later) = answers.iter().find(is_later) {
+            let exchanges = answers.iter().filter(|it| {
+                it.found.role == Role::KeyExchange && it.found.standing != Standing::Offered
+            });
+            for answer in exchanges {
+                add(&mut names, &answer.found.algorithm);
+            }
+            topic = "groups";
+            (state, source) = (State::ReadableLater, later.source.clone());
+            title = format!(
+                "this line allows only {}: no post-quantum",
+                words::a_few(&names, 3)
+            );
+        } else if has("TLS 1.2") && !has("TLS 1.3") {
+            let old = answers.iter().find(|it| it.found.algorithm == "TLS 1.2")?;
+            add(&mut names, "TLS 1.2");
+            topic = "tls13";
+            (state, source) = (State::ReadableLater, old.source.clone());
+            title = "without TLS 1.3, there is no post-quantum".to_owned();
+        } else {
+            return None;
+        }
+    }
+    let written = answers.first().map_or("", |it| it.found.written.as_str());
+    let (mut change, undo) = steps(program, topic, &names, written, port, rules);
+    change.say = words::sentence(&change.say);
+    Some(Fix {
+        kind: Kind::ChangeLine,
+        state,
+        when: None,
+        risk: Risk::Test,
+        title,
+        repairs: names,
+        place: Place::file(&port.seen.place.host, line),
+        holder: None,
+        change,
+        others: Vec::new(),
+        undo: words::sentence(undo),
+        source,
+    })
+}
+
+fn of(say: &str, line: &str) -> Steps {
+    Steps {
+        say: say.to_owned(),
+        lines: match line {
+            "" => Vec::new(),
+            line => vec![line.to_owned()],
+        },
+        ..Steps::default()
+    }
+}
+
+/// The new line, and how to go back.
+fn steps(
+    program: &str,
+    topic: &str,
+    names: &[String],
+    written: &str,
+    port: &Judged,
+    rules: &Rules,
+) -> (Steps, &'static str) {
+    let back = "put the old line back";
+    let here = "instead of this line";
+    let change = match program {
+        _ if topic == "keys" => of("make a new key: RSA of 2048 bits or more, or P-256", ""),
+        "OpenSSH" => ssh(topic, names, written, &port.seen.place.host),
+        "HAProxy" if written.starts_with("bind ") => of(
+            match topic {
+                "ciphers" => "on this bind line, write",
+                "groups" => "on this bind line, write",
+                _ => "on this bind line, instead of its versions, write",
+            },
+            match topic {
+                "ciphers" => "ciphers ECDHE+AESGCM:ECDHE+CHACHA20",
+                "groups" => "curves X25519MLKEM768:X25519:P-256:P-384",
+                _ => "ssl-min-ver TLSv1.2",
+            },
+        ),
+        "nginx" | "Apache" | "HAProxy" => {
+            let mut found = crate::fix::recipe(rules, program, topic, names).unwrap_or_default();
+            here.clone_into(&mut found.say);
+            found
+        }
+        "Caddy" => match topic {
+            "versions" => of(here, "protocols tls1.2 tls1.3"),
+            _ => of("remove this line: the defaults of Caddy are enough", ""),
+        },
+        "OpenSSL" => match topic {
+            "versions" => of(here, "MinProtocol = TLSv1.2"),
+            "tls13" => of("remove this line", ""),
+            "ciphers" => of(here, "CipherString = ECDHE+AESGCM:ECDHE+CHACHA20"),
+            _ => of(here, "Groups = X25519MLKEM768:X25519:P-256:P-384"),
+        },
+        "Traefik" => match topic {
+            // TOML writes it another way than YAML.
+            "versions" if written.contains('=') => of(here, "minVersion = \"VersionTLS12\""),
+            "versions" => of(here, "minVersion: VersionTLS12"),
+            "ciphers" => of("take these names out of this list", ""),
+            _ => of("remove this list: the defaults of Traefik are enough", ""),
+        },
+        "Envoy" => match topic {
+            "versions" => of(here, "tls_minimum_protocol_version: TLSv1_2"),
+            "ciphers" => of("take these names out of this list", ""),
+            _ => of("put X25519MLKEM768 first in this list", ""),
+        },
+        "Terraform" => of(
+            &match topic {
+                "tls13" => format!("choose a policy with TLS 1.3: {POLICIES}"),
+                _ if written.starts_with("resource ") => format!(
+                    "add an ssl_policy line with a policy without TLS 1.0 and 1.1: {POLICIES}"
+                ),
+                _ if written.starts_with("ssl_policy") => {
+                    format!("choose a policy without TLS 1.0 and 1.1: {POLICIES}")
+                }
+                _ => "make TLS 1.2 the lowest version on this line".to_owned(),
+            },
+            "",
+        ),
+        "Java" => match topic {
+            "versions" => of("add TLSv1 and TLSv1.1 to jdk.tls.disabledAlgorithms", ""),
+            _ => of("put X25519MLKEM768 first, if this Java knows it", ""),
+        },
+        _ => match topic {
+            "versions" => of("allow only TLS 1.2 and TLS 1.3 on this line", ""),
+            "ciphers" => of("allow only ECDHE with AES-GCM or ChaCha20 on this line", ""),
+            _ => of("allow TLS 1.3 on this line", ""),
+        },
+    };
+    let undo = match written.starts_with("resource ") {
+        true => "remove the new line",
+        false => back,
+    };
+    (change, undo)
+}
+
+fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
+    let line = written.split_once(" in: ").map_or("", |(_, line)| line);
+    let mut words = line.split([' ', '\t', '=']).filter(|word| !word.is_empty());
+    let (key, value) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+    // Only a keyword of SSH and names of algorithms go into the new line.
+    let is_plain = |word: &&String| {
+        word.bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-@._".contains(&byte))
+    };
+    let mut change = if value.starts_with(['+', '^']) {
+        of("remove this line: the defaults of OpenSSH are enough", "")
+    } else if topic == "groups"
+        && key.eq_ignore_ascii_case("KexAlgorithms")
+        && !names.iter().any(|name| name.ends_with("sha1"))
+    {
+        of(
+            "instead of this line",
+            "KexAlgorithms ^mlkem768x25519-sha256",
+        )
+    } else {
+        let names: Vec<&str> = names.iter().filter(is_plain).map(String::as_str).collect();
+        let key: String = key.chars().filter(char::is_ascii_alphabetic).collect();
+        of(
+            "instead of this line",
+            &format!("{key} -{}", names.join(",")),
+        )
+    };
+    if !path.ends_with("ssh_config") {
+        change.then = vec![
+            "sshd -t".to_owned(),
+            "systemctl reload ssh || systemctl reload sshd".to_owned(),
+        ];
+    }
+    change
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Origin, Seen, Service, Use};
+
+    #[test]
+    fn one_change_for_a_line_and_none_once_it_is_done() {
+        let rules = Rules::load().expect("rules");
+        let found = |versions: &[&str]| {
+            let uses = versions.iter().map(|version| Use {
+                algorithm: (*version).to_owned(),
+                written: "ssl_protocols".to_owned(),
+                role: Role::Protocol,
+                place: Place::file("nginx.conf", 3),
+                standing: Standing::Written,
+                certificate: None,
+            });
+            let seen = Seen {
+                origin: Origin::File,
+                program: Some("nginx".to_owned()),
+                service: Service::Tls,
+                place: Place::file("nginx.conf", 0),
+                greeting: None,
+                cuts_browsers: Vec::new(),
+                uses: uses.collect(),
+                not_read: Vec::new(),
+            };
+            fixes(&crate::judge::judge(seen, &rules), &rules)
+        };
+        let before = found(&["TLS 1.0", "TLS 1.2"]);
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].title, "TLS 1.0 is still accepted");
+        assert_eq!(before[0].change.lines, ["ssl_protocols TLSv1.2 TLSv1.3;"]);
+        assert!(found(&["TLS 1.2", "TLS 1.3"]).is_empty());
+    }
 }
