@@ -717,7 +717,8 @@ test("/about says who is responsible, and where to write", async (t) => {
   for (const it of [
     "WELVET SASU, SIREN 910 403 120",
     "WELVET SASU is responsible for this data",
-    "Cloudflare, Inc.",
+    "Cloudflare, Inc. is in the United States, so this data can go there.",
+    "EU-US Data Privacy Framework",
     "24 hours after the look",
     "CNIL",
     SOON,

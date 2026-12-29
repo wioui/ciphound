@@ -111,6 +111,9 @@ off, and no page opens it.</p>
 the answer that you ask for, and to stop one visitor from using this website to ask thousands of
 sites. Cloudflare runs the website, the database and the DNS question for us, and sees the
 requests as any host does. Nobody else receives anything, and nothing is sold.</p>
+<p>Cloudflare, Inc. is in the United States, so this data can go there. The ground for that is the
+EU-US Data Privacy Framework: Cloudflare says that it complies with it, in section 6.4 of its
+<a href="https://www.cloudflare.com/cloudflare-customer-dpa/">agreement on data</a>.</p>
 <p>You can ask to see, correct or erase what is about you, or say no to its use: write to ${mail},
 with the link of the result. You can also complain to the
 <a href="https://www.cnil.fr/">CNIL</a>, the French authority for data.</p>
