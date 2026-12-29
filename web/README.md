@@ -8,9 +8,8 @@ browser ─► Worker (src/worker.js) ─► the probe (../src/bin/probe.rs) ─
              └─► D1: results, for 24 hours
 ```
 
-**It was never deployed.** It runs on this machine, with a real look at a real site. The parts that
-only Cloudflare can run are written after its documentation of 29 December 2026: the last part of
-this file says which ones.
+**It is deployed since 29 December 2026, behind a login**: only its owner can open it. The last part of
+this file says what was not tried there yet.
 
 | Where | What |
 |---|---|
@@ -115,26 +114,26 @@ database, with a fake DNS and a fake probe.
 
 ## Deploy
 
-Nothing here was run. Each command is the one of the documentation.
-
 You need an account at Cloudflare with the paid plan of Workers, $5 a month: the free plan has no
 containers. You need Docker running: Wrangler builds the image of the probe on your machine. Take
 the newest Wrangler, because the settings of the container are new.
 
 1. Nothing to ask any more: a container can connect to a site behind Cloudflare. It was asked on
    29 December 2026, with [`check/`](check/README.md).
-2. Make the database, and put the `database_id` that it prints in `wrangler.toml`:
+2. Make the database, and put the `database_id` that it prints in `wrangler.toml`. Its data stays in
+   the European Union, and this cannot be changed later:
 
    ```sh
    cd web
    bunx wrangler login
-   bunx wrangler d1 create ciphound
+   bunx wrangler d1 create ciphound --jurisdiction eu
    bunx wrangler d1 execute ciphound --remote --file schema.sql
    ```
 
 3. Fill the legal notice of `/about`: `grep -n "TO FILL" src/pages.js` must find nothing.
 4. Deploy, then give the secret. Until `SALT` is there, a look answers with an error, and nothing
-   is asked or kept.
+   is asked or kept. To keep others out at first, make the Access application before: it can wait
+   for a name that does not exist yet.
 
    ```sh
    bunx wrangler deploy
@@ -222,19 +221,15 @@ The prices were read on 29 December 2026:
 
 ## What is not done
 
-**Written and never run**, because only Cloudflare can run them:
+**Deployed, and not tried there yet:**
 
-- `wrangler.toml`. Wrangler 4.177 accepts it with `deploy --dry-run`, which sends nothing. Cloudflare
-  never got it.
 - `src/container.js`. Its logic was tried with a fake container. The real calls were not.
-- `container/Dockerfile`. The image was never built.
-- The Worker under `wrangler dev`, and with the real D1.
+- The Worker with the real D1, and under `wrangler dev`.
 - The files of `public/` at Cloudflare. `dev/assets.js` plays them after the documentation.
 
 **Not there:**
 
-- Some lines of the legal notice: the address, the capital, the telephone number and the director of
-  publication. They say `[TO FILL]`.
+- The telephone number of the publisher, in the legal notice of `/about`.
 - The program: nobody outside can get it before the first release. `SOON` in `src/pages.js` says it on
   the pages of the Worker, and the parts "The program" and "Get the program" on the first page.
 - A link to the JSON of a result. It is kept in the table, and no page gives it.

@@ -673,7 +673,7 @@ test("/about says who is responsible, and where to write", async (t) => {
   }
   assert.ok(page.includes('<a href="mailto:somebody@example.com">'));
   for (const id of ["legal", "data"]) assert.ok(page.includes(` id="${id}"`), id);
-  assert.ok(!/github|cargo |brew |uvx/i.test(page));
+  assert.ok(!/github|cargo |brew |uvx|TO FILL/i.test(page));
 });
 
 test("each route has its policy", async (t) => {

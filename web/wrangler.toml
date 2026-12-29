@@ -1,6 +1,6 @@
 # The website of ciphound: a Worker, a D1 database, and the probe in a container.
 #
-# Written after the documentation of Cloudflare as it was on 29 December 2026, and never deployed.
+# Written after the documentation of Cloudflare as it was on 29 December 2026, and deployed that day.
 # README.md says how to run it on this machine, and how to deploy it.
 
 name = "ciphound"
@@ -47,8 +47,9 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "ciphound"
-# `wrangler d1 create ciphound` prints the real one. This one only works on this machine.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Made with `wrangler d1 create ciphound --jurisdiction eu`: the data stays in the European Union.
+# This number is not a secret.
+database_id = "951d261e-e1a8-45a8-9bcc-5e570b16367f"
 
 [triggers]
 # Every ten minutes, erase what is 24 hours old.

@@ -120,11 +120,10 @@ with the link of the result. You can also complain to the
 
 <h2 id="legal">Legal notice</h2>
 <dl class="legal">
-<div><dt>Publisher</dt><dd>WELVET SASU, SIREN 910 403 120</dd></div>
-<div><dt>Registered office</dt><dd>[TO FILL]</dd></div>
-<div><dt>Share capital</dt><dd>[TO FILL]</dd></div>
-<div><dt>Telephone</dt><dd>[TO FILL]</dd></div>
-<div><dt>Director of publication</dt><dd>[TO FILL]</dd></div>
+<div><dt>Publisher</dt><dd>WELVET SASU, SIREN 910 403 120, RCS Évry</dd></div>
+<div><dt>Registered office</dt><dd>52 rue des Chênes, 91540 Mennecy, France</dd></div>
+<div><dt>Share capital</dt><dd>€1,000</dd></div>
+<div><dt>Director of publication</dt><dd>William Ogou</dd></div>
 <div><dt>Contact</dt><dd>${mail}</dd></div>
 <div><dt>Host</dt><dd>Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, United States.
 Telephone: +1 888 993 5273</dd></div>
