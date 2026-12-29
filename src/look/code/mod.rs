@@ -289,6 +289,39 @@ mod tests {
     }
 
     #[test]
+    fn a_secret_is_never_shown() {
+        let secret = "hunter2";
+        for (name, text) in [
+            (
+                "a.js",
+                "crypto.generateKeyPairSync('rsa', { modulusLength: 1024, \
+                 privateKeyEncoding: { cipher: 'aes-256-cbc', passphrase: 'hunter2' } })\n\
+                 crypto.generateKeyPair('ec', { passphrase: 'hunter2', namedCurve: 'P-256' })\n\
+                 crypto.createCipheriv('des-ede3-cbc', 'hunter2', iv)\n\
+                 crypto.createHash('md5').update('hunter2')\n\
+                 jwt.sign('hunter2', 'hunter2', { algorithm: 'HS256' })\n",
+            ),
+            (
+                "a.py",
+                "hashlib.md5(b'hunter2')\n\
+                 jwt.encode({'a': 'hunter2'}, 'hunter2', algorithm='HS256')\n\
+                 requests.get('https://a.example', auth=('me', 'hunter2'), verify=False)\n",
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() { md5.Sum([]byte(\"hunter2\"))\n\
+                 jwt.NewWithClaims(jwt.SigningMethodHS256, \"hunter2\") }\n",
+            ),
+        ] {
+            let seen = read(name, text).expect("seen");
+            assert!(seen.uses.len() >= 2, "{name}: {:?}", seen.uses);
+            for found in &seen.uses {
+                assert!(!found.written.contains(secret), "{name}: {}", found.written);
+            }
+        }
+    }
+
+    #[test]
     fn each_language() {
         for (name, text, expected) in [
             (

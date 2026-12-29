@@ -108,7 +108,6 @@ fn call(node: &Node, file: &mut File) {
     let function = function.text();
     let arguments = arguments(node);
     let first = arguments.first().and_then(literal);
-    let written = node.text();
     match last(&function) {
         "createHash" => match first {
             Some(name) => {
@@ -141,6 +140,9 @@ fn call(node: &Node, file: &mut File) {
                         .flatten()
                 })
             };
+            // The options can hold a passphrase: only the name is shown.
+            let name = first.as_deref().unwrap_or_default();
+            let written = format!("{function}('{name}')");
             match first.as_deref() {
                 Some("rsa" | "rsa-pss") => file.rsa(node, option("modulusLength"), &written),
                 Some("ec") => {
