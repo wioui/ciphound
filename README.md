@@ -32,17 +32,16 @@ The names are invented. This screen is the one of [tests/saved/old.txt](tests/sa
 ## Start
 
 ```sh
-cargo install --git https://github.com/wioui/ciphound --locked
+cargo install ciphound --locked
 ciphound example.com
 ```
 
 It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C compiler. ciphound is
 one program for Linux and macOS, with no account and nothing to configure. On Windows, use WSL.
 
-After the first release, these will work too:
+With the first release on GitHub, these work too, without Rust:
 
 ```sh
-cargo install ciphound --locked      # from crates.io
 brew install wioui/tap/ciphound      # Homebrew
 uvx ciphound example.com             # PyPI, without installing it
 ```

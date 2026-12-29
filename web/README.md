@@ -221,11 +221,15 @@ The prices were read on 29 December 2026:
 
 ## What is not done
 
-**Deployed, and not tried there yet:**
+**Tried at Cloudflare, behind the login:** the pages and their files, four looks through the real
+container and the real D1, and the rate limit. The first look took 7 seconds, because the container
+had to start. The next ones took less than half a second.
 
-- `src/container.js`. Its logic was tried with a fake container. The real calls were not.
-- The Worker with the real D1, and under `wrangler dev`.
-- The files of `public/` at Cloudflare. `dev/assets.js` plays them after the documentation.
+**Not tried there yet:**
+
+- What a visitor without the login gets: the headers, and that Cloudflare adds nothing to a page.
+- To erase a result, and the cleaning after 24 hours.
+- `wrangler dev`.
 
 **Not there:**
 

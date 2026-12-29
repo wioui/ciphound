@@ -103,17 +103,20 @@ A commit is one short sentence that says what changes, such as "Read the groups 
 4. Approve the `pypi`, `crates-io` and `homebrew` environments to publish there too.
 5. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.0 && git push -f origin v0`.
 
-The first release needs more, once. crates.io only trusts a workflow for a crate that exists, so
-the first version goes there by hand. Do all of it on the same day, and step 4 before the
-repository is public: the documents name `ciphound` on crates.io and on PyPI, and until it is there
-anybody can take the name.
+The first release needs more, once, and in this order. crates.io only trusts a workflow for a crate
+that exists, so the first version goes there by hand. And GitHub signs the programs and waits for an
+approval only in a public repository, so the tag comes after.
 
-1. Create the three environments in the settings of the repository, each with a required reviewer.
-2. On PyPI, add a pending trusted publisher: project `ciphound`, workflow `release.yml`,
-   environment `pypi`.
-3. Create the repository `homebrew-tap`, and a token that can only write in it. Save it as the
+1. In Actions, start the `release` workflow by hand: it builds and tests every program, and publishes
+   nothing.
+2. Run `cargo publish --locked` with a token of crates.io, then delete the token. It takes the name,
+   which the documents give, before anybody else can. It cannot be undone.
+3. Make the repository public.
+4. Create the three environments in the settings of the repository, `pypi`, `crates-io` and
+   `homebrew`, each with a required reviewer. Without one, a tag publishes there at once.
+5. On PyPI, add a pending trusted publisher: project `ciphound`, workflow `release.yml`,
+   environment `pypi`. It does not keep the name: only the release takes it. In the settings of the
+   crate, add the same one with the environment `crates-io`.
+6. Create the repository `homebrew-tap`, and a token that can only write in it. Save it as the
    secret `HOMEBREW_TAP_TOKEN` of the environment `homebrew`.
-4. From the commit of the tag, run `cargo publish --locked` with a token of crates.io, then delete
-   the token. In the settings of the crate, add the trusted publisher: workflow `release.yml`,
-   environment `crates-io`.
-5. Push the tag. Do not approve `crates-io` this time: this version is already there.
+7. Push the tag. Do not approve `crates-io` this time: this version is already there.
