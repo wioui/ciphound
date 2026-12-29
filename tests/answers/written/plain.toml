@@ -1,0 +1,8 @@
+# A site without TLS on the usual port.
+
+host = "plain.example"
+
+[[port]]
+number = 443
+[[port.says]]
+text = "HTTP/1.1 400 Bad Request\r\nServer: invented\r\n\r\n"

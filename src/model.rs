@@ -125,8 +125,10 @@ pub enum Subject {
     Visit,
     Ipv6,
     Certificate,
-    /// An authority that is not public, and that the server did not send.
+    /// An authority of the public web that the server did not send.
     Authority,
+    /// The same, for one that is not public.
+    PrivateAuthority,
     /// The lists of SSH say "RSA", and not how long the key is.
     RsaSize,
     PostQuantum,
@@ -143,7 +145,7 @@ impl Subject {
             Self::Visit => "what a browser gets",
             Self::Ipv6 => "the IPv6 address",
             Self::Certificate => "the certificate",
-            Self::Authority => "the authority of the certificate",
+            Self::Authority | Self::PrivateAuthority => "the authority of the certificate",
             Self::RsaSize => "the size of the RSA key",
             Self::PostQuantum => "post-quantum",
             Self::Tls12 => "TLS 1.2",
@@ -177,8 +179,8 @@ pub struct Seen {
     pub place: Place,
     /// How an SSH server names itself. It can change at each connection: shown, never compared.
     pub greeting: Option<String>,
-    /// It answers a small first message, and cuts the larger one of a browser of today.
-    pub cuts_browsers: bool,
+    /// The addresses that answer a small first message, and cut the larger one of a browser.
+    pub cuts_browsers: Vec<Option<IpAddr>>,
     pub uses: Vec<Use>,
     pub not_read: Vec<NotRead>,
 }

@@ -1,0 +1,15 @@
+# Names that nobody knows, a post-quantum that ssh does not offer, and a name that would like to be a
+# command.
+
+host = "ssh-odd.example"
+
+[[port]]
+number = 22
+ssh = "SSH-2.0-Invented_1.0 \u001b[2J::error::hello"
+key_exchanges = [
+    "mlkem768nistp256-sha256", "ecdh-sha2-nistp256", "frodo976-sha512@invented.example",
+    "$(touch /tmp/evil)", "##[error]stop",
+]
+host_keys = ["ssh-ed25519", "falcon1024@invented.example"]
+ciphers = ["aes256-gcm@openssh.com"]
+macs = ["hmac-sha2-256"]

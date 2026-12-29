@@ -1,0 +1,1332 @@
+$ ciphound old.example
+
+  old.example                                                        5 changes
+
+  1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
+              nginx.conf, instead of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+     Undo     Put the old line back
+     Check    ciphound old.example
+
+  Uses          TLS 1.3 with X25519
+                SSH with ecdh-sha2-nistp384
+  1 Jan 2030    The certificate ends
+
+  Can't tell    post-quantum: the server cut the connection
+
+  +4 more changes, 2 not read: --all. Rules of 29 December 2026
+
+$ ciphound old.example --all
+
+  old.example                                                        5 changes
+
+  1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
+              nginx.conf, instead of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols
+     Apache   In the settings of mod_ssl, instead of each SSLProtocol line:
+                SSLProtocol -all +TLSv1.2 +TLSv1.3
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol
+     HAProxy  In the global section of haproxy.cfg, if no bind line has its
+              own:
+                ssl-default-bind-options ssl-min-ver TLSv1.2
+              Then:
+                haproxy -c -f /etc/haproxy/haproxy.cfg
+                systemctl reload haproxy
+              https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-options
+     Undo     Put the old line back
+     Check    ciphound old.example
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  2  weak today: the certificate has an RSA-1024 key and is signed with   safe
+     SHA-1
+     Change   Make a new one: an RSA key of 2048 bits or more, signed with
+              SHA-256
+     Undo     Keep the old certificate and its key until the check is good
+     Check    ciphound old.example
+     Why      https://github.com/cabforum/servercert/blob/main/docs/BR.md
+
+  3  weak today: 3DES and the key exchange RSA-1024 are still          test it
+     accepted
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+              nginx, in the http block of nginx.conf, instead of each
+              ssl_ciphers line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers
+     Apache   In the settings of mod_ssl, instead of each SSLCipherSuite line:
+                SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslciphersuite
+     HAProxy  In the global section of haproxy.cfg, if no bind line has its
+              own:
+                ssl-default-bind-ciphers ECDHE+AESGCM:ECDHE+CHACHA20
+              Then:
+                haproxy -c -f /etc/haproxy/haproxy.cfg
+                systemctl reload haproxy
+              https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers
+     Caddy    Remove the ciphers line of the Caddyfile
+              Then:
+                caddy reload --config /etc/caddy/Caddyfile
+              https://caddyserver.com/docs/caddyfile/directives/tls#ciphers
+     Undo     Put the old line back
+     Check    ciphound old.example
+     Why      https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+
+  4  weak today: SSH still offers diffie-hellman-group-exchange-sha1,  test it
+     diffie-hellman-group14-sha1, diffie-hellman-group1-sha1 and 4
+     others; SSH is open to the Terrapin flaw; SSH uses
+     ecdh-sha2-nistp384, and has no post-quantum
+     Change   Update the system of this server: it has OpenSSH 7.4, and
+              post-quantum came in 8.9
+              https://www.openssh.org/releasenotes.html
+     Undo     Make a copy of the server first, and go back to it
+     Check    ciphound old.example
+     Why      https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1
+
+  5  readable later: TLS uses X25519, and not post-quantum             test it
+     Change   Update the TLS library. With OpenSSL, 3.5 or later is enough:
+              Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it. Then remove
+              the line that lists the groups, if there is one
+              https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/
+     Caddy    2.10 or later, without a curves line
+              https://github.com/caddyserver/caddy/releases/tag/v2.10.0
+     Red Hat  From 9.7, and Amazon Linux 2023: the crypto policy, then restart
+              the server:
+                update-crypto-policies --set DEFAULT:PQ
+              https://www.redhat.com/en/blog/prepare-post-quantum-future-rhel-97
+     Undo     Go back to the old version
+     Check    ciphound old.example
+     Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+
+  Uses          TLS 1.3 with X25519
+                SSH with ecdh-sha2-nistp384
+  1 Jan 2030    The certificate ends
+
+  old.example:443, TLS
+  weak today      signature: RSA-1024 of weak.example
+                  The key is too short: public certificates need 2048 bits.
+                  https://github.com/cabforum/servercert/blob/main/docs/BR.md
+                  signature: SHA-1 of weak.example
+                  Such a signature can be forged. Chrome refuses these
+                  certificates since 2017.
+                  https://chromium.googlesource.com/chromium/src/+/main/docs/security/tls-sha1-server-signatures.md
+                  key exchange: RSA-1024
+                  The key is too short: the standard forbids it.
+                  https://www.rfc-editor.org/rfc/rfc9142.html
+                  encryption: 3DES
+                  NIST does not allow it since 2024, and Chrome and Firefox
+                  removed it in 2021.
+                  https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+                  protocol: TLS 1.1, TLS 1.0
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+  readable later  key exchange: X25519 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  to plan         protocol: TLS 1.2
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  encryption: AES-128-CBC
+                  The standard advises against CBC in TLS 1.2.
+                  https://www.rfc-editor.org/rfc/rfc9325.html#section-4.2
+  fine            protocol: TLS 1.3
+                  encryption: AES-256-GCM (chosen), AES-128-GCM
+
+  old.example:22, SSH, SSH-2.0-OpenSSH_7.4
+  weak today      key exchange: diffie-hellman-group-exchange-sha1,
+                  diffie-hellman-group14-sha1
+                  It is no longer strong enough for SSH, says its standard.
+                  OpenSSH stopped offering it.
+                  https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1
+                  key exchange: diffie-hellman-group1-sha1
+                  The key is too short: the standard forbids it.
+                  https://www.rfc-editor.org/rfc/rfc9142.html#section-3.2.1
+                  signature: ssh-rsa
+                  OpenSSH does not use this signature by default since 2021.
+                  https://www.openssh.org/releasenotes.html
+                  encryption: chacha20-poly1305@openssh.com (chosen)
+                  (Terrapin), aes128-cbc (Terrapin), aes192-cbc (Terrapin),
+                  aes256-cbc (Terrapin)
+                  Someone on the way can remove the first messages of a
+                  connection. OpenSSH 9.6 repairs it.
+                  https://terrapin-attack.com/
+                  encryption: blowfish-cbc, cast128-cbc
+                  OpenSSH removed it in 2017: its blocks are too small.
+                  https://www.openssh.org/releasenotes.html
+                  encryption: 3des-cbc
+                  NIST does not allow it since 2024, and Chrome and Firefox
+                  removed it in 2021.
+                  https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+  readable later  key exchange: ecdh-sha2-nistp384 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  to plan         key exchange: curve25519-sha256,
+                  curve25519-sha256@libssh.org
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+                  key exchange: ecdh-sha2-nistp256, ecdh-sha2-nistp521,
+                  diffie-hellman-group-exchange-sha256,
+                  diffie-hellman-group16-sha512,
+                  diffie-hellman-group18-sha512, diffie-hellman-group14-sha256
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  signature: rsa-sha2-512, rsa-sha2-256, ecdsa-sha2-nistp256,
+                  ssh-ed25519 (chosen)
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            protocol: SSH-2.0
+                  encryption: aes128-ctr, aes192-ctr, aes256-ctr,
+                  aes128-gcm@openssh.com, aes256-gcm@openssh.com
+                  hash: umac-64-etm@openssh.com, umac-128-etm@openssh.com,
+                  hmac-sha2-256-etm@openssh.com,
+                  hmac-sha2-512-etm@openssh.com, hmac-sha1-etm@openssh.com,
+                  umac-64@openssh.com, umac-128@openssh.com, hmac-sha2-256,
+                  hmac-sha2-512, hmac-sha1
+
+  Not read      the authority of the certificate of old.example:443: Private
+                CA of a company is not public, and the server did not send it
+                If it is yours, look at its own certificate: openssl x509
+                -noout -text -in FILE
+                post-quantum of old.example:443: the server cut the connection
+                Look for the list of groups in the settings of the server.
+                the size of the RSA key of old.example:22: an SSH server does
+                not say it in its lists
+                ssh-keyscan -t rsa old.example | ssh-keygen -lf -
+
+  Rules of 29 December 2026
+
+$ ciphound old.example --json
+{
+  "ciphound": "0.1.0",
+  "schema": 1,
+  "target": "old.example",
+  "date": "2026-12-29",
+  "rules": "2026-12-29",
+  "summary": {
+    "changes": 5,
+    "waits": 0,
+    "weak": 19,
+    "stops": 0,
+    "readable_later": 2,
+    "plan": 18,
+    "cant_tell": 0,
+    "fine": 19,
+    "not_read": 3
+  },
+  "fixes": [
+    {
+      "rank": 1,
+      "kind": "change a line",
+      "state": "weak",
+      "when": null,
+      "risk": "test it",
+      "title": "TLS 1.0 and TLS 1.1 are still accepted",
+      "where": "old.example:443",
+      "address": "192.0.2.1",
+      "repairs": [
+        "TLS 1.0",
+        "TLS 1.1"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of nginx.conf, instead of each ssl_protocols line",
+        "lines": [
+          "ssl_protocols TLSv1.2 TLSv1.3;"
+        ],
+        "then": [
+          "nginx -t",
+          "nginx -s reload"
+        ],
+        "source": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols"
+      },
+      "others": [
+        {
+          "for": "Apache",
+          "say": "In the settings of mod_ssl, instead of each SSLProtocol line",
+          "lines": [
+            "SSLProtocol -all +TLSv1.2 +TLSv1.3"
+          ],
+          "then": [
+            "apachectl configtest",
+            "apachectl -k graceful"
+          ],
+          "source": "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol"
+        },
+        {
+          "for": "HAProxy",
+          "say": "In the global section of haproxy.cfg, if no bind line has its own",
+          "lines": [
+            "ssl-default-bind-options ssl-min-ver TLSv1.2"
+          ],
+          "then": [
+            "haproxy -c -f /etc/haproxy/haproxy.cfg",
+            "systemctl reload haproxy"
+          ],
+          "source": "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-options"
+        }
+      ],
+      "undo": "Put the old line back",
+      "check": "ciphound old.example",
+      "source": "https://www.rfc-editor.org/rfc/rfc8996.html"
+    },
+    {
+      "rank": 2,
+      "kind": "new certificate",
+      "state": "weak",
+      "when": null,
+      "risk": "safe",
+      "title": "the certificate has an RSA-1024 key and is signed with SHA-1",
+      "where": "old.example:443",
+      "address": "192.0.2.1",
+      "repairs": [
+        "RSA-1024",
+        "SHA-1"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Make a new one: an RSA key of 2048 bits or more, signed with SHA-256",
+        "lines": [],
+        "then": [],
+        "source": null
+      },
+      "others": [],
+      "undo": "Keep the old certificate and its key until the check is good",
+      "check": "ciphound old.example",
+      "source": "https://github.com/cabforum/servercert/blob/main/docs/BR.md"
+    },
+    {
+      "rank": 3,
+      "kind": "change a line",
+      "state": "weak",
+      "when": null,
+      "risk": "test it",
+      "title": "3DES and the key exchange RSA-1024 are still accepted",
+      "where": "old.example:443",
+      "address": "192.0.2.1",
+      "repairs": [
+        "3DES",
+        "RSA-1024"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For nginx, in the http block of nginx.conf, instead of each ssl_ciphers line",
+        "lines": [
+          "ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"
+        ],
+        "then": [
+          "nginx -t",
+          "nginx -s reload"
+        ],
+        "source": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers"
+      },
+      "others": [
+        {
+          "for": "Apache",
+          "say": "In the settings of mod_ssl, instead of each SSLCipherSuite line",
+          "lines": [
+            "SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20"
+          ],
+          "then": [
+            "apachectl configtest",
+            "apachectl -k graceful"
+          ],
+          "source": "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslciphersuite"
+        },
+        {
+          "for": "HAProxy",
+          "say": "In the global section of haproxy.cfg, if no bind line has its own",
+          "lines": [
+            "ssl-default-bind-ciphers ECDHE+AESGCM:ECDHE+CHACHA20"
+          ],
+          "then": [
+            "haproxy -c -f /etc/haproxy/haproxy.cfg",
+            "systemctl reload haproxy"
+          ],
+          "source": "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers"
+        },
+        {
+          "for": "Caddy",
+          "say": "Remove the ciphers line of the Caddyfile",
+          "lines": [],
+          "then": [
+            "caddy reload --config /etc/caddy/Caddyfile"
+          ],
+          "source": "https://caddyserver.com/docs/caddyfile/directives/tls#ciphers"
+        }
+      ],
+      "undo": "Put the old line back",
+      "check": "ciphound old.example",
+      "source": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+    },
+    {
+      "rank": 4,
+      "kind": "upgrade",
+      "state": "weak",
+      "when": null,
+      "risk": "test it",
+      "title": "SSH still offers diffie-hellman-group-exchange-sha1, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1 and 4 others; SSH is open to the Terrapin flaw; SSH uses ecdh-sha2-nistp384, and has no post-quantum",
+      "where": "old.example:22",
+      "address": "192.0.2.1",
+      "repairs": [
+        "diffie-hellman-group-exchange-sha1",
+        "diffie-hellman-group14-sha1",
+        "diffie-hellman-group1-sha1",
+        "ssh-rsa",
+        "blowfish-cbc",
+        "cast128-cbc",
+        "3des-cbc",
+        "chacha20-poly1305@openssh.com",
+        "aes128-cbc",
+        "aes192-cbc",
+        "aes256-cbc",
+        "ecdh-sha2-nistp384"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Update the system of this server: it has OpenSSH 7.4, and post-quantum came in 8.9",
+        "lines": [],
+        "then": [],
+        "source": "https://www.openssh.org/releasenotes.html"
+      },
+      "others": [],
+      "undo": "Make a copy of the server first, and go back to it",
+      "check": "ciphound old.example",
+      "source": "https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1"
+    },
+    {
+      "rank": 5,
+      "kind": "upgrade",
+      "state": "readable_later",
+      "when": null,
+      "risk": "test it",
+      "title": "TLS uses X25519, and not post-quantum",
+      "where": "old.example:443",
+      "address": "192.0.2.1",
+      "repairs": [
+        "X25519"
+      ],
+      "waits_for": null,
+      "change": {
+        "say": "Update the TLS library. With OpenSSL, 3.5 or later is enough: Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it. Then remove the line that lists the groups, if there is one",
+        "lines": [],
+        "then": [],
+        "source": "https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/"
+      },
+      "others": [
+        {
+          "for": "Caddy",
+          "say": "2.10 or later, without a curves line",
+          "lines": [],
+          "then": [],
+          "source": "https://github.com/caddyserver/caddy/releases/tag/v2.10.0"
+        },
+        {
+          "for": "Red Hat",
+          "say": "From 9.7, and Amazon Linux 2023: the crypto policy, then restart the server",
+          "lines": [
+            "update-crypto-policies --set DEFAULT:PQ"
+          ],
+          "then": [],
+          "source": "https://www.redhat.com/en/blog/prepare-post-quantum-future-rhel-97"
+        }
+      ],
+      "undo": "Go back to the old version",
+      "check": "ciphound old.example",
+      "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6"
+    }
+  ],
+  "waits": [],
+  "dates": [
+    {
+      "day": "2030-01-01",
+      "what": "The certificate ends",
+      "more": "",
+      "sources": []
+    }
+  ],
+  "ports": [
+    {
+      "where": "old.example:443",
+      "service": "TLS",
+      "greeting": null,
+      "answers_for": null,
+      "uses": [
+        {
+          "algorithm": "TLS 1.3",
+          "written": "TLS 1.3",
+          "role": "protocol",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9846.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "X25519",
+          "written": "x25519",
+          "role": "key exchange",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "readable_later",
+          "why": "What is recorded today can be read with a large quantum computer.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-256-GCM",
+          "written": "TLS_AES_256_GCM_SHA384",
+          "role": "encryption",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA-1024",
+          "written": "rsaEncryption",
+          "role": "signature",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "The key is too short: public certificates need 2048 bits.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://github.com/cabforum/servercert/blob/main/docs/BR.md",
+          "read": "2026-12-29",
+          "certificate": {
+            "name": "weak.example",
+            "owner": "",
+            "begins": "2020-01-01",
+            "ends": "2030-01-01",
+            "public": false,
+            "root": false
+          }
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "sha1WithRSAEncryption",
+          "role": "signature",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "Such a signature can be forged. Chrome refuses these certificates since 2017.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/security/tls-sha1-server-signatures.md",
+          "read": "2026-12-29",
+          "certificate": {
+            "name": "weak.example",
+            "owner": "",
+            "begins": "2020-01-01",
+            "ends": "2030-01-01",
+            "public": false,
+            "root": false
+          }
+        },
+        {
+          "algorithm": "TLS 1.2",
+          "written": "TLS 1.2",
+          "role": "protocol",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "Post-quantum only exists in TLS 1.3.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9851.html#section-2",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "X25519",
+          "written": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-128-GCM",
+          "written": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA-1024",
+          "written": "TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "The key is too short: the standard forbids it.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9142.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "3DES",
+          "written": "TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "NIST does not allow it since 2024, and Chrome and Firefox removed it in 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "TLS 1.1",
+          "written": "TLS 1.1",
+          "role": "protocol",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "The standard forbids it since 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc8996.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA-1024",
+          "written": "TLS_RSA_WITH_AES_128_CBC_SHA",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "The key is too short: the standard forbids it.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9142.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-128-CBC",
+          "written": "TLS_RSA_WITH_AES_128_CBC_SHA",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "The standard advises against CBC in TLS 1.2.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9325.html#section-4.2",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "TLS 1.0",
+          "written": "TLS 1.0",
+          "role": "protocol",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "The standard forbids it since 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc8996.html",
+          "read": "2026-12-29",
+          "certificate": null
+        }
+      ],
+      "not_read": [
+        {
+          "what": "the authority of the certificate",
+          "where": "old.example:443",
+          "address": "192.0.2.1",
+          "reason": "Private CA of a company is not public, and the server did not send it",
+          "next": "If it is yours, look at its own certificate: openssl x509 -noout -text -in FILE"
+        },
+        {
+          "what": "post-quantum",
+          "where": "old.example:443",
+          "address": "192.0.2.1",
+          "reason": "the server cut the connection",
+          "next": "Look for the list of groups in the settings of the server."
+        }
+      ]
+    },
+    {
+      "where": "old.example:22",
+      "service": "SSH",
+      "greeting": "SSH-2.0-OpenSSH_7.4",
+      "answers_for": null,
+      "uses": [
+        {
+          "algorithm": "SSH 2",
+          "written": "SSH-2.0",
+          "role": "protocol",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc4253.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "X25519",
+          "written": "curve25519-sha256",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "X25519",
+          "written": "curve25519-sha256@libssh.org",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc10024.html#section-6",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "P-256",
+          "written": "ecdh-sha2-nistp256",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "P-384",
+          "written": "ecdh-sha2-nistp384",
+          "role": "key exchange",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "readable_later",
+          "why": "What is recorded today can be read with a large quantum computer.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "P-521",
+          "written": "ecdh-sha2-nistp521",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH",
+          "written": "diffie-hellman-group-exchange-sha256",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH-4096",
+          "written": "diffie-hellman-group16-sha512",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH-8192",
+          "written": "diffie-hellman-group18-sha512",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH",
+          "written": "diffie-hellman-group-exchange-sha1",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "diffie-hellman-group-exchange-sha1",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "It is no longer strong enough for SSH, says its standard. OpenSSH stopped offering it.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH-2048",
+          "written": "diffie-hellman-group14-sha256",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH-2048",
+          "written": "diffie-hellman-group14-sha1",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "diffie-hellman-group14-sha1",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "It is no longer strong enough for SSH, says its standard. OpenSSH stopped offering it.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH-1024",
+          "written": "diffie-hellman-group1-sha1",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "The key is too short: the standard forbids it.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9142.html#section-3.2.1",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "diffie-hellman-group1-sha1",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "It is no longer strong enough for SSH, says its standard. OpenSSH stopped offering it.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA",
+          "written": "ssh-rsa",
+          "role": "signature",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "ssh-rsa",
+          "role": "signature",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "OpenSSH does not use this signature by default since 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.openssh.org/releasenotes.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA",
+          "written": "rsa-sha2-512",
+          "role": "signature",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA",
+          "written": "rsa-sha2-256",
+          "role": "signature",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "P-256",
+          "written": "ecdsa-sha2-nistp256",
+          "role": "signature",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "Ed25519",
+          "written": "ssh-ed25519",
+          "role": "signature",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "ChaCha20-Poly1305",
+          "written": "chacha20-poly1305@openssh.com",
+          "role": "encryption",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "Someone on the way can remove the first messages of a connection. OpenSSH 9.6 repairs it.",
+          "flaw": "Terrapin",
+          "changes": [],
+          "source": "https://terrapin-attack.com/",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-128-CTR",
+          "written": "aes128-ctr",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-192-CTR",
+          "written": "aes192-ctr",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-256-CTR",
+          "written": "aes256-ctr",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-128-GCM",
+          "written": "aes128-gcm@openssh.com",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-256-GCM",
+          "written": "aes256-gcm@openssh.com",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-128-CBC",
+          "written": "aes128-cbc",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "Someone on the way can remove the first messages of a connection. OpenSSH 9.6 repairs it.",
+          "flaw": "Terrapin",
+          "changes": [],
+          "source": "https://terrapin-attack.com/",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-192-CBC",
+          "written": "aes192-cbc",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "Someone on the way can remove the first messages of a connection. OpenSSH 9.6 repairs it.",
+          "flaw": "Terrapin",
+          "changes": [],
+          "source": "https://terrapin-attack.com/",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-256-CBC",
+          "written": "aes256-cbc",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "Someone on the way can remove the first messages of a connection. OpenSSH 9.6 repairs it.",
+          "flaw": "Terrapin",
+          "changes": [],
+          "source": "https://terrapin-attack.com/",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "Blowfish",
+          "written": "blowfish-cbc",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "OpenSSH removed it in 2017: its blocks are too small.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.openssh.org/releasenotes.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "CAST-128",
+          "written": "cast128-cbc",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "OpenSSH removed it in 2017: its blocks are too small.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.openssh.org/releasenotes.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "3DES",
+          "written": "3des-cbc",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "weak",
+          "why": "NIST does not allow it since 2024, and Chrome and Firefox removed it in 2021.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "UMAC-64",
+          "written": "umac-64-etm@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://github.com/openssh/openssh-portable/blob/V_10_7_P1/myproposal.h",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "UMAC-128",
+          "written": "umac-128-etm@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://github.com/openssh/openssh-portable/blob/V_10_7_P1/myproposal.h",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-256",
+          "written": "hmac-sha2-256-etm@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-512",
+          "written": "hmac-sha2-512-etm@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "hmac-sha1-etm@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9155.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "UMAC-64",
+          "written": "umac-64@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://github.com/openssh/openssh-portable/blob/V_10_7_P1/myproposal.h",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "UMAC-128",
+          "written": "umac-128@openssh.com",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://github.com/openssh/openssh-portable/blob/V_10_7_P1/myproposal.h",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-256",
+          "written": "hmac-sha2-256",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-512",
+          "written": "hmac-sha2-512",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-1",
+          "written": "hmac-sha1",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc9155.html",
+          "read": "2026-12-29",
+          "certificate": null
+        }
+      ],
+      "not_read": [
+        {
+          "what": "the size of the RSA key",
+          "where": "old.example:22",
+          "address": "192.0.2.1",
+          "reason": "an SSH server does not say it in its lists",
+          "next": "ssh-keyscan -t rsa old.example | ssh-keygen -lf -"
+        }
+      ]
+    }
+  ]
+}
+

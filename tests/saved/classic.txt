@@ -1,0 +1,16 @@
+$ ciphound classic.example
+
+  classic.example                                                     1 change
+
+  1  readable later: TLS uses X25519, and has no post-quantum          test it
+     Change   Update the TLS library. With OpenSSL, 3.5 or later is enough:
+              Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it. Then remove
+              the line that lists the groups, if there is one
+     Undo     Go back to the old version
+     Check    ciphound classic.example
+
+  Uses          TLS 1.3 with X25519
+  26 Feb 2027   The certificate ends
+
+  Everything: --all. Rules of 29 December 2026
+

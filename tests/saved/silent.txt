@@ -1,0 +1,4 @@
+$ ciphound silent.example
+ciphound: silent.example does not answer. port 443: no answer in time, port 22: nothing listens there
+  Check the name, or give another port: ciphound silent.example:8443
+

@@ -1,0 +1,16 @@
+$ ciphound ssh-dh.example
+
+  ssh-dh.example                                                      1 change
+
+  1  stops with the next OpenSSH: SSH only has the old                 test it
+     Diffie-Hellman, and the next ssh turns it off
+     Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
+              line:
+                KexAlgorithms ^mlkem768x25519-sha256
+     Undo     Put the old line back. Keep a session open until the check
+     Check    ciphound ssh-dh.example
+
+  Uses          SSH with diffie-hellman-group-exchange-sha256
+
+  1 not read: --all. Rules of 29 December 2026
+

@@ -1,0 +1,4 @@
+$ ciphound cut.example
+ciphound: cut.example does not answer. port 443: the server cut the connection, port 22: the server cut the connection
+  Check the name, or give another port: ciphound cut.example:8443
+

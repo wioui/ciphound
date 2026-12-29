@@ -1,0 +1,16 @@
+$ ciphound blog.edge.example
+
+  blog.edge.example                                                   1 change
+
+  1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Change   In the dashboard of Cloudflare, SSL/TLS > Edge Certificates:
+                Minimum TLS Version: TLS 1.2
+     Undo     Put the old value back
+     Check    ciphound blog.edge.example
+
+  Uses          TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not
+                your server's
+  26 Feb 2027   The certificate ends
+
+  Everything: --all. Rules of 29 December 2026
+

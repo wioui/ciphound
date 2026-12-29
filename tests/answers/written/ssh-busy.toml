@@ -1,0 +1,9 @@
+# sshd refuses a visitor who came too often.
+
+host = "ssh-busy.example"
+
+[[port]]
+number = 22
+[[port.says]]
+to = 0
+text = "Not allowed at this time\r\n"

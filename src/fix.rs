@@ -8,8 +8,8 @@ use jiff::civil::Date;
 
 use crate::judge::{LARGE_MESSAGE, TERRAPIN};
 use crate::model::{
-    Answer, Certificate, Event, Fix, Judged, Kind, Risk, Role, Seen, Service, Source, Standing,
-    State, Steps, Subject, When,
+    Answer, Certificate, Event, Fix, Judged, Kind, NotRead, Risk, Role, Seen, Service, Source,
+    Standing, State, Steps, Subject, When,
 };
 use crate::report::words;
 use crate::rules::{Product, ProductKind, Recipe, Rules, Version, matches, software};
@@ -30,6 +30,7 @@ pub const TOPICS: [&str; 11] = [
 ];
 
 const OLD_LINE: &str = "put the old line back";
+const OLD_VALUE: &str = "put the old value back";
 const OLD_VERSION: &str = "go back to the old version";
 const UPDATE_SSH: &str = "update the SSH server. With OpenSSH, 10.0 or later is enough";
 
@@ -210,6 +211,9 @@ fn finish(draft: Draft, seen: &Seen, rules: &Rules) -> Fix {
     };
     if let Some(product) = product.filter(|product| product.kind == ProductKind::Provider) {
         change.say = format!("in the settings of {}: {}", product.name, draft.goal);
+        if draft.kind != Kind::Renew {
+            OLD_VALUE.clone_into(&mut undo);
+        }
     }
     if let Some((owner, recipe)) = recipes.first() {
         let example = steps(recipe);
@@ -309,9 +313,8 @@ fn tls(
     day: Date,
 ) -> Vec<Draft> {
     let mut drafts = Vec::new();
-    if port.seen.cuts_browsers
-        && let Some(flaw) = rules.flaw(LARGE_MESSAGE)
-    {
+    let is_cut = port.seen.cuts_browsers.contains(&address);
+    if is_cut && let Some(flaw) = rules.flaw(LARGE_MESSAGE) {
         drafts.push(Draft {
             goal: "a larger limit for the first message",
             source: Some(flaw.source.clone()),
@@ -325,13 +328,18 @@ fn tls(
             )
         });
     }
-    drafts.extend(versions(answers));
+    let versions = versions(answers);
+    let is_old = versions.as_ref().is_some_and(|it| it.kind == Kind::Upgrade);
+    drafts.extend(versions);
     drafts.extend(certificate(answers, day));
     drafts.extend(ciphers(answers));
-    let mut doubts = port.seen.not_read.iter();
-    let is_doubt =
-        doubts.any(|doubt| doubt.what == Subject::PostQuantum && doubt.place.address == address);
-    drafts.extend(post_quantum(answers, is_doubt, rules));
+    // An old server needs its update first. And a client that has to send less cannot offer
+    // post-quantum: the list of the server is good.
+    if !is_old && !(is_cut && has_post_quantum(answers, rules)) {
+        let is_it = |it: &NotRead| it.what == Subject::PostQuantum && it.place.address == address;
+        let is_doubt = port.seen.not_read.iter().any(is_it);
+        drafts.extend(post_quantum(answers, is_doubt, rules));
+    }
     drafts
 }
 
@@ -344,14 +352,13 @@ fn versions(answers: &[&Answer]) -> Option<Draft> {
     let names = names(weak());
     let shown = words::listed(&names);
     let (kind, title, what) = if versions.iter().all(is_weak) {
-        let answer = if names.len() == 1 {
-            "answers"
-        } else {
-            "answer"
+        let (answer, it) = match names.len() {
+            1 => ("answers", "it"),
+            _ => ("answer", "them"),
         };
         (
             Kind::Upgrade,
-            format!("only {shown} {answer}: browsers refuse it"),
+            format!("only {shown} {answer}, and browsers refuse {it}"),
             "update the server and its TLS library, then allow only TLS 1.2 and TLS 1.3",
         )
     } else {
@@ -425,10 +432,22 @@ fn named(certificate: &Certificate) -> String {
     }
 }
 
+/// The certificate of the site, then its authorities.
+fn certificates<'a>(answers: &[&'a Answer]) -> Vec<&'a Certificate> {
+    let mut certificates: Vec<&Certificate> = Vec::new();
+    for answer in answers {
+        if let Some(certificate) = &answer.found.certificate
+            && !certificates.contains(&certificate)
+        {
+            certificates.push(certificate);
+        }
+    }
+    certificates
+}
+
 /// The certificate of the site.
-fn site<'a>(answers: &[&'a Answer]) -> Option<&'a Certificate> {
-    let mut signatures = answers.iter().filter(|it| it.found.role == Role::Signature);
-    signatures.find_map(|answer| answer.found.certificate.as_ref())
+pub fn site<'a>(answers: &[&'a Answer]) -> Option<&'a Certificate> {
+    certificates(answers).first().copied()
 }
 
 /// Is it time to renew? What is automatic is renewed long before its last days.
@@ -440,63 +459,119 @@ fn is_near(certificate: &Certificate, day: Date) -> bool {
     days(day, ends) < (days(begins, ends) / 5).min(21)
 }
 
+/// Something against a certificate.
+struct Wrong {
+    state: State,
+    when: Option<When>,
+    title: String,
+    source: Option<Source>,
+}
+
 /// One new certificate repairs all that is wrong with this one.
 fn certificate(answers: &[&Answer], day: Date) -> Option<Draft> {
     let site = site(answers)?;
     let ends = site.ends?;
-    let mut titles: Vec<String> = Vec::new();
-    let mut found: Vec<(State, Option<When>, Option<Source>)> = Vec::new();
-    let mut wrong: Vec<&Answer> = Vec::new();
-    for answer in answers {
-        let Some(certificate) = &answer.found.certificate else {
-            continue;
+    let mut wrong: Vec<Wrong> = Vec::new();
+    let mut about: Vec<&Answer> = Vec::new();
+    for certificate in certificates(answers) {
+        let whose = match (certificate == site, certificate.is_root) {
+            (true, _) => "certificate".to_owned(),
+            (_, true) => format!("root {}", certificate.name),
+            _ => format!("authority {}", certificate.name),
         };
-        let whose = match certificate == site {
-            true => "the certificate".to_owned(),
-            false => format!("the authority {}", certificate.name),
-        };
-        let name = &answer.found.algorithm;
-        let is_key = answer.found.role == Role::Authority || name.starts_with("RSA");
-        let when = answer.changes.iter().map(|change| change.when).min();
-        let title = match answer.state {
-            State::Weak if is_key => format!("{whose} has a key of {name}"),
-            State::Weak => format!("{whose} is signed with {name}"),
+        let is_of = |answer: &&&Answer| answer.found.certificate.as_ref() == Some(certificate);
+        let weak = |answer: &&&Answer| is_of(answer) && answer.state == State::Weak;
+        let weak: Vec<&Answer> = answers.iter().filter(weak).copied().collect();
+        if let Some(first) = weak.first() {
+            let phrases: Vec<String> = weak.iter().map(|answer| against(answer)).collect();
+            wrong.push(Wrong {
+                state: State::Weak,
+                when: None,
+                title: format!("the {whose} {}", words::listed(&phrases)),
+                source: first.source.clone(),
+            });
+            about.extend(weak);
+        }
+        for answer in answers.iter().filter(is_of) {
             // A certificate that ends before never meets the refusal: a date is enough.
-            State::Stops if when.is_some_and(|when| When::Day(ends) >= when) => {
+            let when = answer.changes.iter().map(|change| change.when).min();
+            if when.is_some_and(|when| When::Day(ends) >= when) {
                 let first = answer.changes.iter().filter(|it| Some(it.when) == when);
                 let who: Vec<&str> = first.map(|change| change.who.as_str()).collect();
                 let refuse = if who.len() == 1 { "refuses" } else { "refuse" };
-                format!(
-                    "{whose} has a {name} key: {} {refuse} it",
-                    words::listed(&who)
-                )
+                let name = &answer.found.algorithm;
+                wrong.push(Wrong {
+                    state: State::Stops,
+                    when,
+                    title: format!(
+                        "{} {refuse} the {name} key of its {whose}",
+                        words::listed(&who)
+                    ),
+                    source: answer.source.clone(),
+                });
+                about.push(answer);
             }
-            _ => continue,
-        };
-        if !titles.contains(&title) {
-            titles.push(title);
-            found.push((answer.state, when, answer.source.clone()));
-            wrong.push(answer);
         }
     }
-    let mut what = "make a new one, from an authority whose keys are P-384 or RSA";
+    let is_new_key = about.iter().any(|answer| {
+        answer.state == State::Weak && answer.found.certificate.as_ref() == Some(site)
+    });
+    let (what, goal) = match wrong.iter().map(|wrong| wrong.state).min() {
+        Some(State::Weak) if is_new_key => (
+            "make a new one: an RSA key of 2048 bits or more, signed with SHA-256",
+            "a certificate with an RSA key of 2048 bits or more, signed with SHA-256",
+        ),
+        Some(State::Weak) => (
+            "make a new one, from another authority",
+            "a certificate from another authority",
+        ),
+        Some(_) => (
+            "make a new one, from an authority whose keys are P-384 or RSA",
+            "a certificate from an authority whose keys are P-384 or RSA",
+        ),
+        None => (
+            "renew it. If that is automatic, find out why it did not run",
+            "a new certificate",
+        ),
+    };
     if is_near(site, day) {
-        titles.push("the certificate ends".to_owned());
-        found.push((State::Stops, Some(When::Day(ends)), None));
-        if wrong.is_empty() {
-            what = "renew it. If that is automatic, find out why it did not run";
-        }
+        let ends_or_ended = if ends < day { "ended" } else { "ends" };
+        wrong.push(Wrong {
+            state: State::Stops,
+            when: Some(When::Day(ends)),
+            title: format!("the certificate {ends_or_ended}"),
+            source: None,
+        });
     }
-    let (state, when, source) = found
-        .into_iter()
-        .min_by_key(|(state, when, _)| (*state, *when))?;
+    wrong.sort_by_key(|wrong| (wrong.state, wrong.when));
+    let first = wrong.first()?;
+    let titles = wrong.iter().map(|wrong| match wrong.when {
+        // The date of the first one is in front of the title.
+        Some(When::Day(on)) if wrong.when != first.when => {
+            format!("on {}, {}", words::day(on), wrong.title)
+        }
+        _ => wrong.title.clone(),
+    });
+    let title = titles.collect::<Vec<String>>().join("; ");
     Some(Draft {
-        when,
-        names: names(wrong.into_iter()),
-        goal: "a certificate from an authority whose keys are P-384 or RSA",
-        source,
-        ..Draft::new("authority", Kind::Renew, state, titles.join("; "), what)
+        when: first.when,
+        names: names(about.into_iter()),
+        goal,
+        source: first.source.clone(),
+        ..Draft::new("authority", Kind::Renew, first.state, title, what)
     })
+}
+
+/// "has an RSA-1024 key", "is signed with SHA-1"
+fn against(answer: &Answer) -> String {
+    let name = &answer.found.algorithm;
+    match name {
+        hash if hash.starts_with("SHA") || hash.starts_with("MD") => {
+            format!("is signed with {name}")
+        }
+        key if key.starts_with("RSA") => format!("has an {name} key"),
+        _ => format!("has a {name} key"),
+    }
 }
 
 /// `is_doubt`: nobody knows if this server can do post-quantum.
@@ -653,16 +728,25 @@ pub fn events(ports: &[Judged], day: Date) -> Vec<Event> {
         }
     };
     for port in ports {
-        for address in addresses(port) {
-            let answers = of(port, address);
-            let Some((site, ends)) = site(&answers).and_then(|site| Some((site, site.ends?)))
-            else {
+        let addresses = addresses(port);
+        let sites = addresses.iter().map(|address| {
+            let answers = of(port, *address);
+            (*address, site(&answers).cloned(), answers)
+        });
+        let sites: Vec<_> = sites.collect();
+        let is_one = sites.iter().all(|(_, site, _)| *site == sites[0].1);
+        for (address, site, answers) in sites {
+            let Some((site, ends)) = site.and_then(|site| Some((site.clone(), site.ends?))) else {
                 continue;
             };
-            if !is_near(site, day) {
+            if !is_near(&site, day) {
+                let which = match address.filter(|_| !is_one) {
+                    Some(address) => format!(" at {address}"),
+                    None => String::new(),
+                };
                 add(Event {
                     day: ends,
-                    what: "The certificate ends".to_owned(),
+                    what: format!("The certificate{which} ends"),
                     more: String::new(),
                     sources: Vec::new(),
                 });
@@ -723,6 +807,6 @@ fn refusals(answer: &Answer, ends: Date) -> Vec<Event> {
 pub fn matters(subject: Subject) -> bool {
     !matches!(
         subject,
-        Subject::Port | Subject::Ipv6 | Subject::Authority | Subject::RsaSize
+        Subject::Port | Subject::Ipv6 | Subject::PrivateAuthority | Subject::RsaSize
     )
 }

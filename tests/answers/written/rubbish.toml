@@ -1,0 +1,14 @@
+# What it says means nothing.
+
+host = "rubbish.example"
+
+[[port]]
+number = 443
+[[port.says]]
+bytes = "00ff1b5b324a07ffffffff00000000000000"
+
+[[port]]
+number = 22
+[[port.says]]
+to = 0
+bytes = "00ff1b5b324a07ffffffff00000000000000"

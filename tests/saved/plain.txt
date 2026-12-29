@@ -1,0 +1,4 @@
+$ ciphound plain.example
+ciphound: plain.example does not answer. port 443: it sent "HTTP/1.1 400 Bad Request", port 22: nothing listens there
+  Check the name, or give another port: ciphound plain.example:8443
+

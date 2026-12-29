@@ -579,10 +579,16 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
                 rules.client.name, rules.client.version
             ),
         };
+        if port.seen.cuts_browsers.contains(address) {
+            text += ", but only after a small first message";
+        }
         if let Some(address) = address.filter(|_| addresses.len() > 1) {
             text += &format!(", at {address}");
         }
         lines.push(text);
+        if fix::site(&answers).is_some_and(|site| site.is_root && !site.public) {
+            lines.push("A certificate that signs itself: browsers do not trust it".to_owned());
+        }
     }
     let product = fix::product(&port.seen, rules);
     let provider = product.filter(|product| product.kind == ProductKind::Provider);

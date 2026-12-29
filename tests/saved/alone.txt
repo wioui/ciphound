@@ -1,0 +1,10 @@
+$ ciphound alone.example
+
+  alone.example                                              nothing to change
+
+  Uses          TLS 1.3 with X25519MLKEM768
+                A certificate that signs itself: browsers do not trust it
+  26 Feb 2027   The certificate ends
+
+  Everything: --all. Rules of 29 December 2026
+

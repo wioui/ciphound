@@ -1,0 +1,11 @@
+# A service of someone else, where only the old Diffie-Hellman is left.
+
+host = "git.cloud.example"
+
+[[port]]
+number = 22
+ssh = "SSH-2.0-SSHBlackbox.10"
+key_exchanges = ["diffie-hellman-group14-sha256", "diffie-hellman-group-exchange-sha256"]
+host_keys = ["rsa-sha2-256", "rsa-sha2-512"]
+ciphers = ["aes256-ctr", "aes192-ctr", "aes128-ctr"]
+macs = ["hmac-sha2-256", "hmac-sha2-512"]

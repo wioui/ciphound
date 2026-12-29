@@ -1,0 +1,14 @@
+# It cuts every connection.
+
+host = "cut.example"
+
+[[port]]
+number = 443
+[[port.says]]
+then = "cut"
+
+[[port]]
+number = 22
+[[port.says]]
+to = 0
+then = "cut"

@@ -1,0 +1,14 @@
+# The IPv6 address leads to another server, that everybody has forgotten.
+
+host = "split.example"
+addresses = ["198.51.100.12", "2001:db8::12"]
+
+[[port]]
+number = 443
+only = "198.51.100.12"
+same_as = "good.example"
+
+[[port]]
+number = 443
+only = "2001:db8::12"
+same_as = "tls10.example"

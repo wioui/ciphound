@@ -1,0 +1,8 @@
+$ ciphound ssh.example
+
+  ssh.example                                                nothing to change
+
+  Uses          SSH with mlkem768x25519-sha256
+
+  1 not read: --all. Rules of 29 December 2026
+

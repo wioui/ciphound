@@ -1,0 +1,7 @@
+# A site behind the same provider, with old settings.
+
+host = "blog.edge.example"
+
+[[port]]
+number = 443
+same_as = "versions.example"

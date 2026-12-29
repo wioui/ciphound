@@ -1,0 +1,15 @@
+$ ciphound nothing.example
+ciphound: nothing.example does not answer. port 443: nothing listens there, port 22: nothing listens there
+  Check the name, or give another port: ciphound nothing.example:8443
+
+$ ciphound nothing.example --json
+{
+  "ciphound": "0.1.0",
+  "schema": 1,
+  "error": {
+    "code": "no_answer",
+    "message": "nothing.example does not answer. port 443: nothing listens there, port 22: nothing listens there",
+    "next": "Check the name, or give another port: ciphound nothing.example:8443"
+  }
+}
+

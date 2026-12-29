@@ -1,0 +1,10 @@
+# It only speaks the first version of SSH.
+
+host = "ssh-first.example"
+
+[[port]]
+number = 22
+[[port.says]]
+to = 0
+text = "SSH-1.5-Invented_1.2\n"
+then = "wait"

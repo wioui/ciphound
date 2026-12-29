@@ -1,0 +1,4 @@
+$ ciphound ssh-busy.example
+ciphound: ssh-busy.example does not answer. port 443: nothing listens there, port 22: it sent "Not allowed at this time"
+  Check the name, or give another port: ciphound ssh-busy.example:8443
+

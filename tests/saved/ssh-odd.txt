@@ -1,0 +1,47 @@
+$ ciphound ssh-odd.example
+
+  ssh-odd.example                                                     1 change
+
+  1  readable later: SSH uses ecdh-sha2-nistp256: ssh does not know    test it
+     its post-quantum
+     Change   Update the SSH server. With OpenSSH, 10.0 or later is enough
+     Undo     Go back to the old version
+     Check    ciphound ssh-odd.example
+
+  Uses          SSH with ecdh-sha2-nistp256
+
+  Everything: --all. Rules of 29 December 2026
+
+$ ciphound ssh-odd.example --all
+
+  ssh-odd.example                                                     1 change
+
+  1  readable later: SSH uses ecdh-sha2-nistp256: ssh does not know    test it
+     its post-quantum
+     Change   Update the SSH server. With OpenSSH, 10.0 or later is enough
+     Undo     Go back to the old version
+     Check    ciphound ssh-odd.example
+     Why      https://csrc.nist.gov/pubs/ir/8547/final
+
+  Uses          SSH with ecdh-sha2-nistp256
+
+  ssh-odd.example:22, SSH, SSH-2.0-Invented_1.0 [2J::error::hello
+  readable later  key exchange: ecdh-sha2-nistp256 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  to plan         signature: ssh-ed25519 (chosen)
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  can't tell      key exchange: frodo976-sha512@invented.example, $(touch
+                  /tmp/evil), ##[error]stop
+                  ciphound does not know this name.
+                  signature: falcon1024@invented.example
+                  ciphound does not know this name.
+  fine            protocol: SSH-2.0
+                  key exchange: mlkem768nistp256-sha256
+                  encryption: aes256-gcm@openssh.com (chosen)
+                  hash: hmac-sha2-256
+
+  Rules of 29 December 2026
+

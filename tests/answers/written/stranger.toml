@@ -1,0 +1,8 @@
+# It only answers to the names that it knows: 112 is "unrecognized name".
+
+host = "stranger.example"
+
+[[port]]
+number = 443
+[[port.says]]
+bytes = "15030300020270"

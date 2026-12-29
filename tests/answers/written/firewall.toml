@@ -1,0 +1,8 @@
+# Something in front of the site cuts a first message longer than one packet: https://tldr.fail
+
+host = "firewall.example"
+
+[[port]]
+number = 443
+largest = 1400
+same_as = "good.example"

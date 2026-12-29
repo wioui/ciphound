@@ -1,0 +1,15 @@
+# Dropbear, the SSH of small machines. This version is from before the repair of Terrapin, and before
+# post-quantum.
+
+host = "ssh-small.example"
+
+[[port]]
+number = 22
+ssh = "SSH-2.0-dropbear_2022.83"
+key_exchanges = [
+    "curve25519-sha256", "curve25519-sha256@libssh.org", "ecdh-sha2-nistp521", "ecdh-sha2-nistp384",
+    "ecdh-sha2-nistp256", "diffie-hellman-group14-sha256", "kexguess2@matt.ucc.asn.au",
+]
+host_keys = ["ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-256"]
+ciphers = ["chacha20-poly1305@openssh.com", "aes128-ctr", "aes256-ctr"]
+macs = ["hmac-sha1", "hmac-sha2-256"]

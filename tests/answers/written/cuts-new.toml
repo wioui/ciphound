@@ -1,0 +1,8 @@
+# It cuts the connection when somebody asks for post-quantum only.
+
+host = "cuts-new.example"
+
+[[port]]
+number = 443
+same_as = "classic.example"
+cuts = [2]

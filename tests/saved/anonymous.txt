@@ -1,0 +1,24 @@
+$ ciphound anonymous.example
+
+  anonymous.example                                                  3 changes
+
+  1  weak today: the certificate has an RSA-1024 key and is signed with   safe
+     SHA-1
+     Change   Make a new one: an RSA key of 2048 bits or more, signed with
+              SHA-256
+     Undo     Keep the old certificate and its key until the check is good
+     Check    ciphound anonymous.example
+
+  2  weak today: a connection without a certificate is still accepted  test it
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+              nginx, in the http block of nginx.conf, instead of each
+              ssl_ciphers line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+     Undo     Put the old line back
+     Check    ciphound anonymous.example
+
+  Uses          TLS 1.2 with X25519
+  1 Jan 2030    The certificate ends
+
+  +1 more change, 1 not read: --all. Rules of 29 December 2026
+

@@ -1,0 +1,12 @@
+# Nothing to change: a good site and a good SSH. Its IPv6 address is the same server.
+
+host = "www.example"
+addresses = ["198.51.100.11", "2001:db8::11"]
+
+[[port]]
+number = 443
+same_as = "good.example"
+
+[[port]]
+number = 22
+same_as = "ssh.example"

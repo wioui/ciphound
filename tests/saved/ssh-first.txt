@@ -1,0 +1,15 @@
+$ ciphound ssh-first.example
+
+  ssh-first.example                                                   1 change
+
+  1  weak today: SSH only speaks its first version: nothing of today   test it
+     can connect
+     Change   Update the SSH server. With OpenSSH, 10.0 or later is enough
+     Undo     Go back to the old version
+     Check    ciphound ssh-first.example
+
+  Uses          SSH, and OpenSSH 10.7 cannot connect: they have nothing in
+                common
+
+  Everything: --all. Rules of 29 December 2026
+

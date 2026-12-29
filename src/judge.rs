@@ -198,7 +198,7 @@ mod tests {
             uses: uses.collect(),
             place,
             greeting: None,
-            cuts_browsers: false,
+            cuts_browsers: Vec::new(),
             not_read: Vec::new(),
         }
     }

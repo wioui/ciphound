@@ -1,0 +1,14 @@
+$ ciphound ssh-small.example
+
+  ssh-small.example                                                   1 change
+
+  1  weak today: SSH is open to the Terrapin flaw; SSH uses            test it
+     ecdh-sha2-nistp384, and has no post-quantum
+     Change   Update Dropbear: it has post-quantum from 2025.87
+     Undo     Go back to the old version
+     Check    ciphound ssh-small.example
+
+  Uses          SSH with ecdh-sha2-nistp384
+
+  1 not read: --all. Rules of 29 December 2026
+

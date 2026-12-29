@@ -1,0 +1,24 @@
+$ ciphound tls10.example
+
+  tls10.example                                                      3 changes
+
+  1  weak today: only TLS 1.0 answers, and browsers refuse it          test it
+     Change   Update the server and its TLS library, then allow only TLS 1.2
+              and TLS 1.3. For nginx, in the http block of nginx.conf, instead
+              of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+     Undo     Go back to the old version
+     Check    ciphound tls10.example
+
+  2  weak today: the certificate has an RSA-1024 key and is signed with   safe
+     SHA-1
+     Change   Make a new one: an RSA key of 2048 bits or more, signed with
+              SHA-256
+     Undo     Keep the old certificate and its key until the check is good
+     Check    ciphound tls10.example
+
+  Uses          TLS 1.0 with RSA-1024
+  1 Jan 2030    The certificate ends
+
+  +1 more change, 1 not read: --all. Rules of 29 December 2026
+

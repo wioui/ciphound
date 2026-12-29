@@ -1,0 +1,18 @@
+# The IPv6 address and port 22 say nothing at all.
+
+host = "lost.example"
+addresses = ["198.51.100.13", "2001:db8::13"]
+
+[[port]]
+number = 443
+only = "198.51.100.13"
+same_as = "good.example"
+
+[[port]]
+number = 443
+only = "2001:db8::13"
+lost = true
+
+[[port]]
+number = 22
+lost = true

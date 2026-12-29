@@ -1,0 +1,11 @@
+# Nothing of today can connect to it: every key exchange is too old.
+
+host = "ssh-nothing.example"
+
+[[port]]
+number = 22
+ssh = "SSH-2.0-Invented_0.9"
+key_exchanges = ["diffie-hellman-group1-sha1", "diffie-hellman-group-exchange-sha1"]
+host_keys = ["ssh-dss", "ssh-rsa"]
+ciphers = ["3des-cbc", "arcfour", "aes128-cbc"]
+macs = ["hmac-md5", "hmac-sha1"]

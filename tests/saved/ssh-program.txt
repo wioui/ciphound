@@ -1,0 +1,20 @@
+$ ciphound ssh-program.example
+
+  ssh-program.example                                                2 changes
+
+  1  weak today: SSH still offers ssh-rsa                              test it
+     Change   Take these names out of its lists of algorithms
+     Undo     Put the old line back
+     Check    ciphound ssh-program.example
+
+  2  readable later: SSH uses ecdh-sha2-nistp384, and has no           test it
+     post-quantum
+     Change   Update the program: its library, golang.org/x/crypto, has
+              post-quantum from 0.38
+     Undo     Go back to the old version
+     Check    ciphound ssh-program.example
+
+  Uses          SSH with ecdh-sha2-nistp384
+
+  1 not read: --all. Rules of 29 December 2026
+

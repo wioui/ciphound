@@ -1,0 +1,11 @@
+$ ciphound forgotten.example
+
+  forgotten.example                                                 can't tell
+
+  Uses          TLS 1.3 with X25519MLKEM768
+  20 Jun 2027   The certificate ends
+
+  Can't tell    the authority of the certificate: the server did not send IT1
+
+  Everything: --all. Rules of 29 December 2026
+

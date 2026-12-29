@@ -1,0 +1,232 @@
+$ ciphound git.cloud.example
+
+  git.cloud.example                                stops with the next OpenSSH
+
+  SSH only has the old Diffie-Hellman, and the next ssh turns it off
+  Waits for Microsoft. Until then, use HTTPS
+
+  Uses          SSH with diffie-hellman-group-exchange-sha256
+
+  1 not read: --all. Rules of 29 December 2026
+
+$ ciphound git.cloud.example --json
+{
+  "ciphound": "0.1.0",
+  "schema": 1,
+  "target": "git.cloud.example",
+  "date": "2026-12-29",
+  "rules": "2026-12-29",
+  "summary": {
+    "changes": 0,
+    "waits": 1,
+    "weak": 0,
+    "stops": 2,
+    "readable_later": 0,
+    "plan": 2,
+    "cant_tell": 0,
+    "fine": 6,
+    "not_read": 1
+  },
+  "fixes": [],
+  "waits": [
+    {
+      "kind": "wait",
+      "state": "stops",
+      "when": "next release",
+      "risk": "test it",
+      "title": "SSH only has the old Diffie-Hellman, and the next ssh turns it off",
+      "where": "git.cloud.example:22",
+      "address": "192.0.2.1",
+      "repairs": [
+        "diffie-hellman-group14-sha256",
+        "diffie-hellman-group-exchange-sha256"
+      ],
+      "waits_for": "Microsoft",
+      "change": {
+        "say": "Until then, use HTTPS",
+        "lines": [],
+        "then": [],
+        "source": "https://learn.microsoft.com/en-us/azure/devops/repos/git/auth-overview?view=azure-devops"
+      },
+      "others": [],
+      "undo": "",
+      "check": "ciphound git.cloud.example",
+      "source": "https://www.openssh.org/releasenotes.html"
+    }
+  ],
+  "dates": [],
+  "ports": [
+    {
+      "where": "git.cloud.example:22",
+      "service": "SSH",
+      "greeting": "SSH-2.0-SSHBlackbox.10",
+      "answers_for": null,
+      "uses": [
+        {
+          "algorithm": "SSH 2",
+          "written": "SSH-2.0",
+          "role": "protocol",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://www.rfc-editor.org/rfc/rfc4253.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH-2048",
+          "written": "diffie-hellman-group14-sha256",
+          "role": "key exchange",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "stops",
+          "why": "",
+          "flaw": null,
+          "changes": [
+            {
+              "who": "OpenSSH",
+              "when": "next release",
+              "source": "https://www.openssh.org/releasenotes.html",
+              "read": "2026-12-29"
+            }
+          ],
+          "source": "https://www.openssh.org/releasenotes.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "DH",
+          "written": "diffie-hellman-group-exchange-sha256",
+          "role": "key exchange",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "stops",
+          "why": "",
+          "flaw": null,
+          "changes": [
+            {
+              "who": "OpenSSH",
+              "when": "next release",
+              "source": "https://www.openssh.org/releasenotes.html",
+              "read": "2026-12-29"
+            }
+          ],
+          "source": "https://www.openssh.org/releasenotes.html",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA",
+          "written": "rsa-sha2-256",
+          "role": "signature",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "RSA",
+          "written": "rsa-sha2-512",
+          "role": "signature",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "plan",
+          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-256-CTR",
+          "written": "aes256-ctr",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-192-CTR",
+          "written": "aes192-ctr",
+          "role": "encryption",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "AES-128-CTR",
+          "written": "aes128-ctr",
+          "role": "encryption",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-256",
+          "written": "hmac-sha2-256",
+          "role": "hash",
+          "standing": "chosen",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        },
+        {
+          "algorithm": "SHA-512",
+          "written": "hmac-sha2-512",
+          "role": "hash",
+          "standing": "offered",
+          "address": "192.0.2.1",
+          "state": "fine",
+          "why": "",
+          "flaw": null,
+          "changes": [],
+          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
+          "read": "2026-12-29",
+          "certificate": null
+        }
+      ],
+      "not_read": [
+        {
+          "what": "the size of the RSA key",
+          "where": "git.cloud.example:22",
+          "address": "192.0.2.1",
+          "reason": "an SSH server does not say it in its lists",
+          "next": "ssh-keyscan -t rsa git.cloud.example | ssh-keygen -lf -"
+        }
+      ]
+    }
+  ]
+}
+

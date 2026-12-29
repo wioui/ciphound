@@ -1,0 +1,7 @@
+# SSH on the port of a site, to pass through firewalls.
+
+host = "other-port.example"
+
+[[port]]
+number = 443
+same_as = "ssh.example"

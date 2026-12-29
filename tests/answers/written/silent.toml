@@ -1,0 +1,8 @@
+# The port opens, and then nothing comes.
+
+host = "silent.example"
+
+[[port]]
+number = 443
+[[port.says]]
+then = "wait"

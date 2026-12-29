@@ -1,0 +1,75 @@
+$ ciphound ssh-policy.example
+
+  ssh-policy.example                                                  1 change
+
+  1  readable later: SSH uses ecdh-sha2-nistp384, and has no           test it
+     post-quantum
+     Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
+              line:
+                KexAlgorithms ^mlkem768x25519-sha256
+     Undo     Put the old line back. Keep a session open until the check
+     Check    ciphound ssh-policy.example
+
+  Uses          SSH with ecdh-sha2-nistp384
+
+  1 not read: --all. Rules of 29 December 2026
+
+$ ciphound ssh-policy.example --all
+
+  ssh-policy.example                                                  1 change
+
+  1  readable later: SSH uses ecdh-sha2-nistp384, and has no           test it
+     post-quantum
+     Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
+              line:
+                KexAlgorithms ^mlkem768x25519-sha256
+              Then:
+                sshd -t
+                systemctl reload ssh || systemctl reload sshd
+              https://man.openbsd.org/sshd_config#KexAlgorithms
+     Red Hat  From 9.8, and Amazon Linux 2023: the crypto policy of the
+              system:
+                update-crypto-policies --set DEFAULT:PQ
+              Then:
+                systemctl restart sshd
+              https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html
+     Undo     Put the old line back. Keep a session open until the check
+     Check    ciphound ssh-policy.example
+     Why      https://csrc.nist.gov/pubs/ir/8547/final
+
+  Uses          SSH with ecdh-sha2-nistp384
+
+  ssh-policy.example:22, SSH, SSH-2.0-OpenSSH_9.9
+  readable later  key exchange: ecdh-sha2-nistp384 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  to plan         key exchange: curve25519-sha256,
+                  curve25519-sha256@libssh.org
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+                  key exchange: ecdh-sha2-nistp256, ecdh-sha2-nistp521,
+                  diffie-hellman-group-exchange-sha256,
+                  diffie-hellman-group14-sha256,
+                  diffie-hellman-group16-sha512, diffie-hellman-group18-sha512
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  signature: rsa-sha2-512, rsa-sha2-256, ecdsa-sha2-nistp256,
+                  ssh-ed25519 (chosen)
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+  fine            protocol: SSH-2.0, kex-strict-s-v00@openssh.com
+                  encryption: aes256-gcm@openssh.com,
+                  chacha20-poly1305@openssh.com (chosen), aes256-ctr,
+                  aes128-gcm@openssh.com, aes128-ctr
+                  hash: hmac-sha2-256-etm@openssh.com,
+                  hmac-sha1-etm@openssh.com, umac-128-etm@openssh.com,
+                  hmac-sha2-512-etm@openssh.com, hmac-sha2-256, hmac-sha1,
+                  umac-128@openssh.com, hmac-sha2-512
+
+  Not read      the size of the RSA key of ssh-policy.example:22: an SSH
+                server does not say it in its lists
+                ssh-keyscan -t rsa ssh-policy.example | ssh-keygen -lf -
+
+  Rules of 29 December 2026
+

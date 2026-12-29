@@ -1,0 +1,8 @@
+# It cuts the connection when somebody asks for something old, instead of saying no.
+
+host = "cuts-old.example"
+
+[[port]]
+number = 443
+same_as = "good.example"
+cuts = [5, 6, 7]

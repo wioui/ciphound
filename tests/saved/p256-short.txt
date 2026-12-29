@@ -1,0 +1,12 @@
+$ ciphound p256-short.example
+
+  p256-short.example                                         nothing to change
+
+  Uses          TLS 1.3 with X25519MLKEM768
+  5 Feb 2027    The certificate ends
+  15 Mar 2027   Chrome, Edge, Firefox and Apple refuse a site with a P-256
+                authority. Today it has one: IT1, of Invented Trust. Look
+                again after 5 February 2027
+
+  Everything: --all. Rules of 29 December 2026
+

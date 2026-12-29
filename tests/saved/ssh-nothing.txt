@@ -1,0 +1,15 @@
+$ ciphound ssh-nothing.example
+
+  ssh-nothing.example                                                 1 change
+
+  1  weak today: SSH still offers diffie-hellman-group1-sha1,          test it
+     diffie-hellman-group-exchange-sha1, ssh-dss and 3 others
+     Change   Update the SSH server. With OpenSSH, 10.0 or later is enough
+     Undo     Go back to the old version
+     Check    ciphound ssh-nothing.example
+
+  Uses          SSH, and OpenSSH 10.7 cannot connect: they have nothing in
+                common
+
+  1 not read: --all. Rules of 29 December 2026
+

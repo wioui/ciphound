@@ -45,7 +45,7 @@
 //!       "source": "https://...", "read": "2026-12-29",
 //!       "certificate": {"name", "owner", "begins", "ends", "public", "root"}
 //!     }],
-//!     "not_read": [{"what", "address", "reason", "next"}]
+//!     "not_read": [{"what", "where", "address", "reason", "next"}]
 //!   }]
 //! }
 //! ```
@@ -168,6 +168,7 @@ fn port_dict(port: &Judged, rules: &Rules) -> Value {
     let not_read = port.seen.not_read.iter().map(|doubt| {
         json!({
             "what": doubt.what.word(),
+            "where": doubt.place.to_string(),
             "address": doubt.place.address,
             "reason": doubt.reason,
             "next": doubt.next,

@@ -1,0 +1,16 @@
+$ ciphound versions.example
+
+  versions.example                                                    1 change
+
+  1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
+     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
+              nginx.conf, instead of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+     Undo     Put the old line back
+     Check    ciphound versions.example
+
+  Uses          TLS 1.3 with X25519MLKEM768
+  26 Feb 2027   The certificate ends
+
+  Everything: --all. Rules of 29 December 2026
+

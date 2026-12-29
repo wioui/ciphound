@@ -1,0 +1,16 @@
+# Its answers never end. Each one starts as a real one does.
+
+host = "endless.example"
+
+[[port]]
+number = 443
+[[port.says]]
+bytes = "160303400002"
+then = "repeat"
+
+[[port]]
+number = 22
+[[port.says]]
+to = 0
+text = "SSH is only for our friends.\r\n"
+then = "repeat"

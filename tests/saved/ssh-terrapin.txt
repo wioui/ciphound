@@ -1,0 +1,14 @@
+$ ciphound ssh-terrapin.example
+
+  ssh-terrapin.example                                                1 change
+
+  1  weak today: SSH is open to the Terrapin flaw                      test it
+     Change   Install the updates of the system: they repair it since the
+              start of 2024
+     Undo     Go back to the old version
+     Check    ciphound ssh-terrapin.example
+
+  Uses          SSH with sntrup761x25519-sha512@openssh.com
+
+  1 not read: --all. Rules of 29 December 2026
+

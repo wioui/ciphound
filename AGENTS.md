@@ -9,8 +9,8 @@ cryptography you use.
 One Rust program, with no account and nothing to configure. [ARCHITECTURE.md](ARCHITECTURE.md) says
 how it works.
 
-**Nothing is built yet.** `private/PLAN.md` says what to build next. The `private/` folder is not in
-git: never quote it in a public file.
+**Today it looks at one server.** The other commands come one after the other: `private/PLAN.md` says
+what to build next. The `private/` folder is not in git: never quote it in a public file.
 
 ## Commands
 
@@ -56,6 +56,7 @@ The screen, the JSON and the documentation use the same words.
 |---|---|
 | change a line | A setting holds it back. |
 | upgrade | The version is too old. |
+| new certificate | The certificate has to be made again. |
 | waits for Apple | Only someone else can change it. The name says who. |
 
 The risk of a fix is `safe`, `test it` or `your call`, also as in rootrex.
@@ -92,9 +93,11 @@ cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
 - `tests/saved` holds what ciphound prints. After a change that you want, write it again with
-  `SAVE=1 cargo test --test saved`, and read the difference.
+  `SAVE=1 cargo test --test servers`, and read the difference.
 - The tests need no network. They read answers recorded from servers that we made, with invented
   names. No real site, certificate or person is in a test.
+- `RECORD=1 cargo test --test servers record` records them again, from OpenSSL, LibreSSL and `sshd`.
+  What no program of today can play is written by hand, in `tests/answers/written`.
 - A bug fix comes with a test that fails without it.
 - A parser of outside data never panics and has a size limit.
 - A task is done when the three commands pass, the documentation says the same as the program, and

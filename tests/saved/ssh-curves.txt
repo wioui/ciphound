@@ -1,0 +1,16 @@
+$ ciphound ssh-curves.example
+
+  ssh-curves.example                                                  1 change
+
+  1  readable later: SSH uses curve25519-sha256, and has no            test it
+     post-quantum
+     Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
+              line:
+                KexAlgorithms ^mlkem768x25519-sha256
+     Undo     Put the old line back. Keep a session open until the check
+     Check    ciphound ssh-curves.example
+
+  Uses          SSH with curve25519-sha256
+
+  1 not read: --all. Rules of 29 December 2026
+

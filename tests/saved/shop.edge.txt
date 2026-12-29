@@ -1,0 +1,55 @@
+$ ciphound shop.edge.example
+
+  shop.edge.example                                     stops on 15 March 2027
+
+  Chrome, Edge, Firefox and Apple refuse the P-256 key of its authority IT1
+  Waits for Cloudflare. It replaces its own by 15 January 2027. Replace the
+  ones that you uploaded
+
+  Uses          TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not
+                your server's
+  20 Jun 2027   The certificate ends
+
+  Everything: --all. Rules of 29 December 2026
+
+$ ciphound shop.edge.example --all
+
+  shop.edge.example                                     stops on 15 March 2027
+
+  Chrome, Edge, Firefox and Apple refuse the P-256 key of its authority IT1
+  Waits for Cloudflare. It replaces its own by 15 January 2027. Replace the
+  ones that you uploaded
+
+  Uses          TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not
+                your server's
+  20 Jun 2027   The certificate ends
+
+  shop.edge.example:443, TLS
+  stops           authority: P-256 of IT1
+                  Chrome, 15 March 2027:
+                  https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
+                  Edge, 15 March 2027:
+                  https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/
+                  Firefox, 15 March 2027:
+                  https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c
+                  Apple, 15 March 2027:
+                  https://github.com/apple/apple-root-program/blob/main/policy.md
+  to plan         signature: P-256 of p256.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  authority: P-384 of Invented Root R1
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  protocol: TLS 1.2
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: X25519
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+  fine            protocol: TLS 1.3
+                  key exchange: X25519MLKEM768 (chosen)
+                  encryption: AES-256-GCM (chosen), AES-128-GCM
+                  signature: SHA-256 of p256.example, SHA-256 of IT1
+
+  Rules of 29 December 2026
+

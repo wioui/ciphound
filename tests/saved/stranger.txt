@@ -1,0 +1,4 @@
+$ ciphound stranger.example
+ciphound: stranger.example does not answer. port 443: it does not know this name, port 22: nothing listens there
+  Check the name, or give another port: ciphound stranger.example:8443
+

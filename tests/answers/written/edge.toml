@@ -1,0 +1,7 @@
+# A site behind a provider: the settings are in its dashboard, and it makes the certificate.
+
+host = "shop.edge.example"
+
+[[port]]
+number = 443
+same_as = "p256.example"

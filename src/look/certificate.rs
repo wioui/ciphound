@@ -37,6 +37,8 @@ pub struct Chain {
     pub authorities: Vec<Link>,
     /// The authority that the server did not send, and that is not in the public list.
     pub missing: Option<String>,
+    /// Its authority follows the rules of the public web, even when nobody sent it.
+    pub is_for_the_web: bool,
 }
 
 /// The certificate of the site and its authorities, or None when it cannot be read.
@@ -84,6 +86,20 @@ pub fn chain(sent: &[Vec<u8>], roots: &[TrustAnchor<'_>]) -> Option<Chain> {
         site,
         authorities,
         missing,
+        is_for_the_web: is_for_the_web(&read[0]),
+    })
+}
+
+/// Only an authority of the public web writes these: the policies of its rules, or the proof that the
+/// certificate is in the public logs.
+fn is_for_the_web(certificate: &X509Certificate<'_>) -> bool {
+    let mut extensions = certificate.extensions().iter();
+    extensions.any(|extension| match extension.parsed_extension() {
+        ParsedExtension::CertificatePolicies(policies) => policies
+            .iter()
+            .any(|policy| policy.policy_id.to_id_string().starts_with("2.23.140.1.")),
+        ParsedExtension::SCT(logs) => !logs.is_empty(),
+        _ => false,
     })
 }
 

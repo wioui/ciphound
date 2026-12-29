@@ -1,0 +1,142 @@
+$ ciphound split.example
+
+  split.example                                                      3 changes
+
+  1  weak today: only TLS 1.0 answers, and browsers refuse it          test it
+     Where    only at 2001:db8::12
+     Change   Update the server and its TLS library, then allow only TLS 1.2
+              and TLS 1.3. For nginx, in the http block of nginx.conf, instead
+              of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+     Undo     Go back to the old version
+     Check    ciphound split.example
+
+  Uses          TLS 1.3 with X25519MLKEM768, at 198.51.100.12
+                TLS 1.0 with RSA-1024, at 2001:db8::12
+  26 Feb 2027   The certificate at 198.51.100.12 ends
+  1 Jan 2030    The certificate at 2001:db8::12 ends
+
+  +2 more changes, 1 not read: --all. Rules of 29 December 2026
+
+$ ciphound split.example --all
+
+  split.example                                                      3 changes
+
+  1  weak today: only TLS 1.0 answers, and browsers refuse it          test it
+     Where    only at 2001:db8::12
+     Change   Update the server and its TLS library, then allow only TLS 1.2
+              and TLS 1.3. For nginx, in the http block of nginx.conf, instead
+              of each ssl_protocols line:
+                ssl_protocols TLSv1.2 TLSv1.3;
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols
+     Apache   In the settings of mod_ssl, instead of each SSLProtocol line:
+                SSLProtocol -all +TLSv1.2 +TLSv1.3
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol
+     HAProxy  In the global section of haproxy.cfg, if no bind line has its
+              own:
+                ssl-default-bind-options ssl-min-ver TLSv1.2
+              Then:
+                haproxy -c -f /etc/haproxy/haproxy.cfg
+                systemctl reload haproxy
+              https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-options
+     Undo     Go back to the old version
+     Check    ciphound split.example
+     Why      https://www.rfc-editor.org/rfc/rfc8996.html
+
+  2  weak today: the certificate has an RSA-1024 key and is signed with   safe
+     SHA-1
+     Where    only at 2001:db8::12
+     Change   Make a new one: an RSA key of 2048 bits or more, signed with
+              SHA-256
+     Undo     Keep the old certificate and its key until the check is good
+     Check    ciphound split.example
+     Why      https://github.com/cabforum/servercert/blob/main/docs/BR.md
+
+  3  weak today: 3DES and the key exchange RSA-1024 are still          test it
+     accepted
+     Where    only at 2001:db8::12
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+              nginx, in the http block of nginx.conf, instead of each
+              ssl_ciphers line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+              Then:
+                nginx -t
+                nginx -s reload
+              https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers
+     Apache   In the settings of mod_ssl, instead of each SSLCipherSuite line:
+                SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20
+              Then:
+                apachectl configtest
+                apachectl -k graceful
+              https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslciphersuite
+     HAProxy  In the global section of haproxy.cfg, if no bind line has its
+              own:
+                ssl-default-bind-ciphers ECDHE+AESGCM:ECDHE+CHACHA20
+              Then:
+                haproxy -c -f /etc/haproxy/haproxy.cfg
+                systemctl reload haproxy
+              https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers
+     Caddy    Remove the ciphers line of the Caddyfile
+              Then:
+                caddy reload --config /etc/caddy/Caddyfile
+              https://caddyserver.com/docs/caddyfile/directives/tls#ciphers
+     Undo     Put the old line back
+     Check    ciphound split.example
+     Why      https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+
+  Uses          TLS 1.3 with X25519MLKEM768, at 198.51.100.12
+                TLS 1.0 with RSA-1024, at 2001:db8::12
+  26 Feb 2027   The certificate at 198.51.100.12 ends
+  1 Jan 2030    The certificate at 2001:db8::12 ends
+
+  split.example:443, TLS
+  weak today      protocol: TLS 1.0
+                  The standard forbids it since 2021.
+                  https://www.rfc-editor.org/rfc/rfc8996.html
+                  key exchange: RSA-1024 (chosen)
+                  The key is too short: the standard forbids it.
+                  https://www.rfc-editor.org/rfc/rfc9142.html
+                  signature: RSA-1024 of tls10.example
+                  The key is too short: public certificates need 2048 bits.
+                  https://github.com/cabforum/servercert/blob/main/docs/BR.md
+                  signature: SHA-1 of tls10.example
+                  Such a signature can be forged. Chrome refuses these
+                  certificates since 2017.
+                  https://chromium.googlesource.com/chromium/src/+/main/docs/security/tls-sha1-server-signatures.md
+                  encryption: 3DES
+                  NIST does not allow it since 2024, and Chrome and Firefox
+                  removed it in 2021.
+                  https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+  to plan         signature: P-256 of good.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  authority: P-384 of IT1, P-384 of Invented Root R1
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
+                  protocol: TLS 1.2
+                  Post-quantum only exists in TLS 1.3.
+                  https://www.rfc-editor.org/rfc/rfc9851.html#section-2
+                  key exchange: X25519
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://www.rfc-editor.org/rfc/rfc10024.html#section-6
+                  encryption: AES-128-CBC (chosen)
+                  The standard advises against CBC in TLS 1.2.
+                  https://www.rfc-editor.org/rfc/rfc9325.html#section-4.2
+  fine            protocol: TLS 1.3
+                  key exchange: X25519MLKEM768 (chosen)
+                  encryption: AES-256-GCM (chosen), AES-128-GCM
+                  signature: SHA-256 of good.example, SHA-256 of IT1
+
+  Not read      the authority of the certificate of split.example:443: Private
+                CA of a company is not public, and the server did not send it
+                If it is yours, look at its own certificate: openssl x509
+                -noout -text -in FILE
+
+  Rules of 29 December 2026
+

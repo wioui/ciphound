@@ -1,0 +1,4 @@
+$ ciphound rubbish.example
+ciphound: rubbish.example does not answer. port 443: it sent something that is not TLS, port 22: it sent something that is not SSH
+  Check the name, or give another port: ciphound rubbish.example:8443
+

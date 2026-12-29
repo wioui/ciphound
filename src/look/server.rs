@@ -194,6 +194,8 @@ impl Why {
             Self::Failed(failure) => reason(*failure).to_owned(),
             Self::Sent(sent) => format!("it sent {sent}"),
             Self::Name => "a certificate cannot hold this name".to_owned(),
+            // The number of "unrecognized name": RFC 6066.
+            Self::Refused(112) => "it does not know this name".to_owned(),
             Self::Refused(alert) => format!("it refuses every question, with the alert {alert}"),
         }
     }
@@ -274,7 +276,7 @@ fn read_ssh(place: Place, answer: ssh::Answer) -> Port {
         service: Service::Ssh,
         place,
         greeting: Some(greeting),
-        cuts_browsers: false,
+        cuts_browsers: Vec::new(),
         uses,
         not_read: not_read.into_iter().collect(),
     }))
@@ -366,10 +368,11 @@ impl Told {
             }) if names::POST_QUANTUM_GROUPS.contains(group) => {
                 &[Q::Tls12, Q::WeakSuites, Q::Tls11, Q::Tls10]
             }
-            // With TLS 1.3 it would have used it: so it has no post-quantum.
+            // With TLS 1.3 it would have used it: so it has no post-quantum. A visitor of today
+            // does not offer all that question 4 does.
             Some(Hello {
                 version: 0x0303, ..
-            }) => &[Q::WeakSuites, Q::Tls11, Q::Tls10],
+            }) => &[Q::Tls12, Q::WeakSuites, Q::Tls11, Q::Tls10],
             _ => &[
                 Q::PostQuantum,
                 Q::OlderGroups,
@@ -442,7 +445,8 @@ fn ask_tls(
             let hello = told.hello()?;
             let chain = certificate::chain(&hello.certificates, &network.roots);
             let place = place(host, doors[0]);
-            let uses = hello_uses(&place, hello, Standing::Chosen, chain);
+            let mut uses = hello_uses(&place, hello, Standing::Chosen, chain.as_ref());
+            uses.extend(chain_uses(&place, chain?));
             let short = uses.into_iter().map(|found| (found.algorithm, found.role));
             Some((told.cuts_browsers, short.collect::<Vec<_>>()))
         };
@@ -475,7 +479,7 @@ fn ask_tls(
         let other = place(host, *other);
         match read_tls(other.clone(), answers, &network.roots) {
             Port::Seen(found) if differs => {
-                seen.cuts_browsers |= found.cuts_browsers;
+                seen.cuts_browsers.extend(found.cuts_browsers);
                 seen.uses.extend(found.uses);
                 seen.not_read.extend(found.not_read);
             }
@@ -514,24 +518,31 @@ impl Reading<'_> {
     }
 
     fn hello(&mut self, hello: &Hello, standing: Standing) {
-        // The chain of a visitor counts. An old question only shows it when nothing else did.
-        let chain = match self.has_certificate() {
-            true => None,
-            false => certificate::chain(&hello.certificates, self.roots),
-        };
-        if let Some(name) = chain.as_ref().and_then(|chain| chain.missing.clone()) {
-            let reason = format!("it is not public, and the server did not send it: {name}");
-            self.doubt(Subject::Authority, reason);
-        }
-        for new in hello_uses(&self.place, hello, standing, chain) {
+        let chain = certificate::chain(&hello.certificates, self.roots);
+        for new in hello_uses(&self.place, hello, standing, chain.as_ref()) {
             let same = |old: &Use| {
                 (&old.algorithm, &old.written, old.role) == (&new.algorithm, &new.written, new.role)
-                    && old.certificate == new.certificate
             };
             if !self.uses.iter().any(same) {
                 self.uses.push(new);
             }
         }
+        // The chain of a visitor counts. An old question only shows its own when nothing else did.
+        let Some(chain) = chain.filter(|_| !self.has_certificate()) else {
+            return;
+        };
+        if let Some(name) = &chain.missing {
+            if chain.is_for_the_web {
+                self.doubt(
+                    Subject::Authority,
+                    format!("the server did not send {name}"),
+                );
+            } else {
+                let reason = format!("{name} is not public, and the server did not send it");
+                self.doubt(Subject::PrivateAuthority, reason);
+            }
+        }
+        self.uses.extend(chain_uses(&self.place, chain));
     }
 
     fn group(&mut self, group: u16) {
@@ -645,9 +656,12 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     }
     Port::Seen(Box::new(Seen {
         service: Service::Tls,
-        place: reading.place,
         greeting: None,
-        cuts_browsers: told.cuts_browsers,
+        cuts_browsers: match told.cuts_browsers {
+            true => vec![reading.place.address],
+            false => Vec::new(),
+        },
+        place: reading.place,
         uses: reading.uses,
         not_read: reading.not_read,
     }))
@@ -663,7 +677,10 @@ fn next(what: Subject) -> &'static str {
             "Look for the lowest version of TLS in the settings of the server."
         }
         Subject::Authority => {
-            "If it is a private one, nothing is wrong. If not, add it to the settings of the server."
+            "Add it to the settings of the server: some visitors cannot open the site without it."
+        }
+        Subject::PrivateAuthority => {
+            "If it is yours, look at its own certificate: openssl x509 -noout -text -in FILE"
         }
         Subject::Certificate | Subject::RsaSize | Subject::Ipv6 | Subject::Port => {
             "Run it again, from another place too."
@@ -686,7 +703,7 @@ fn group_written(number: u16) -> String {
 }
 
 /// What a server chose, one use for each part.
-fn hello_uses(place: &Place, hello: &Hello, standing: Standing, chain: Option<Chain>) -> Vec<Use> {
+fn hello_uses(place: &Place, hello: &Hello, standing: Standing, chain: Option<&Chain>) -> Vec<Use> {
     let suite = names::suite(hello.suite).unwrap_or("unknown");
     let version = names::version(hello.version).unwrap_or("unknown");
     let protocol = (version.to_owned(), Role::Protocol);
@@ -694,7 +711,7 @@ fn hello_uses(place: &Place, hello: &Hello, standing: Standing, chain: Option<Ch
 
     let agreement = names::agreement(suite);
     let key_exchange = match (agreement, hello.group, hello.prime_bits) {
-        (Agreement::Rsa, ..) => match &chain {
+        (Agreement::Rsa, ..) => match chain {
             // The key of the certificate encrypts the key of the session.
             Some(chain) => chain.site.key.algorithm.clone(),
             None => "RSA".to_owned(),
@@ -714,14 +731,17 @@ fn hello_uses(place: &Place, hello: &Hello, standing: Standing, chain: Option<Ch
     uses.push(as_use(place, key_exchange, &written, standing));
     let parts = names::suite_parts(suite).into_iter();
     uses.extend(parts.map(|part| as_use(place, part, suite, standing)));
+    uses
+}
 
-    let Some(chain) = chain else {
-        return uses;
-    };
+/// The keys and the signatures of its certificates.
+fn chain_uses(place: &Place, chain: Chain) -> Vec<Use> {
+    let mut uses = Vec::new();
     let mut add = |named: Named, role, certificate: &Certificate| {
+        let part = (named.algorithm, role);
         uses.push(Use {
             certificate: Some(certificate.clone()),
-            ..as_use(place, (named.algorithm, role), &named.written, standing)
+            ..as_use(place, part, &named.written, Standing::Chosen)
         });
     };
     let mut add_link = |link: Link, role| {

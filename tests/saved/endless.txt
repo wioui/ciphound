@@ -1,0 +1,4 @@
+$ ciphound endless.example
+ciphound: endless.example does not answer. port 443: it sent an answer that a client of today refuses, port 22: it sent "SSH is only for our friends."
+  Check the name, or give another port: ciphound endless.example:8443
+
