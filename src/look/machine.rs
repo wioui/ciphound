@@ -180,6 +180,7 @@ fn empty(path: &Path, program: Option<&str>, service: Service) -> Seen {
         place: Place::file(&clean::text(&path.display().to_string(), 300), 0),
         greeting: None,
         cuts_browsers: Vec::new(),
+        rsa_for_browsers: Vec::new(),
         uses: Vec::new(),
         not_read: Vec::new(),
     }

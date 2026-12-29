@@ -17,8 +17,9 @@ Each use of cryptography gets one state. This is the order, from the worst.
 | [fine](#fine) | `fine` | Nothing known against it. |
 
 **Chosen or offered?** A server can offer many things and choose one. The screen marks what a
-real connection got with `(chosen)`. For `readable later`, only what is chosen counts. For
-`weak today`, offered is enough: "TLS 1.0 is still accepted".
+real connection got with `(chosen)`. For `readable later`, what is chosen counts, with one more
+thing: [the key exchange RSA of old clients](#readable-later). For `weak today`, offered is enough:
+"TLS 1.0 is still accepted".
 
 SSH follows the order of the client. So for an SSH server, `(chosen)` is what the `ssh` of OpenSSH
 10.7 gets, with its defaults. An older `ssh` can get another one: 10.7 asks for `ecdh-sha2-nistp384`
@@ -77,6 +78,23 @@ breaks them today. But what is recorded today can be read later, with a large qu
 **What to do.** Move to a post-quantum key exchange, such as X25519MLKEM768. Recent software
 chooses it by itself, so the fix is often an update, or one old line to remove. It counts most
 for what must stay secret for years.
+
+**The key exchange RSA of old clients.** A server can give a good key exchange to every browser of
+today, and still accept the one of TLS 1.2 where the key of the certificate encrypts. Then only old
+clients use it, and the title says so:
+
+```
+  1  readable later: old clients can still use the key exchange        test it
+     RSA-2048
+```
+
+The standard forbids it since 2026: who gets the key of the server can read what these clients sent
+before. It is `weak today`, and not only `readable later`, when:
+
+- a real connection got it, or a browser can get it: TLS 1.3 is off, and the server does not prefer
+  another one;
+- the key has less than 2048 bits, or ciphound does not know its size;
+- it is in a file: nothing there shows what a connection gets.
 
 ### to plan
 
@@ -208,7 +226,7 @@ application waits for this application. In the JSON, these fixes are in `waits`,
 |---|---|
 | `safe` | Nothing is expected to stop working. Today: a new certificate, while the old one stays until the check is good. |
 | `test it` | Something could stop working, such as an old client. Try it before production. |
-| `your call` | Only your team knows if it is wanted. Today: a check of certificates that a test turns off. |
+| `your call` | Only your team knows if it is wanted. Today: a check of certificates that a test turns off, and TLS 1.2 to turn off at Cloudflare, where the way to keep it is paid. |
 
 ## Other words
 

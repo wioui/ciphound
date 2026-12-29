@@ -78,8 +78,10 @@ fn what_is_weak_is_found() {
         ),
         ("null", "", "RSA-1024", "NULL", "RSA-1024 SHA-1"),
         ("anonymous", "", "DH-1024", "", "RSA-1024 SHA-1 anonymous"),
-        ("ciphers", "", "DH-2048 DH-3072 RSA-2048", "", "anonymous"),
-        ("rsa-also", "", "RSA-2048", "", ""),
+        // Browsers get another key exchange than RSA from the first two, and can get it from the third.
+        ("ciphers", "", "DH-2048 DH-3072", "", "anonymous"),
+        ("rsa-also", "", "", "", ""),
+        ("rsa-first", "", "RSA-2048", "", ""),
         ("dh-also", "", "DH-1024", "", ""),
         ("triple", "TLS 1.0 TLS 1.1", "RSA-2048", "3DES", ""),
         ("rsa", "", "RSA-2048", "", ""),
@@ -104,6 +106,22 @@ fn what_is_weak_is_found() {
             [protocols, exchanges, encryption, signatures],
             "{host}"
         );
+        // The JSON and the screens say the same: a softer state still says why.
+        for answer in report.ports.iter().flat_map(|port| &port.answers) {
+            let is_rsa = answer.found.written.starts_with("TLS_RSA_WITH_");
+            let is_exchange = answer.found.role == KeyExchange;
+            if is_rsa && is_exchange && answer.state == State::ReadableLater {
+                assert!(["ciphers", "rsa-also"].contains(&host), "{host}");
+                assert!(answer.why.contains("The standard forbids it since 2026"));
+                assert!(
+                    answer
+                        .why
+                        .ends_with("A browser of today does not use it here.")
+                );
+                let source = answer.source.as_ref().expect("a source");
+                assert!(source.url.contains("rfc10015"), "{}", source.url);
+            }
+        }
     }
 }
 

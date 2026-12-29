@@ -259,6 +259,9 @@ pub struct Seen {
     pub greeting: Option<String>,
     /// The addresses that answer a small first message, and cut the larger one of a browser.
     pub cuts_browsers: Vec<Option<IpAddr>>,
+    /// The addresses where a browser of today can still get the key exchange RSA: TLS 1.3 is off, and
+    /// nothing shows that the server prefers another one.
+    pub rsa_for_browsers: Vec<Option<IpAddr>>,
     pub uses: Vec<Use>,
     pub not_read: Vec<NotRead>,
 }
@@ -396,6 +399,8 @@ pub enum Risk {
 }
 
 impl Risk {
+    pub const ALL: [Self; 3] = [Self::Safe, Self::Test, Self::Ask];
+
     pub fn word(self) -> &'static str {
         match self {
             Self::Safe => "safe",

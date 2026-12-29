@@ -40,6 +40,8 @@ const SOON: i64 = 21;
 const OLD_LINE: &str = "put the old line back";
 const OLD_VALUE: &str = "put the old value back";
 const OLD_VERSION: &str = "go back to the old version";
+const BETTER_CIPHERS: &str = "only ECDHE with AES-GCM or ChaCha20, for TLS 1.2";
+const ONLY_BETTER_CIPHERS: &str = "for TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20";
 const UPDATE_SSH: &str = "update the SSH server. With OpenSSH, 10.0 or later is enough";
 
 /// A change, before anybody knows in which product.
@@ -238,6 +240,7 @@ fn finish(draft: Draft, seen: &Seen, rules: &Rules) -> Fix {
     let recipes = recipes(&draft, version, product, seen.service, rules);
     let steps = |recipe: &Recipe| steps(recipe, &draft.names, version);
     let mut kind = draft.kind;
+    let mut risk = Risk::Test;
     let mut undo = match draft.kind {
         Kind::ChangeLine => OLD_LINE,
         Kind::Upgrade => OLD_VERSION,
@@ -266,6 +269,7 @@ fn finish(draft: Draft, seen: &Seen, rules: &Rules) -> Fix {
             false => example,
         };
         kind = recipe.kind.unwrap_or(kind);
+        risk = recipe.risk.unwrap_or(risk);
         if !recipe.undo.is_empty() {
             undo.clone_from(&recipe.undo);
         }
@@ -306,7 +310,7 @@ fn finish(draft: Draft, seen: &Seen, rules: &Rules) -> Fix {
         when: draft.when,
         risk: match kind {
             Kind::Renew => Risk::Safe,
-            _ => Risk::Test,
+            _ => risk,
         },
         repairs: draft.names,
         place: seen.place.clone(),
@@ -423,6 +427,7 @@ fn tls(
     drafts.extend(versions);
     drafts.extend(certificate(answers, day));
     drafts.extend(ciphers);
+    drafts.extend(old_exchange(answers));
     // An old server needs its update first. And a client that has to send less cannot offer
     // post-quantum: the list of the server is good.
     if !is_old && !(is_cut && has_post_quantum(answers, rules)) {
@@ -520,12 +525,61 @@ fn ciphers(answers: &[&Answer], is_closed: bool) -> Option<Draft> {
         (true, 1) => format!("only {some} is accepted, and browsers refuse it"),
         (true, _) => format!("only {some} are accepted, and browsers refuse them"),
     };
-    let what = "for TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20";
+    let same_suites =
+        for_old_clients(answers).filter(|it| suites.contains(&it.found.written.as_str()));
     Some(Draft {
-        names: names(weak.iter().copied()),
-        goal: "only ECDHE with AES-GCM or ChaCha20, for TLS 1.2",
+        names: names(weak.iter().copied().chain(same_suites)),
+        goal: BETTER_CIPHERS,
         source: weak.first()?.source.clone(),
-        ..Draft::new("ciphers", Kind::ChangeLine, State::Weak, title, what)
+        ..Draft::new(
+            "ciphers",
+            Kind::ChangeLine,
+            State::Weak,
+            title,
+            ONLY_BETTER_CIPHERS,
+        )
+    })
+}
+
+/// The key exchange that `judge` does not call weak, because no browser of today uses it here.
+fn for_old_clients<'a>(answers: &[&'a Answer]) -> impl Iterator<Item = &'a Answer> {
+    answers.iter().copied().filter(|answer| {
+        answer.found.role == Role::KeyExchange
+            && answer.found.standing != Standing::Chosen
+            && answer.state == State::ReadableLater
+    })
+}
+
+/// It has the change of the list of ciphers, so both are often one fix.
+fn old_exchange(answers: &[&Answer]) -> Option<Draft> {
+    // A suite with something weak goes with it.
+    let is_weak = |suite: &str| {
+        let mut others = answers.iter();
+        others.any(|it| it.state == State::Weak && it.found.written == suite)
+    };
+    let old: Vec<&Answer> = for_old_clients(answers)
+        .filter(|answer| !is_weak(&answer.found.written))
+        .collect();
+    let names = names(old.iter().copied());
+    let exchange = match names.len() {
+        1 => "key exchange",
+        _ => "key exchanges",
+    };
+    let title = format!(
+        "old clients can still use the {exchange} {}",
+        words::listed(&names)
+    );
+    Some(Draft {
+        names,
+        goal: BETTER_CIPHERS,
+        source: old.first()?.source.clone(),
+        ..Draft::new(
+            "ciphers",
+            Kind::ChangeLine,
+            State::ReadableLater,
+            title,
+            ONLY_BETTER_CIPHERS,
+        )
     })
 }
 

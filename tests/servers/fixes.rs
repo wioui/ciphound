@@ -1,7 +1,7 @@
 //! Each change repairs what it says: it is found before, and not after.
 
 use ciphound::fix::TOPICS;
-use ciphound::model::Fix;
+use ciphound::model::{Fix, Risk, State};
 
 use crate::report;
 
@@ -49,12 +49,15 @@ fn a_change_repairs_what_it_says() {
 #[test]
 fn a_good_first_choice_hides_nothing() {
     for (before, title) in [
-        ("rsa-also", "the key exchange RSA-2048 is still accepted"),
+        (
+            "rsa-also",
+            "old clients can still use the key exchange RSA-2048",
+        ),
         ("dh-also", "the key exchange DH-1024 is still accepted"),
         (
             "ciphers",
-            "a connection without a certificate and the key exchanges RSA-2048 and DH-2048 are \
-             still accepted",
+            "a connection without a certificate and the key exchange DH-2048 are still accepted; \
+             old clients can still use the key exchange RSA-2048",
         ),
     ] {
         let found = fixes(before);
@@ -62,6 +65,59 @@ fn a_good_first_choice_hides_nothing() {
         assert_eq!(found[0].title, title, "{before}");
     }
     assert_eq!(fixes("rsa-also-changed"), []);
+}
+
+/// The key exchange RSA is an alarm when somebody gets it today: not when every browser of today gets
+/// another one, and the key is long enough. What is weak next to it stays weak.
+#[test]
+fn only_what_old_clients_get_is_softer() {
+    for (host, state, title) in [
+        ("rsa-also", State::ReadableLater, "old clients can still"),
+        // It was chosen, or a browser can get it, or the key is too short.
+        ("rsa", State::Weak, "the key exchange RSA-2048 is still"),
+        (
+            "rsa-first",
+            State::Weak,
+            "the key exchange RSA-2048 is still",
+        ),
+        ("weak", State::Weak, "3DES and the key exchange RSA-1024"),
+        ("old", State::Weak, "3DES and the key exchange RSA-1024"),
+        ("ciphers", State::Weak, "a connection without a certificate"),
+        ("dh-also", State::Weak, "the key exchange DH-1024 is still"),
+    ] {
+        let found = fixes(host);
+        let fix = found.iter().find(|fix| fix.title.starts_with(title));
+        assert_eq!(fix.map(|fix| fix.state), Some(state), "{host}: {found:?}");
+    }
+    // `--fail-on weak` and `--fail-on stops` read the worst state, and no longer fail for it.
+    let report = report("rsa-also.example");
+    let states = report.ports[0].answers.iter().map(|answer| answer.state);
+    assert_eq!(states.min(), Some(State::ReadableLater));
+}
+
+/// The free way is first, and it says who is refused. It is a choice.
+#[test]
+fn cloudflare_has_a_free_way_and_a_paid_one() {
+    let found = fixes("club.edge");
+    let [fix] = &found[..] else {
+        panic!("{found:?}");
+    };
+    assert_eq!((fix.state, fix.risk), (State::ReadableLater, Risk::Ask));
+    let free = &fix.change;
+    assert_eq!(free.lines, ["TLS 1.3: On", "Minimum TLS Version: TLS 1.3"]);
+    for said in ["It is free", "Every client without TLS 1.3 is then refused"] {
+        assert!(free.say.contains(said), "{}", free.say);
+    }
+    assert!(!free.say.contains("Advanced Certificate Manager"));
+    let [(name, paid)] = &fix.others[..] else {
+        panic!("{:?}", fix.others);
+    };
+    assert_eq!(name, "Paid");
+    assert!(paid.say.contains("Advanced Certificate Manager"));
+    assert_eq!(
+        paid.lines,
+        ["Cipher suites: Configure, by security level, Modern"]
+    );
 }
 
 /// What to say first is what closes the door to visitors.

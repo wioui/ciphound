@@ -14,6 +14,8 @@ First version.
 - `without` tries what stops working without an algorithm.
 - `lock` writes `cbom.lock`, the cryptography of a project. `lock --check` fails in CI on a new
   use, and a GitHub Action runs it.
+- The key exchange RSA is `weak today` where a connection gets it. Where only old clients can still
+  use it, it is `readable later`, and the title says it.
 - Each fix comes whole: where, the change, how to undo it, how to check it.
 - In the JSON, each use says with `post_quantum` if the algorithm is post-quantum.
 - `--json`, `--html`, `--cbom`, `--profile eu`, `nist` or `cnsa2`, and `--fail-on`.

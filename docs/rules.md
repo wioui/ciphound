@@ -99,8 +99,9 @@ read = 2026-12-29
 ```
 
 `lines` goes in the settings, and `then` holds the commands to run after. `from` and `before` say
-for which versions the fix is. The comments at the top of each file of `products/` explain its
-`topics`.
+for which versions the fix is. `risk` is for a fix that is not `test it`, such as `"your call"`.
+`system` is the name of another way, for a system such as `"Red Hat"`, or next to a free one:
+`"Paid"`. The comments at the top of each file of `products/` explain its `topics`.
 
 A fix holds commands, so it only comes with the program: never from a download, a server or a file.
 

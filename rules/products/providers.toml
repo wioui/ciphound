@@ -20,11 +20,22 @@ say = "Minimum TLS Version: TLS 1.2"
 source = "https://developers.cloudflare.com/ssl/edge-certificates/additional-options/minimum-tls/"
 read = 2026-12-29
 
-# Its own list still has the key exchange where the certificate encrypts. Another list is a paid
-# option.
+# Its own list for TLS 1.2 still has the key exchange where the certificate encrypts. The free way
+# turns TLS 1.2 off, on every plan: 1.3 is a value of "min_tls_version", and "TLS 1.3" has to be on.
+# Its documentation says that Pages and R2 do not follow this setting.
 [[product.fix]]
 topics = ["ciphers"]
-where = "in the dashboard of Cloudflare, SSL/TLS > Edge Certificates. It needs Advanced Certificate Manager, a paid option"
+risk = "your call"
+where = "in the dashboard of Cloudflare, SSL/TLS > Edge Certificates. It is free. Every client without TLS 1.3 is then refused, in the whole zone except Pages and R2"
+lines = ["TLS 1.3: On", "Minimum TLS Version: TLS 1.3"]
+source = "https://developers.cloudflare.com/ssl/edge-certificates/additional-options/minimum-tls/"
+read = 2026-12-29
+
+# Another list for TLS 1.2 is a paid option.
+[[product.fix]]
+topics = ["ciphers"]
+system = "Paid"
+where = "to keep TLS 1.2, with Advanced Certificate Manager. In the dashboard of Cloudflare, SSL/TLS > Edge Certificates"
 say = "Cipher suites: Configure, by security level, Modern"
 source = "https://developers.cloudflare.com/ssl/edge-certificates/additional-options/cipher-suites/customize-cipher-suites/dashboard/"
 read = 2026-12-29

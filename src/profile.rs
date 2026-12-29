@@ -231,6 +231,7 @@ mod tests {
             place: Place::file("a.pem", 0),
             greeting: None,
             cuts_browsers: Vec::new(),
+            rsa_for_browsers: Vec::new(),
             uses: Vec::new(),
             not_read: Vec::new(),
         };

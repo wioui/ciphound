@@ -22,7 +22,7 @@ const PLAIN: Screen = Screen {
     whippet: false,
 };
 /// Everything about a server is long: these show each kind of answer once.
-const WITH_ALL: [&str; 7] = [
+const WITH_ALL: [&str; 8] = [
     "old.example",
     "split.example",
     "p256.example",
@@ -30,6 +30,7 @@ const WITH_ALL: [&str; 7] = [
     "ssh-policy.example",
     "ssh-odd.example",
     "shop.edge.example",
+    "club.edge.example",
 ];
 const WITH_JSON: [&str; 4] = [
     "old.example",

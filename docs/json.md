@@ -56,7 +56,7 @@ A day is written `2026-12-29`.
 | `repairs` | The names of what it repairs. |
 | `waits_for` | Who can do it, when it is not you: `Microsoft`, `Apple`, the name of an application. If not, `null`. |
 | `change` | What to do: see below. |
-| `others` | The same change for other products, when nothing shows which one answers. Each has `for`, such as `Apache`, then the fields of `change`. |
+| `others` | The same change for other products, when nothing shows which one answers. Or another way for the same one. Each has `for`, such as `Apache` or `Paid`, then the fields of `change`. |
 | `undo` | How to go back. Empty for a fix that waits. |
 | `check` | The command that looks again. |
 | `source` | The link that proves what is wrong. |

@@ -82,6 +82,7 @@ pub fn read(name: &str, text: &str) -> Option<Seen> {
         place: Place::file(name, 0),
         greeting: None,
         cuts_browsers: Vec::new(),
+        rsa_for_browsers: Vec::new(),
         uses: file.uses,
         not_read: file.not_read,
     })

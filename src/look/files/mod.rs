@@ -157,6 +157,7 @@ impl<'a> Reading<'a> {
             place: Place::file(self.name, 0),
             greeting: None,
             cuts_browsers: Vec::new(),
+            rsa_for_browsers: Vec::new(),
             uses: self.uses,
             not_read: self.not_read,
         })
@@ -465,6 +466,7 @@ pub fn look(path: &Path) -> Result<Found> {
             place: Place::file(&title, 0),
             greeting: None,
             cuts_browsers: Vec::new(),
+            rsa_for_browsers: Vec::new(),
             uses: Vec::new(),
             not_read: vec![NotRead {
                 place: Place::file(&title, 0),

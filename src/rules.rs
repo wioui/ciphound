@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use toml::{Table, Value};
 
 use crate::errors::{CiphoundError, Result};
-use crate::model::{Change, Kind, Role, Service, Source, When};
+use crate::model::{Change, Kind, Risk, Role, Service, Source, When};
 
 const ALGORITHMS: &str = include_str!("../rules/algorithms.toml");
 const CHANGES: &str = include_str!("../rules/changes.toml");
@@ -126,10 +126,12 @@ pub struct Recipe {
     /// The first version that it is for, and the first one that it is not for.
     pub from: Option<Version>,
     pub before: Option<Version>,
-    /// The systems that need another way than the others: "Red Hat".
+    /// What needs another way than the others: "Red Hat". Or the name of a second way: "Paid".
     pub system: Option<String>,
     /// When it is not the usual one for this topic.
     pub kind: Option<Kind>,
+    /// When it is not "test it".
+    pub risk: Option<Risk>,
     pub place: String,
     pub say: String,
     pub lines: Vec<Line>,
@@ -538,12 +540,18 @@ fn recipe(entry: &Table) -> Read<Recipe> {
         let kind = kinds.find(|kind| kind.word() == word);
         kind.ok_or_else(|| format!("no kind of fix is called {word}"))
     };
+    let risk = |word: &str| {
+        let mut risks = Risk::ALL.into_iter();
+        let risk = risks.find(|risk| risk.word() == word);
+        risk.ok_or_else(|| format!("no risk is called {word}"))
+    };
     Ok(Recipe {
         topics: list(entry, "topics"),
         from: version("from")?,
         before: version("before")?,
         system: maybe(entry, "system").map(str::to_owned),
         kind: maybe(entry, "kind").map(kind).transpose()?,
+        risk: maybe(entry, "risk").map(risk).transpose()?,
         place: or_empty(entry, "where"),
         say: or_empty(entry, "say"),
         lines: lines.into_iter().flatten().map(line).collect::<Read<_>>()?,

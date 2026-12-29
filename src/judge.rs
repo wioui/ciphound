@@ -15,6 +15,7 @@ pub const TERRAPIN: &str = "Terrapin";
 pub const LARGE_MESSAGE: &str = "large first message";
 
 const READABLE_LATER: &str = "What is recorded today can be read with a large quantum computer.";
+const NO_BROWSER: &str = "A browser of today does not use it here.";
 const PLAN: &str = "A large quantum computer breaks it. Nothing refuses it yet.";
 const UNKNOWN: &str = "ciphound does not know this name.";
 
@@ -103,6 +104,10 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
             && claim.is_about(known, size, &found.written)
     };
     if let Some(claim) = rules.weak.iter().find(is_about) {
+        if is_for_old_clients(&found, size, seen) {
+            let why = format!("{} {NO_BROWSER}", claim.why);
+            return is(State::ReadableLater, &why, Some(&claim.source));
+        }
         return is(State::Weak, &claim.why, Some(&claim.source));
     }
     if is_open_to_terrapin(&found, seen)
@@ -140,6 +145,30 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
         return is(State::Plan, PLAN, Some(&known.source));
     }
     is(State::Fine, "", Some(&known.source))
+}
+
+/// The key exchange RSA, on a server where every client of today gets another one. Only the
+/// connections of an old client can be read later, with the key of the server.
+///
+/// A doubt is enough for "no": a key of an unknown size, and a server that can give it to a browser.
+fn is_for_old_clients(found: &Use, size: Option<usize>, seen: &Seen) -> bool {
+    let address = found.place.address;
+    // An export suite makes a small key of its own.
+    let is_rsa =
+        found.written.starts_with("TLS_RSA_WITH_") && size.is_some_and(|size| size >= 2048);
+    let is_better = |other: &Use| {
+        other.role == Role::KeyExchange
+            && other.standing == Standing::Chosen
+            && other.place.address == address
+            // TLS 1.3, or TLS 1.2 with a curve: browsers do not have the old Diffie-Hellman.
+            && (other.written.starts_with("TLS_ECDHE_") || !other.written.starts_with("TLS_"))
+    };
+    seen.origin == Origin::Server
+        && found.role == Role::KeyExchange
+        && found.standing == Standing::Offered
+        && is_rsa
+        && seen.uses.iter().any(is_better)
+        && !seen.rsa_for_browsers.contains(&address)
 }
 
 /// ChaCha20, or CBC with one kind of hash, when the server does not count its messages from the
@@ -188,6 +217,8 @@ fn concerns(stop: &Stop, found: &Use, seen: &Seen, client: &Client) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::net::IpAddr;
+
     use super::*;
     use crate::model::{Certificate, Place};
 
@@ -215,6 +246,7 @@ mod tests {
             place,
             greeting: None,
             cuts_browsers: Vec::new(),
+            rsa_for_browsers: Vec::new(),
             not_read: Vec::new(),
         }
     }
@@ -288,6 +320,60 @@ mod tests {
         ] {
             let found = state(algorithm, role, written, standing);
             assert_eq!(found, expected, "{algorithm} {role:?} {written}");
+        }
+    }
+
+    #[test]
+    fn rsa_is_softer_when_only_old_clients_get_it() {
+        use Role::KeyExchange;
+        type Edit<'a> = &'a dyn Fn(&mut Seen);
+        let rsa = |change: Edit| {
+            let mut seen = seen(
+                Service::Tls,
+                &[
+                    ("RSA-2048", KeyExchange, "TLS_RSA_WITH_AES_128_GCM_SHA256"),
+                    ("X25519MLKEM768", KeyExchange, "X25519MLKEM768"),
+                ],
+            );
+            seen.uses[1].standing = Standing::Chosen;
+            change(&mut seen);
+            states(seen)[0].1
+        };
+        let curve = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
+        assert_eq!(rsa(&|_| {}), State::ReadableLater);
+        assert_eq!(
+            rsa(&|seen| curve.clone_into(&mut seen.uses[1].written)),
+            State::ReadableLater
+        );
+        let other = Some(IpAddr::from([192, 0, 2, 1]));
+        let changes: [(&str, Edit); 9] = [
+            ("chosen", &|seen| seen.uses[0].standing = Standing::Chosen),
+            ("nothing else chosen", &|seen| {
+                seen.uses[1].standing = Standing::Offered;
+            }),
+            ("a short key", &|seen| {
+                "RSA-1024".clone_into(&mut seen.uses[0].algorithm);
+            }),
+            ("a key of an unknown size", &|seen| {
+                "RSA".clone_into(&mut seen.uses[0].algorithm);
+            }),
+            ("an export suite", &|seen| {
+                "TLS_RSA_EXPORT_WITH_RC4_40_MD5".clone_into(&mut seen.uses[0].written);
+            }),
+            // Browsers do not have it: they can get RSA.
+            ("the old Diffie-Hellman is chosen", &|seen| {
+                "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256".clone_into(&mut seen.uses[1].written);
+            }),
+            ("another address", &|seen| {
+                seen.uses[1].place.address = other;
+            }),
+            ("a browser can get it", &|seen| {
+                seen.rsa_for_browsers.push(None);
+            }),
+            ("a file", &|seen| seen.origin = Origin::File),
+        ];
+        for (what, change) in changes {
+            assert_eq!(rsa(change), State::Weak, "{what}");
         }
     }
 

@@ -95,6 +95,7 @@ pub fn read(name: &str, text: &str) -> Result<Found> {
             place: Place::file(name, 0),
             greeting: None,
             cuts_browsers: Vec::new(),
+            rsa_for_browsers: Vec::new(),
             uses,
             not_read: doubts,
         }],

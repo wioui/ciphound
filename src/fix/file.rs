@@ -414,6 +414,7 @@ mod tests {
                 place: Place::file("nginx.conf", 0),
                 greeting: None,
                 cuts_browsers: Vec::new(),
+                rsa_for_browsers: Vec::new(),
                 uses: uses.collect(),
                 not_read: Vec::new(),
             };

@@ -1,0 +1,7 @@
+# A site behind a provider that still accepts the key exchange where the certificate encrypts.
+
+host = "club.edge.example"
+
+[[port]]
+number = 443
+same_as = "rsa-also.example"
