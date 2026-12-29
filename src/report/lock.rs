@@ -18,7 +18,7 @@ const HEAD: &str = "# The cryptography of this project. Written by `ciphound loc
     a change here deserves a look.\nversion = 1\n";
 
 /// Anybody can write the file: a huge one is not read.
-const LIMIT: usize = 4 << 20;
+pub const LIMIT: usize = 4 << 20;
 
 /// What makes a use. The order of the fields is the order of the file.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

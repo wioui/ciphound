@@ -6,7 +6,9 @@
 //!     SAVE=1 cargo test --test project
 
 use std::fmt::Write as _;
+use std::os::unix::fs::symlink;
 use std::path::Path;
+use std::process::Command;
 use std::{env, fs};
 
 use ciphound::look::bom;
@@ -161,6 +163,48 @@ fn the_lock_fails_for_a_new_use_and_not_for_a_moved_line() {
     let over = lock::check(&report, &accepted, late);
     assert_eq!(over.len(), 1, "{over:?}");
     assert!(over[0].contains("until 30 June 2027"), "{over:?}");
+}
+
+/// A project of somebody else, whose `cbom.lock` leads to a file of this machine.
+#[test]
+fn the_lock_never_follows_a_link() {
+    let place = env::temp_dir().join(format!("ciphound-link-{}", std::process::id()));
+    let project = place.join("project");
+    fs::create_dir_all(&project).expect("a folder");
+    fs::write(project.join("a.py"), "hashlib.md5(b)\n").expect("a file");
+    let mine = place.join("mine");
+    fs::write(&mine, "mine\n").expect("a file");
+    let lock = project.join("cbom.lock");
+    symlink("../mine", &lock).expect("a link");
+    let run = |words: &[&str]| {
+        let done = Command::new(env!("CARGO_BIN_EXE_ciphound"))
+            .args(words)
+            .arg(&project)
+            .output()
+            .expect("ciphound");
+        let said = String::from_utf8_lossy(&done.stderr).into_owned();
+        (done.status.code(), said)
+    };
+
+    for words in [&["lock"][..], &["lock", "--check"]] {
+        let (code, said) = run(words);
+        assert_eq!(code, Some(2), "{words:?}: {said}");
+        assert!(said.contains("is a link"), "{words:?}: {said}");
+    }
+    assert_eq!(fs::read_to_string(&mine).expect("mine"), "mine\n");
+
+    // A link to nothing would make a new file somewhere else.
+    fs::remove_file(&lock).expect("the link");
+    symlink("../new", &lock).expect("a link");
+    assert_eq!(run(&["lock"]).0, Some(2));
+    assert!(!place.join("new").exists());
+
+    // Without it, the file is written, then found.
+    fs::remove_file(&lock).expect("the link");
+    assert_eq!(run(&["lock", "--check"]).0, Some(2));
+    assert_eq!(run(&["lock"]).0, Some(0));
+    assert_eq!(run(&["lock", "--check"]).0, Some(0));
+    fs::remove_dir_all(&place).expect("the end");
 }
 
 #[test]

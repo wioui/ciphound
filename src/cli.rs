@@ -3,6 +3,8 @@
 //! Exit codes: 0 whatever the answer, 1 when `--fail-on` or `lock --check` found something, and 2
 //! for an error.
 
+use std::fs::{self, File};
+use std::io::{ErrorKind as Failed, Read};
 use std::path::Path;
 
 use clap::error::{ContextKind, ContextValue, ErrorKind};
@@ -179,6 +181,33 @@ impl Out<'_> {
     }
 }
 
+/// The text of `cbom.lock`, or nothing when there is none.
+///
+/// A project can come from somebody else. A link there could lead to any file of this machine, to be
+/// read, then written over. So only an ordinary file is accepted, and never read whole when it is
+/// huge.
+fn read_lock(file: &Path) -> Result<String> {
+    match fs::symlink_metadata(file) {
+        Ok(about) if about.is_file() => {}
+        Err(error) if error.kind() == Failed::NotFound => return Ok(String::new()),
+        _ => {
+            let file = clean::text(&file.display().to_string(), 200);
+            return Err(CiphoundError::new(
+                "unreadable",
+                format!("{file} is a link, or not an ordinary file"),
+                "ciphound does not follow it. Remove it, then run: ciphound lock",
+            ));
+        }
+    }
+    let mut bytes = Vec::new();
+    if let Ok(file) = File::open(file) {
+        let limit = u64::try_from(lock::LIMIT).unwrap_or(u64::MAX);
+        let _ = file.take(limit.saturating_add(1)).read_to_end(&mut bytes);
+    }
+    // A file that is not text is there all the same: `check` says that it cannot be read.
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// `ciphound lock`: write `cbom.lock`, or check the project against it.
 fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
     let folder = one(rest)?.unwrap_or(".");
@@ -187,9 +216,7 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
         return Err(CiphoundError::usage(message, "ciphound lock, in a project"));
     }
     let file = Path::new(folder).join(lock::NAME);
-    // A file that is not text is there all the same: `check` says that it cannot be read.
-    let old = std::fs::read(&file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
-    let old = old.unwrap_or_default();
+    let old = read_lock(&file)?;
     let report = crate::report(Some(folder), rules, &Network::default(), today)?;
     // What could not be read can hold a use that nobody sees: it is said each time.
     let doubts = report.ports.iter().flat_map(|port| &port.seen.not_read);
