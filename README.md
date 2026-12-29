@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/public/img/whippet.9b6c57f1.svg" alt="An orange whippet with a purple scarf" width="132" height="96">
+</p>
+
 <h1 align="center">ciphound</h1>
 
 <p align="center"><b>Where do we use it, and how do we fix it?</b></p>
