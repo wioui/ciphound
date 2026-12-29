@@ -1,0 +1,47 @@
+# What NIST does not accept, and from which day. SP 800-131A is about what is refused already.
+
+[[rule]]
+name = "NIST SP 800-131A"
+algorithms = ["SHA-1"]
+roles = ["signature", "authority"]
+source = "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+read = 2026-12-29
+
+[[rule]]
+name = "NIST SP 800-131A"
+algorithms = ["RSA"]
+roles = ["key exchange", "signature", "authority"]
+below = 2048
+source = "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+read = 2026-12-29
+
+[[rule]]
+name = "NIST SP 800-131A"
+algorithms = ["DH"]
+roles = ["key exchange"]
+below = 2048
+source = "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+read = 2026-12-29
+
+[[rule]]
+name = "NIST SP 800-131A"
+algorithms = ["3DES"]
+roles = ["encryption"]
+source = "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+read = 2026-12-29
+
+[[rule]]
+name = "NIST IR 8547 (deprecated)"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA"]
+roles = ["key exchange", "signature", "authority"]
+after = 2030-12-31
+source = "https://csrc.nist.gov/pubs/ir/8547/final"
+read = 2026-12-29
+
+[[rule]]
+name = "NIST IR 8547 (disallowed)"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA"]
+roles = ["key exchange", "signature", "authority"]
+after = 2035-12-31
+source = "https://csrc.nist.gov/pubs/ir/8547/final"
+read = 2026-12-29

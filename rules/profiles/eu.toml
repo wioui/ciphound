@@ -1,0 +1,71 @@
+# A summary by ciphound, not an official list: the roadmap of the Member States, and the mechanisms
+# that the European Cybersecurity Certification Group agrees to.
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["SSL 2.0", "SSL 3.0", "TLS 1.0", "TLS 1.1"]
+roles = ["protocol"]
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["RC4", "DES"]
+roles = ["encryption"]
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["SHA-1", "MD5"]
+roles = ["signature", "authority"]
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["RSA"]
+roles = ["key exchange", "signature", "authority"]
+below = 3000
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["DH"]
+roles = ["key exchange"]
+below = 3000
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["3DES"]
+roles = ["encryption"]
+after = 2027-12-31
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "ECCG Agreed Mechanisms 3.0"
+algorithms = ["TLS 1.2"]
+roles = ["protocol"]
+after = 2031-12-31
+source = "https://certification.enisa.europa.eu/document/download/66de2afa-4863-4115-8253-855a557b6967_en?filename=202612-eccg-acm-3.0.pdf"
+read = 2026-12-29
+
+[[rule]]
+name = "EU PQC roadmap, high-risk uses"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA"]
+roles = ["key exchange", "signature", "authority"]
+after = 2030-12-31
+source = "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography"
+read = 2026-12-29
+
+[[rule]]
+name = "EU PQC roadmap, medium-risk uses"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA"]
+roles = ["key exchange", "signature", "authority"]
+after = 2035-12-31
+source = "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography"
+read = 2026-12-29

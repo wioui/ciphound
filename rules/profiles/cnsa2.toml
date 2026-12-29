@@ -1,0 +1,18 @@
+# CNSA 2.0 is for the national security systems of the United States. It takes ML-KEM-1024,
+# ML-DSA-87, AES-256 and SHA-384 or SHA-512, and LMS or XMSS for firmware.
+
+[[rule]]
+name = "CNSA 2.0 for new systems"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA", "X25519MLKEM768", "SecP256r1MLKEM768", "sntrup761x25519", "ML-KEM-512", "ML-KEM-768", "ML-DSA-44", "ML-DSA-65", "SLH-DSA", "AES-128-GCM", "AES-128-CTR", "AES-128-CBC", "AES-192-CTR", "AES-192-CBC", "ChaCha20-Poly1305", "3DES", "DES", "RC4", "SHA-1", "MD5", "SHA-224", "SHA-256", "SSL 2.0", "SSL 3.0", "TLS 1.0", "TLS 1.1"]
+roles = []
+after = 2026-12-31
+source = "https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0__FAQ_v2.2.PDFA_2.0_FAQ_.PDF"
+read = 2026-12-29
+
+[[rule]]
+name = "CNSA 2.0 for all systems"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA", "X25519MLKEM768", "SecP256r1MLKEM768", "sntrup761x25519", "ML-KEM-512", "ML-KEM-768", "ML-DSA-44", "ML-DSA-65", "SLH-DSA", "AES-128-GCM", "AES-128-CTR", "AES-128-CBC", "AES-192-CTR", "AES-192-CBC", "ChaCha20-Poly1305", "3DES", "DES", "RC4", "SHA-1", "MD5", "SHA-224", "SHA-256", "SSL 2.0", "SSL 3.0", "TLS 1.0", "TLS 1.1"]
+roles = []
+after = 2031-12-31
+source = "https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0__FAQ_v2.2.PDFA_2.0_FAQ_.PDF"
+read = 2026-12-29
