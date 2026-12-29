@@ -6,8 +6,9 @@ A Worker cannot: its sockets are refused for the addresses of Cloudflare, and a 
 web is behind them. For a container, the documentation says nothing. The website runs its probe in a
 container, so this folder asks the question once, for real, before the rest is deployed.
 
-It was written after the documentation of 29 December 2026 and **never run at Cloudflare**. The
-script that it runs inside the container was run on a Mac, where it works.
+**The answer on 29 December 2026: yes**, over IPv4 and over IPv6, three times out of three. Each site
+that has an address answered, in TLS 1.3. So the probe can run at Cloudflare, and this folder is only
+there to ask again.
 
 ## What it does
 
@@ -16,7 +17,7 @@ which has Node. In it, a small script opens one TLS connection to three sites be
 to three that are not, over IPv4 and over IPv6, and closes it. It asks for no page. Then the
 container is destroyed.
 
-There is no image to build, so it should need no Docker.
+There is no image to build, so it needs no Docker.
 
 ## Run it
 
@@ -28,6 +29,8 @@ bunx wrangler login
 bunx wrangler deploy
 curl https://ciphound-check.YOUR-SUBDOMAIN.workers.dev/
 bunx wrangler delete
+bunx wrangler containers list          # then delete it too: it stays, and it can cost
+bunx wrangler containers delete ID
 ```
 
 `wrangler deploy` prints the real address. After a first deploy, Cloudflare needs a few minutes

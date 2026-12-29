@@ -4,8 +4,7 @@
 // documentation says it for a container. So this asks: it starts a container, opens a TLS
 // connection to a few sites from inside it, and prints what happened.
 //
-// Written after the documentation of 29 December 2026, and never run. It is deployed once, by
-// hand, then deleted.
+// Deployed once, by hand, on 29 December 2026, then deleted: README.md has the answer.
 
 import { DurableObject } from "cloudflare:workers";
 

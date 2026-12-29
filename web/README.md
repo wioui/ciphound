@@ -23,7 +23,7 @@ this file says which ones.
 | `schema.sql` | The three tables. |
 | `../src/bin/probe.rs` | The probe. It checks the name and the address again, looks, and returns the report. |
 | `container/` | The image of the probe. |
-| `check/` | One question to ask Cloudflare before the first deploy. |
+| `check/` | One question to Cloudflare, before the first deploy: can the probe run there? Yes. |
 | `dev/`, `test/` | The local server and the tests. Node plays Cloudflare. |
 
 ## Run it on this machine
@@ -121,8 +121,8 @@ You need an account at Cloudflare with the paid plan of Workers, $5 a month: the
 containers. You need Docker running: Wrangler builds the image of the probe on your machine. Take
 the newest Wrangler, because the settings of the container are new.
 
-1. Ask the question of [`check/`](check/README.md). Its answer says if the probe can run at
-   Cloudflare at all.
+1. Nothing to ask any more: a container can connect to a site behind Cloudflare. It was asked on
+   29 December 2026, with [`check/`](check/README.md).
 2. Make the database, and put the `database_id` that it prints in `wrangler.toml`:
 
    ```sh
@@ -152,7 +152,7 @@ the newest Wrangler, because the settings of the container are new.
 The first build is slow: it compiles the whole program for `linux/amd64`, and a Mac with an Apple
 chip has to play that processor.
 
-**In the dashboard of Cloudflare**, for the zone of the domain. Each of these would break a promise of
+**In the dashboard of Cloudflare**, for the zone of the domain. Each of these can break a promise of
 the website:
 
 | Setting | Value | Why |
@@ -162,6 +162,7 @@ the website:
 | Web Analytics, automatic setup | off for this name | It adds a script. `no-transform` already stops it. |
 | Network Error Logging | off | It asks browsers to write to another address of Cloudflare. |
 | Managed `robots.txt` | off | It writes its own lines before ours. |
+| Always Use HTTPS | on | Without it, the first visit can send the link of a result in clear. |
 
 And one rate limiting rule: more than 5 requests in 10 seconds from one address to `/look`, blocked.
 
@@ -223,20 +224,16 @@ The prices were read on 29 December 2026:
 
 **Written and never run**, because only Cloudflare can run them:
 
-- `wrangler.toml` and `check/wrangler.toml`. Wrangler 4.177 accepts both with `deploy --dry-run`, which
-  sends nothing. Cloudflare never got them.
+- `wrangler.toml`. Wrangler 4.177 accepts it with `deploy --dry-run`, which sends nothing. Cloudflare
+  never got it.
 - `src/container.js`. Its logic was tried with a fake container. The real calls were not.
 - `container/Dockerfile`. The image was never built.
-- `check/worker.js`. The script that it runs in the container was run on a Mac. The rest was not.
 - The Worker under `wrangler dev`, and with the real D1.
 - The files of `public/` at Cloudflare. `dev/assets.js` plays them after the documentation.
 
-**Not known:** if a container of Cloudflare can connect to a site behind Cloudflare. `check/` asks.
-If it cannot, the probe runs on another host, and `check/README.md` says what changes.
-
 **Not there:**
 
-- Some lines of the legal notice: the address, the capital, the telephone numbers and the director of
+- Some lines of the legal notice: the address, the capital, the telephone number and the director of
   publication. They say `[TO FILL]`.
 - The program: nobody outside can get it before the first release. `SOON` in `src/pages.js` says it on
   the pages of the Worker, and the parts "The program" and "Get the program" on the first page.

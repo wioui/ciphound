@@ -127,7 +127,7 @@ with the link of the result. You can also complain to the
 <div><dt>Director of publication</dt><dd>[TO FILL]</dd></div>
 <div><dt>Contact</dt><dd>${mail}</dd></div>
 <div><dt>Host</dt><dd>Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, United States.
-Telephone: [TO FILL]</dd></div>
+Telephone: +1 888 993 5273</dd></div>
 </dl>
 
 <footer><a href="/">Look at a site</a></footer>
