@@ -136,7 +136,7 @@ the newest Wrangler, because the settings of the container are new.
    for a name that does not exist yet.
 
    ```sh
-   bunx wrangler deploy
+   bun run deploy
    openssl rand -base64 32 | bunx wrangler secret put SALT
    ```
 

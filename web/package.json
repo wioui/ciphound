@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "deploy": "bunx wrangler deploy",
     "test": "node --test test/"
   }
 }
