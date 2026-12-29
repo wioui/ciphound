@@ -595,13 +595,13 @@ fn ask_other(seen: &Seen, without: &[u16], network: &Network) -> Option<bool> {
         tls::ask_signatures(network, address, name, without, until)
     };
     // The same question with every signature says if the server answers it at all.
-    if !matches!(ask(&[]), tls::Answer::Hello(..)) {
+    if ask(&[]) != tls::Flight::Sent {
         return None;
     }
     match ask(without) {
-        tls::Answer::Hello(..) => Some(true),
-        tls::Answer::Alert(40 | 47 | 80) => Some(false),
-        _ => None,
+        tls::Flight::Sent => Some(true),
+        tls::Flight::Refused => Some(false),
+        tls::Flight::Unclear => None,
     }
 }
 

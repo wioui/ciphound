@@ -408,18 +408,79 @@ pub fn ask_groups(
     groups: &[u16],
     until: Instant,
 ) -> Answer {
-    ask_with(network, address, name, groups, &SIGNATURES, &[], until)
+    let hello = hello_with(name, groups, &SIGNATURES, &[]);
+    let mut connection = match network.open(address, until) {
+        Ok(connection) => connection,
+        Err(error) => return Answer::NotOpen(Failure::from(&error)),
+    };
+    let mut bytes = Vec::new();
+    if let Err(error) = connection.write_all(&hello) {
+        return Answer::Failed(Failure::from(&error));
+    }
+    let mut buffer = [0; 4096];
+    loop {
+        let failure = match connection.read(&mut buffer) {
+            Ok(0) => Failure::Cut,
+            Ok(size) => {
+                bytes.extend(&buffer[..size]);
+                match read_answer(&bytes) {
+                    Some(answer) => return answer,
+                    None => continue,
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => Failure::from(&error),
+        };
+        return read_last_answer(&bytes, failure);
+    }
 }
 
-/// Does the server have a certificate for a visitor who takes only these signatures? The hello
-/// holds a key for X25519, so that the server chooses its certificate before it answers.
+/// What a server does after its hello, for a visitor who takes only some signatures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flight {
+    /// The rest of its answer came, too long to be a refusal: it holds a certificate.
+    Sent,
+    /// It said no, before its hello or just after.
+    Refused,
+    Unclear,
+}
+
+/// A refusal after the hello is one short encrypted record: 19 bytes in OpenSSL, Go and rustls.
+const REFUSAL_AT_MOST: usize = 64;
+/// The smallest certificate, with its signature and the end of the handshake, is far longer.
+const CERTIFICATE_AT_LEAST: usize = 200;
+
+/// The size of the encrypted records, as their headers say it.
+fn encrypted_size(bytes: &[u8]) -> usize {
+    let mut rest = Bytes(bytes);
+    let mut total = 0;
+    while let (Some(kind @ 20..=23), Some(_), Some(size)) =
+        (rest.number(1), rest.number(2), rest.number(2))
+    {
+        if size > LARGEST_RECORD {
+            break;
+        }
+        if kind == 23 {
+            total += size;
+        }
+        if rest.take(size).is_none() {
+            break;
+        }
+    }
+    total
+}
+
+/// Does the server have a certificate for a visitor who takes only these signatures?
+///
+/// The hello holds a key for X25519, so the server answers in one time. Some servers choose their
+/// certificate after their hello: only what comes after it says if they go on.
 pub fn ask_signatures(
     network: &Network,
     address: SocketAddr,
     name: Option<&str>,
     without: &[u16],
     until: Instant,
-) -> Answer {
+) -> Flight {
     let left: Vec<u16> = SIGNATURES
         .into_iter()
         .filter(|signature| !without.contains(signature))
@@ -428,18 +489,46 @@ pub fn ask_signatures(
     // chooses its certificate. Any 32 bytes are a key of X25519, and nobody finishes this exchange.
     let random = random();
     let share = [&[0x00, 0x1d][..], &sized(&random[..32])].concat();
-    ask_with(network, address, name, &[0x001d], &left, &share, until)
+    let hello = hello_with(name, &[0x001d], &left, &share);
+    let Ok(mut connection) = network.open(address, until) else {
+        return Flight::Unclear;
+    };
+    if connection.write_all(&hello).is_err() {
+        return Flight::Unclear;
+    }
+    let mut bytes = Vec::new();
+    let mut buffer = [0; 4096];
+    loop {
+        // A server that says no closes. One that is only slow says nothing about its certificate.
+        let (is_over, is_closed) = match connection.read(&mut buffer) {
+            Ok(0) => (true, true),
+            Ok(size) => {
+                bytes.extend(&buffer[..size]);
+                (false, false)
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => (true, Failure::from(&error) == Failure::Cut),
+        };
+        match read_answer(&bytes) {
+            Some(Answer::Hello(_)) => match encrypted_size(&bytes) {
+                size if size >= CERTIFICATE_AT_LEAST => return Flight::Sent,
+                1..=REFUSAL_AT_MOST if is_closed => return Flight::Refused,
+                _ if is_over => return Flight::Unclear,
+                _ => {}
+            },
+            Some(Answer::Alert(_)) => return Flight::Refused,
+            Some(_) => return Flight::Unclear,
+            None if is_over => return Flight::Unclear,
+            None => {}
+        }
+        if bytes.len() > 2 * LARGEST_RECORD {
+            return Flight::Unclear;
+        }
+    }
 }
 
-fn ask_with(
-    network: &Network,
-    address: SocketAddr,
-    name: Option<&str>,
-    groups: &[u16],
-    signatures: &[u16],
-    share: &[u8],
-    until: Instant,
-) -> Answer {
+/// A hello of TLS 1.3 alone, with these groups, these signatures and this key.
+fn hello_with(name: Option<&str>, groups: &[u16], signatures: &[u16], share: &[u8]) -> Vec<u8> {
     let mut extensions = Vec::new();
     if let Some(name) = name {
         let name = [&[0][..], &sized(name.as_bytes())].concat();
@@ -470,32 +559,7 @@ fn ask_with(
     let body = [start, sized(&extensions)].concat();
     let size = (body.len() as u32).to_be_bytes();
     let message = [&[1][..], &size[1..], &body].concat();
-    let hello = [&[22, 3, 1][..], &sized(&message)].concat();
-
-    let mut connection = match network.open(address, until) {
-        Ok(connection) => connection,
-        Err(error) => return Answer::NotOpen(Failure::from(&error)),
-    };
-    let mut bytes = Vec::new();
-    if let Err(error) = connection.write_all(&hello) {
-        return Answer::Failed(Failure::from(&error));
-    }
-    let mut buffer = [0; 4096];
-    loop {
-        let failure = match connection.read(&mut buffer) {
-            Ok(0) => Failure::Cut,
-            Ok(size) => {
-                bytes.extend(&buffer[..size]);
-                match read_answer(&bytes) {
-                    Some(answer) => return answer,
-                    None => continue,
-                }
-            }
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => Failure::from(&error),
-        };
-        return read_last_answer(&bytes, failure);
-    }
+    [&[22, 3, 1][..], &sized(&message)].concat()
 }
 
 // --- question 1 ----------------------------------------------------------------------------------
