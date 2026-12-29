@@ -96,27 +96,29 @@ A commit is one short sentence that says what changes, such as "Read the groups 
 
 ## Release
 
+The repository has to be public: in a private one, GitHub does not sign the programs, and the release
+stops there. To try the build before, start the `release` workflow by hand in Actions. It builds and
+tests every program, and publishes nothing.
+
 1. Change the version in `Cargo.toml`, run `cargo build` so that `Cargo.lock` follows, and
    complete `CHANGELOG.md`.
 2. Push a tag: `git tag v0.1.0 && git push origin v0.1.0`.
-3. The workflow builds the programs for Linux and macOS, and publishes them on GitHub.
-4. Approve the `pypi`, `crates-io` and `homebrew` environments to publish there too.
-5. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.0 && git push -f origin v0`.
+3. The workflow builds the programs for Linux and macOS, signs them, and publishes them on GitHub.
+4. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.0 && git push -f origin v0`.
 
-The first release needs more, once, and in this order. crates.io only trusts a workflow for a crate
-that exists, so the first version goes there by hand. And GitHub signs the programs and waits for an
-approval only in a public repository, so the tag comes after.
+### Somewhere else than GitHub
 
-1. In Actions, start the `release` workflow by hand: it builds and tests every program, and publishes
-   nothing.
-2. Run `cargo publish --locked` with a token of crates.io, then delete the token. It takes the name,
-   which the documents give, before anybody else can. It cannot be undone.
-3. Make the repository public.
-4. Create the three environments in the settings of the repository, `pypi`, `crates-io` and
-   `homebrew`, each with a required reviewer. Without one, a tag publishes there at once.
-5. On PyPI, add a pending trusted publisher: project `ciphound`, workflow `release.yml`,
-   environment `pypi`. It does not keep the name: only the release takes it. In the settings of the
-   crate, add the same one with the environment `crates-io`.
-6. Create the repository `homebrew-tap`, and a token that can only write in it. Save it as the
-   secret `HOMEBREW_TAP_TOKEN` of the environment `homebrew`.
-7. Push the tag. Do not approve `crates-io` this time: this version is already there.
+crates.io, PyPI and Homebrew are written in the workflow, and off. For each one, first create its
+environment in the settings of the repository, with a required reviewer. Without one, a tag publishes
+there at once. Then:
+
+- `crates-io`: crates.io only trusts a workflow for a crate that exists, so the first version goes
+  there by hand, with `cargo publish --locked`. It cannot be undone. In the settings of the crate, add
+  the trusted publisher: workflow `release.yml`, environment `crates-io`.
+- `pypi`: on PyPI, add a pending trusted publisher: project `ciphound`, workflow `release.yml`,
+  environment `pypi`. It does not keep the name: only a release takes it.
+- `homebrew`: create the repository `homebrew-tap`, and a token that can only write in it. Save it as
+  the secret `HOMEBREW_TAP_TOKEN` of the environment.
+
+Last, write their names in the variable `ALSO_PUBLISH` of the repository, such as `pypi crates-io`.
+Until a name is taken, no document may tell people to install from there.

@@ -2,6 +2,8 @@ name: release
 
 # Push a tag such as v0.1.0. Started by hand, it builds everything and publishes nothing.
 # The tag v0, which the GitHub Action is used with, does not start it.
+# It publishes on GitHub only. The variable ALSO_PUBLISH of the repository turns on the others, such as
+# "pypi crates-io homebrew": CONTRIBUTING.md says what each one needs first.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
@@ -73,7 +75,7 @@ jobs:
             --notes "What changed: https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/CHANGELOG.md"
 
   pypi:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && contains(vars.ALSO_PUBLISH, 'pypi')
     needs: github
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,7 +94,7 @@ jobs:
 
   # crates.io gives a token for thirty minutes to this workflow, in this environment, and to no other.
   crates:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && contains(vars.ALSO_PUBLISH, 'crates-io')
     needs: github
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -115,7 +117,7 @@ jobs:
 
   # The formula names the programs of the release above, with their SHA-256.
   homebrew:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && contains(vars.ALSO_PUBLISH, 'homebrew')
     needs: github
     runs-on: ubuntu-latest
     timeout-minutes: 10
