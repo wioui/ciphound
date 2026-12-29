@@ -703,10 +703,11 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
         let reason = "it was not sent, or not readable".to_owned();
         reading.doubt(Subject::Certificate, reason);
     }
-    // Question 1 does not offer RSA, and a browser can, after the others. Question 4 offers both.
+    // Question 1 does not offer RSA, and a browser can, after ECDHE. Question 4 offers both, and the
+    // old Diffie-Hellman too, that a browser does not have: this answer hides what a browser gets.
     let is_tls12 = told.hello().is_some_and(|hello| hello.version == 0x0303);
     let has_better = matches!(answers.get(&Q::Tls12), Some(A::Hello(hello))
-        if names::suite(hello.suite).is_some_and(|suite| names::agreement(suite) != Agreement::Rsa));
+        if names::suite(hello.suite).is_some_and(|suite| names::agreement(suite) == Agreement::Curve));
     let here = |is_it: bool| is_it.then_some(reading.place.address);
     Port::Seen(Box::new(Seen {
         origin: Origin::Server,

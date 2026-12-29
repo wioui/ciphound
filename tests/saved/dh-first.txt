@@ -1,0 +1,18 @@
+$ ciphound dh-first.example
+
+  dh-first.example                                                   2 changes
+
+  1  weak today: the key exchanges DH-2048 and RSA-2048 are still      test it
+     accepted
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+              nginx, in the http block of nginx.conf, instead of each
+              ssl_ciphers line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+     Undo     Put the old line back
+     Check    ciphound dh-first.example
+
+  Uses          TLS 1.2 with X25519
+  26 Feb 2027   The certificate ends
+
+  +1 more change: --all. Rules of 29 December 2026
+

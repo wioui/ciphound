@@ -259,8 +259,8 @@ pub struct Seen {
     pub greeting: Option<String>,
     /// The addresses that answer a small first message, and cut the larger one of a browser.
     pub cuts_browsers: Vec<Option<IpAddr>>,
-    /// The addresses where a browser of today can still get the key exchange RSA: TLS 1.3 is off, and
-    /// nothing shows that the server prefers another one.
+    /// The addresses where a browser of today could still get the key exchange RSA: TLS 1.3 is off,
+    /// and nothing shows that the server prefers ECDHE.
     pub rsa_for_browsers: Vec<Option<IpAddr>>,
     pub uses: Vec<Use>,
     pub not_read: Vec<NotRead>,

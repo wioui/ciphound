@@ -91,8 +91,8 @@ clients use it, and the title says so:
 The standard forbids it since 2026: who gets the key of the server can read what these clients sent
 before. It is `weak today`, and not only `readable later`, when:
 
-- a real connection got it, or a browser can get it: TLS 1.3 is off, and the server does not prefer
-  another one;
+- a real connection got it, or a browser could: TLS 1.3 is off, and nothing shows that the server
+  prefers ECDHE;
 - the key has less than 2048 bits, or ciphound does not know its size;
 - it is in a file: nothing there shows what a connection gets.
 

@@ -82,6 +82,9 @@ fn what_is_weak_is_found() {
         ("ciphers", "", "DH-2048 DH-3072", "", "anonymous"),
         ("rsa-also", "", "", "", ""),
         ("rsa-first", "", "RSA-2048", "", ""),
+        // It said Diffie-Hellman to the client that offers all: a browser has no such thing, and nobody
+        // knows what it gets.
+        ("dh-first", "", "DH-2048 RSA-2048", "", ""),
         ("dh-also", "", "DH-1024", "", ""),
         ("triple", "TLS 1.0 TLS 1.1", "RSA-2048", "3DES", ""),
         ("rsa", "", "RSA-2048", "", ""),

@@ -80,6 +80,11 @@ fn only_what_old_clients_get_is_softer() {
             State::Weak,
             "the key exchange RSA-2048 is still",
         ),
+        (
+            "dh-first",
+            State::Weak,
+            "the key exchanges DH-2048 and RSA-2048 are still",
+        ),
         ("weak", State::Weak, "3DES and the key exchange RSA-1024"),
         ("old", State::Weak, "3DES and the key exchange RSA-1024"),
         ("ciphers", State::Weak, "a connection without a certificate"),

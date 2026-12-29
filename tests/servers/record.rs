@@ -307,6 +307,15 @@ const SITES: &[Site] = &[
     Site {
         chain: RSA,
         ..site(
+            "dh-first.example",
+            "TLS 1.3 is off, and it prefers the old Diffie-Hellman, then the key of the certificate",
+            "-max_protocol TLSv1.2 -serverpref -cipher \
+             DHE-RSA-AES128-GCM-SHA256:AES128-GCM-SHA256:ECDHE+AESGCM",
+        )
+    },
+    Site {
+        chain: RSA,
+        ..site(
             "dh-also.example",
             "The same, with the old Diffie-Hellman and a prime of 1024 bits",
             "-min_protocol TLSv1.2 -dhparam dh1024.pem -cipher \
