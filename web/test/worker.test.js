@@ -636,6 +636,19 @@ test("each fact is what the report says, and a doubt is never a yes", async (t) 
   }
 });
 
+test("a change that is a choice does not say that it has to be made", async (t) => {
+  const say = async (...risks) =>
+    factsIn(
+      await resultOf(t, report((made) => {
+        made.summary.changes = risks.length;
+        made.fixes = risks.map((risk) => ({ title: "A", risk }));
+      })),
+    );
+  assert.ok((await say("your call")).includes("What is missing 1 change, your call First: A"));
+  assert.ok((await say("your call", "your call")).includes("2 changes, your call First: A"));
+  assert.ok((await say("test it", "your call")).includes("2 changes to make First: A"));
+});
+
 test("the whippet only comes when there is nothing to change", async (t) => {
   const isThere = async (change) => (await resultOf(t, report(change))).includes("/img/whippet.");
   const good = await resultOf(t, report());

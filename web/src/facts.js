@@ -24,6 +24,8 @@ export function factsOf(json) {
         changes,
         waits,
         first: first ? String(first.title) : null,
+        // Nothing has to be done: only the owner of the site knows if it is wanted.
+        isChoice: changes > 0 && report.fixes.every((fix) => fix.risk === "your call"),
         isNothing: changes === 0 && waits === 0 && open.length === 0,
         isDoubt: open.includes("cant_tell") || open.includes("not_read"),
       },

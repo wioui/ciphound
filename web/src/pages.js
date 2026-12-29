@@ -157,7 +157,7 @@ function signature({ state, algorithm, isAbove }) {
   return fact("Certificate signature", answer, algorithm ? escape(algorithm) + where : "");
 }
 
-function missing({ changes, waits, first, isNothing, isDoubt }) {
+function missing({ changes, waits, first, isNothing, isDoubt, isChoice }) {
   const name = "What is missing";
   if (isNothing) return fact(name, "Nothing to change today", "");
   if (changes + waits === 0) {
@@ -165,8 +165,10 @@ function missing({ changes, waits, first, isNothing, isDoubt }) {
     return fact(name, "no change found", `${more} <a href="#report">The report says what.</a>`);
   }
   const waiting = `${plural(waits, "waits", "wait")} for someone else`;
-  const [answer, rest] =
-    changes === 0 ? [waiting, ""] : [plural(changes, "change to make", "changes to make"), waiting];
+  const mine = isChoice
+    ? `${plural(changes, "change", "changes")}, your call`
+    : plural(changes, "change to make", "changes to make");
+  const [answer, rest] = changes === 0 ? [waiting, ""] : [mine, waiting];
   const more = waits > 0 && rest ? `${rest}. ` : "";
   return fact(name, answer, `${more}First: <a href="#report">${escape(first)}</a>`);
 }
