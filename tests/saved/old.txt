@@ -13,7 +13,8 @@ $ ciphound old.example
                 SSH with ecdh-sha2-nistp384
   1 Jan 2030    The certificate ends
 
-  Can't tell    post-quantum: the server cut the connection
+  Can't tell    if it accepts post-quantum when nothing else is offered: the
+                server cut the connection
 
   +4 more changes, 2 not read: --all. Rules of 29 December 2026
 
@@ -200,7 +201,8 @@ $ ciphound old.example --all
                 CA of a company is not public, and the server did not send it
                 If it is yours, look at its own certificate: openssl x509
                 -noout -text -in FILE
-                post-quantum of old.example:443: the server cut the connection
+                if old.example:443 accepts post-quantum when nothing else is
+                offered: the server cut the connection
                 Look for the list of groups in the settings of the server.
                 the size of the RSA key of old.example:22: an SSH server does
                 not say it in its lists

@@ -516,7 +516,8 @@ test("a result starts with the three facts of its report", async (t) => {
   const page = await resultOf(t, saved("old"));
   assert.equal(
     factsIn(page).trim(),
-    "Key exchange can't tell X25519 (chosen). Asked for post-quantum, the server cut the connection. " +
+    "Key exchange not post-quantum X25519 (chosen). " +
+      "When only post-quantum was offered, the server cut the connection. " +
       "Certificate signature not post-quantum yet RSA-1024 " +
       "What is missing 5 changes to make First: TLS 1.0 and TLS 1.1 are still accepted",
   );
@@ -548,6 +549,8 @@ function report(change = () => {}) {
   return made;
 }
 
+const UNANSWERED = { what: "post-quantum", reason: "the server cut" };
+
 test("each fact is what the report says, and a doubt is never a yes", async (t) => {
   const say = async (change) => factsIn(await resultOf(t, report(change)));
   assert.match(await say(), /exchange post-quantum X25519MLKEM768 \(chosen\) .* not post-quantum yet P-256/);
@@ -560,8 +563,32 @@ test("each fact is what the report says, and a doubt is never a yes", async (t) 
     ["only offered", (_, port) => (port.uses[0].standing = "offered"), "can't tell Certificate"],
     [
       "no answer to post-quantum",
-      (_, port) => port.not_read.push({ what: "post-quantum", reason: "the server cut" }),
-      "can't tell X25519MLKEM768 (chosen). Asked for post-quantum, the server cut.",
+      (_, port) => port.not_read.push(UNANSWERED),
+      "can't tell X25519MLKEM768 (chosen). When only post-quantum was offered, the server cut.",
+    ],
+    [
+      "no answer to post-quantum, and another exchange",
+      (_, port) => {
+        port.uses[0].post_quantum = false;
+        port.not_read.push(UNANSWERED);
+      },
+      "not post-quantum X25519MLKEM768 (chosen). When only post-quantum was offered, the server cut.",
+    ],
+    [
+      "no answer to post-quantum, and an unknown name",
+      (_, port) => {
+        port.uses[0].post_quantum = null;
+        port.not_read.push(UNANSWERED);
+      },
+      "can't tell X25519MLKEM768 (chosen). When only post-quantum was offered, the server cut.",
+    ],
+    [
+      "no answer to post-quantum, and no exchange",
+      (_, port) => {
+        port.uses.shift();
+        port.not_read.push(UNANSWERED);
+      },
+      "can't tell When only post-quantum was offered, the server cut.",
     ],
   ]) {
     assert.ok((await say(change)).includes(`Key exchange ${expected}`), what);

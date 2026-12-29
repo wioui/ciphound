@@ -520,26 +520,24 @@ impl<'a> View<'a> {
     /// this line". A few, and the others are in --all.
     fn cant_tell(&self) -> Vec<String> {
         const MOST: usize = 3;
-        let mut groups: Vec<(&str, Vec<String>)> = Vec::new();
+        let mut groups: Vec<(&NotRead, Vec<String>)> = Vec::new();
         for doubt in &self.doubts {
-            let what = match is_its_place(doubt) {
-                true => doubt.place.to_string(),
-                false => doubt.what.word().to_owned(),
-            };
-            match groups
-                .iter_mut()
-                .find(|(reason, _)| *reason == doubt.reason)
-            {
+            let what = words::doubt(doubt, false);
+            // The one about post-quantum is a whole sentence: it is not in a list of names.
+            let is_sentence = |it: &NotRead| it.what == Subject::PostQuantum;
+            match groups.iter_mut().find(|(first, _)| {
+                first.reason == doubt.reason && is_sentence(first) == is_sentence(doubt)
+            }) {
                 Some((_, subjects)) if subjects.contains(&what) => {}
                 Some((_, subjects)) => subjects.push(what),
-                None => groups.push((&doubt.reason, vec![what])),
+                None => groups.push((doubt, vec![what])),
             }
         }
         let shown = groups.iter().take(MOST).enumerate();
         let mut lines: Vec<String> = shown
-            .flat_map(|(at, (reason, subjects))| {
+            .flat_map(|(at, (first, subjects))| {
                 let label = if at == 0 { "Can't tell" } else { "" };
-                let text = format!("{}: {reason}", words::a_few(subjects, 3));
+                let text = format!("{}: {}", words::a_few(subjects, 3), first.reason);
                 self.screen.labelled(2, label, &text, FACT)
             })
             .collect();
@@ -618,10 +616,7 @@ impl<'a> View<'a> {
             .flat_map(|port| &port.seen.not_read);
         for (at, doubt) in doubts.enumerate() {
             let label = if at == 0 { "Not read" } else { "" };
-            let text = match is_its_place(doubt) {
-                true => format!("{}: {}", doubt.place, doubt.reason),
-                false => format!("{} of {}: {}", doubt.what.word(), doubt.place, doubt.reason),
-            };
+            let text = format!("{}: {}", words::doubt(doubt, true), doubt.reason);
             lines.extend(self.screen.labelled(2, label, &text, FACT));
             lines.extend(self.screen.block(&doubt.next, FACT, &[FAINT]));
         }
@@ -772,11 +767,6 @@ fn name_of(answer: &Answer, seen: &Seen) -> String {
             format!("{} of {}", found.algorithm, certificate.name)
         }
     }
-}
-
-/// A file, an entry or a tool is where its doubt is: "this file of a.py:6" says it twice.
-fn is_its_place(doubt: &NotRead) -> bool {
-    matches!(doubt.what, Subject::File | Subject::Entry | Subject::Tool)
 }
 
 const NO_POST_QUANTUM: &str = " has no post-quantum";

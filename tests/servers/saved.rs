@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::{env, fs};
 
-use ciphound::model::Report;
-use ciphound::report::data;
+use ciphound::model::{Report, Subject};
 use ciphound::report::terminal::{self, Screen};
+use ciphound::report::{data, html};
 
 use crate::{RULES, SERVERS, ask, report};
 
@@ -85,6 +85,53 @@ fn printed(host: &str) -> String {
         add(" --json", data::to_json(&json));
     }
     text
+}
+
+/// "TLS uses X25519, and not post-quantum" says what a connection got. The doubt next to it is about
+/// a client that offers nothing else, and it says so.
+#[test]
+fn a_known_key_exchange_is_not_in_doubt() {
+    let mut hosts = Vec::new();
+    for server in SERVERS.iter() {
+        let Ok(report) = ask(&server.host) else {
+            continue;
+        };
+        let mut doubts = report.ports.iter().flat_map(|port| &port.seen.not_read);
+        if !doubts.any(|doubt| doubt.what == Subject::PostQuantum) {
+            continue;
+        }
+        hosts.push(server.host.trim_end_matches(".example"));
+        let everything = Screen {
+            everything: true,
+            ..PLAIN
+        };
+        let page = html::render(&report, &RULES);
+        for (text, expected) in [
+            (
+                render(&report, PLAIN),
+                "if it accepts post-quantum when nothing else is offered: ",
+            ),
+            (
+                render(&report, everything),
+                "accepts post-quantum when nothing else is offered: ",
+            ),
+            (page, "accepts post-quantum when nothing else is offered: "),
+        ] {
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(text.contains(expected), "{}: {text}", server.host);
+            for wrong in ["Can't tell post-quantum", "post-quantum of "] {
+                assert!(!text.contains(wrong), "{}: {wrong}", server.host);
+            }
+        }
+        // For a program, the name does not change.
+        let json = data::to_json(&data::to_dict(&report, &RULES));
+        assert!(
+            json.contains("\"what\": \"post-quantum\""),
+            "{}",
+            server.host
+        );
+    }
+    assert_eq!(hosts.join(" "), "cuts-new old weak");
 }
 
 fn render(report: &Report, screen: Screen) -> String {

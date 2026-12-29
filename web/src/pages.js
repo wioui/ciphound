@@ -147,8 +147,8 @@ function fact(name, answer, more) {
 function exchange({ state, algorithm, why }) {
   const answer = { yes: "post-quantum", no: "not post-quantum", unknown: "can't tell" }[state];
   const name = algorithm ? `${escape(algorithm)} (chosen)` : "";
-  const reason = why ? `. Asked for post-quantum, ${escape(why)}.` : "";
-  return fact("Key exchange", answer, name + reason);
+  const reason = why ? `When only post-quantum was offered, ${escape(why)}.` : "";
+  return fact("Key exchange", answer, [name, reason].filter(Boolean).join(". "));
 }
 
 function signature({ state, algorithm, isAbove }) {

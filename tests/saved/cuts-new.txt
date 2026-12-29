@@ -12,7 +12,8 @@ $ ciphound cuts-new.example
   Uses          TLS 1.3 with X25519
   26 Feb 2027   The certificate ends
 
-  Can't tell    post-quantum: the server cut the connection
+  Can't tell    if it accepts post-quantum when nothing else is offered: the
+                server cut the connection
 
   Everything: --all. Rules of 29 December 2026
 
@@ -58,8 +59,8 @@ $ ciphound cuts-new.example --all
                   encryption: AES-256-GCM (chosen), AES-128-GCM
                   signature: SHA-256 of classic.example, SHA-256 of IT1
 
-  Not read      post-quantum of cuts-new.example:443: the server cut the
-                connection
+  Not read      if cuts-new.example:443 accepts post-quantum when nothing else
+                is offered: the server cut the connection
                 Look for the list of groups in the settings of the server.
 
   Rules of 29 December 2026

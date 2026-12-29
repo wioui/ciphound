@@ -102,7 +102,8 @@ test("the sample is what the program says of old.example, on port 443", () => {
   const chosen = uses.filter((use) => use.standing === "chosen");
   const exchange = chosen.find((use) => use.role === "key exchange");
   assert.ok(not_read.some((it) => it.what === "post-quantum"));
-  says(`Key exchange can't tell ${exchange.algorithm} (chosen).`);
+  assert.equal(exchange.post_quantum, false);
+  says(`Key exchange not post-quantum ${exchange.algorithm} (chosen).`);
   const key = chosen.find((use) => use.role === "signature");
   assert.equal(key.post_quantum, false);
   says(`Certificate signature not post-quantum yet ${key.algorithm}`);

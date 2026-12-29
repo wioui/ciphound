@@ -98,17 +98,21 @@ No answer, not readable, or unknown. It is never counted as fine. ciphound says 
 do about it.
 
 ```
-  Can't tell    post-quantum: the server cut the connection
+  Can't tell    if it accepts post-quantum when nothing else is offered: the
+                server cut the connection
 ```
 
 With `--all`:
 
 ```
-  Not read      post-quantum of cuts-new.example:443: the server cut the
-                connection
+  Not read      if cuts-new.example:443 accepts post-quantum when nothing else
+                is offered: the server cut the connection
                 Look for the list of groups in the settings of the server.
 ```
 
+- The doubt says only what is really unknown. Here a real connection got X25519, so the key exchange
+  is known, and it is not post-quantum. What nobody saw is the answer to a client that offers
+  nothing else.
 - A name that the rules do not know has the state `cant_tell`.
 - So has what is weak or not by what it protects, when nothing shows what that is: MD5 or SHA-1
   in code.

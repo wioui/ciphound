@@ -145,7 +145,7 @@ Something that was not read:
 
 | Field | Content |
 |---|---|
-| `what` | What ciphound wanted to know: `post-quantum`, `the size of the RSA key`, `this file`. |
+| `what` | What ciphound wanted to know: `post-quantum`, `the size of the RSA key`, `this file`. `post-quantum` is only the answer to a client that offers nothing else: what a real connection got is in `uses`. |
 | `where`, `address` | The place. |
 | `reason` | Why it could not: `the server cut the connection`. |
 | `next` | What to do about it. |

@@ -22,7 +22,8 @@ $ ciphound old.example
                 SSH with ecdh-sha2-nistp384
   1 Jan 2030    The certificate ends
 
-  Can't tell    post-quantum: the server cut the connection
+  Can't tell    if it accepts post-quantum when nothing else is offered: the
+                server cut the connection
 
   +4 more changes, 2 not read: --all. Rules of 29 December 2026
 ```

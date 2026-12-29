@@ -2,7 +2,7 @@
 
 use jiff::civil::Date;
 
-use crate::model::{Answer, Origin, Report, State, When};
+use crate::model::{Answer, NotRead, Origin, Report, State, Subject, When};
 use crate::shell;
 
 const MONTHS: [&str; 12] = [
@@ -41,6 +41,24 @@ pub fn day(day: Date) -> String {
 /// "15 Mar 2027"
 pub fn short_day(day: Date) -> String {
     format!("{} {} {}", day.day(), &month(day)[..3], day.year())
+}
+
+/// What a doubt is about. The key exchange of a real connection is known: when post-quantum is in
+/// doubt, only the answer to a client that offers nothing else is not.
+///
+/// A screen that already names the server leaves out the place.
+pub fn doubt(doubt: &NotRead, has_place: bool) -> String {
+    let place = has_place.then(|| doubt.place.to_string());
+    match (doubt.what, place) {
+        // A file, an entry or a tool is where its doubt is: "this file of a.py:6" says it twice.
+        (Subject::File | Subject::Entry | Subject::Tool, _) => doubt.place.to_string(),
+        (Subject::PostQuantum, place) => format!(
+            "if {} accepts post-quantum when nothing else is offered",
+            place.as_deref().unwrap_or("it")
+        ),
+        (what, Some(place)) => format!("{} of {place}", what.word()),
+        (what, None) => what.word().to_owned(),
+    }
 }
 
 /// "A, B and C"

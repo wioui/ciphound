@@ -338,10 +338,9 @@ fn not_read(page: &mut String, report: &Report) {
     for doubt in doubts(report) {
         let _ = writeln!(
             page,
-            "<li>{}: {} of {}: {}<br><span class=\"soft\">{}</span></li>",
+            "<li>{}: {}: {}<br><span class=\"soft\">{}</span></li>",
             word(State::CantTell, State::CantTell.word()),
-            escape(doubt.what.word()),
-            escape(&doubt.place.to_string()),
+            escape(&words::doubt(doubt, true)),
             escape(&doubt.reason),
             escape(&doubt.next)
         );

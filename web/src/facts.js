@@ -35,16 +35,19 @@ export function factsOf(json) {
   }
 }
 
-/** The key exchange that the server chose. */
+/**
+ * The key exchange that the server chose. It answers "no" by itself: what stays in doubt is only
+ * the answer to a client that offers nothing else than post-quantum.
+ */
 function exchangeOf(chosen, notRead) {
   const uses = chosen.filter((use) => use.role === "key exchange");
   const doubt = notRead.find((it) => it.what === "post-quantum");
-  const algorithm = uses.length > 0 ? String(uses[0].algorithm) : null;
-  if (doubt) return { state: "unknown", algorithm, why: String(doubt.reason) };
+  const why = doubt ? { why: String(doubt.reason) } : {};
   const no = uses.find((use) => use.post_quantum === false);
-  if (no) return { state: "no", algorithm: String(no.algorithm) };
-  const isYes = uses.length > 0 && uses.every((use) => use.post_quantum === true);
-  return { state: isYes ? "yes" : "unknown", algorithm };
+  if (no) return { state: "no", algorithm: String(no.algorithm), ...why };
+  const algorithm = uses.length > 0 ? String(uses[0].algorithm) : null;
+  const isYes = !doubt && uses.length > 0 && uses.every((use) => use.post_quantum === true);
+  return { state: isYes ? "yes" : "unknown", algorithm, ...why };
 }
 
 /** The certificate and the authorities above it: one that is not post-quantum is enough for "no". */
