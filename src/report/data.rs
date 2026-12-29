@@ -87,16 +87,35 @@ pub fn to_dict(report: &Report, rules: &Rules) -> Value {
             "sources": sources,
         })
     });
+    let notes = report
+        .notes
+        .iter()
+        .map(|(label, text)| json!({"label": label, "text": text}));
+    let mismatches = report.mismatches.iter().map(|it| {
+        json!({
+            "algorithm": it.algorithm,
+            "role": it.role.word(),
+            "where": it.place.to_string(),
+            "rule": it.rule,
+            "after": it.when.map(|day| day.to_string()),
+            "source": it.source.url,
+            "read": it.source.read.to_string(),
+        })
+    });
     json!({
         "ciphound": VERSION,
         "schema": SCHEMA,
         "target": report.target,
+        "title": report.title,
         "date": report.day.to_string(),
         "rules": report.rules.to_string(),
         "summary": summary,
         "fixes": ranked.collect::<Vec<Value>>(),
         "waits": waits.iter().map(|fix| fix_dict(fix, None, &check)).collect::<Vec<Value>>(),
         "dates": events.collect::<Vec<Value>>(),
+        "notes": notes.collect::<Vec<Value>>(),
+        "profile": report.profile,
+        "mismatches": mismatches.collect::<Vec<Value>>(),
         "ports": report.ports.iter().map(|port| port_dict(port, rules)).collect::<Vec<Value>>(),
     })
 }
@@ -176,6 +195,8 @@ fn port_dict(port: &Judged, rules: &Rules) -> Value {
     });
     json!({
         "where": port.seen.place.to_string(),
+        "origin": port.seen.origin.word(),
+        "program": port.seen.program,
         "service": port.seen.service.word(),
         "greeting": port.seen.greeting,
         "answers_for": provider.map(|product| &product.name),
@@ -211,6 +232,7 @@ fn use_dict(answer: &Answer) -> Value {
         "role": found.role.word(),
         "standing": found.standing.word(),
         "address": found.place.address,
+        "line": (found.place.line > 0).then_some(found.place.line),
         "state": answer.state.key(),
         "why": answer.why,
         "flaw": answer.flaw,

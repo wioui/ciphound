@@ -13,7 +13,9 @@ use crate::look::certificate::{self, Chain, Link, Named};
 use crate::look::names::{self, Agreement};
 use crate::look::ssh;
 use crate::look::tls::{self, Hello, Question};
-use crate::model::{Certificate, NotRead, Place, Role, Seen, Service, Standing, Subject, Use};
+use crate::model::{
+    Certificate, NotRead, Origin, Place, Role, Seen, Service, Standing, Subject, Use,
+};
 use crate::net::{Failure, Network, a_few_at_once};
 
 const SITE: u16 = 443;
@@ -218,6 +220,7 @@ fn place(host: &str, address: SocketAddr) -> Place {
         host: host.to_owned(),
         port: address.port(),
         address: Some(address.ip()),
+        line: 0,
     }
 }
 
@@ -249,6 +252,7 @@ fn ask_ssh(
             host: host.to_owned(),
             port,
             address: None,
+            line: 0,
         };
         Port::Nothing(place, Why::Failed(Failure::Unreachable))
     })
@@ -275,6 +279,8 @@ fn read_ssh(place: Place, answer: ssh::Answer) -> Port {
         place: place.clone(),
     });
     Port::Seen(Box::new(Seen {
+        origin: Origin::Server,
+        program: None,
         service: Service::Ssh,
         place,
         greeting: Some(greeting),
@@ -695,6 +701,8 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
         reading.doubt(Subject::Certificate, reason);
     }
     Port::Seen(Box::new(Seen {
+        origin: Origin::Server,
+        program: None,
         service: Service::Tls,
         greeting: None,
         cuts_browsers: match told.cuts_browsers {
@@ -727,6 +735,7 @@ fn next(what: Subject) -> &'static str {
         Subject::Certificate | Subject::RsaSize | Subject::Ipv6 | Subject::Port => {
             "Run it again, from another place too."
         }
+        Subject::Tool | Subject::Others | Subject::File | Subject::Entry => "Run it again.",
     }
 }
 

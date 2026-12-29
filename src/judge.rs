@@ -6,7 +6,7 @@ use jiff::civil::Date;
 use crate::fix;
 use crate::look::names::STRICT;
 use crate::model::{
-    Answer, Change, Judged, Report, Role, Seen, Service, Source, Standing, State, Use,
+    Answer, Change, Judged, Origin, Report, Role, Seen, Service, Source, Standing, State, Use,
 };
 use crate::rules::{Claim, Client, Only, Rules, Stop, matches};
 
@@ -22,11 +22,15 @@ pub fn report(target: &str, seen: Vec<Seen>, rules: &Rules, day: Date) -> Report
     let ports: Vec<Judged> = seen.into_iter().map(|seen| judge(seen, rules)).collect();
     Report {
         target: target.to_owned(),
+        title: target.to_owned(),
+        notes: Vec::new(),
         day,
         rules: rules.read,
         fixes: fix::fixes(&ports, rules, day),
         events: fix::events(&ports, day),
         ports,
+        profile: None,
+        mismatches: Vec::new(),
     }
 }
 
@@ -49,7 +53,8 @@ pub fn judge(seen: Seen, rules: &Rules) -> Judged {
 
 /// The names that an SSH server offers for a role.
 fn offered(seen: &Seen, role: Role) -> Vec<&str> {
-    let is_ssh = seen.service == Service::Ssh;
+    // A tool or a file already says what comes first.
+    let is_ssh = seen.service == Service::Ssh && seen.origin == Origin::Server;
     let uses = seen
         .uses
         .iter()
@@ -184,6 +189,7 @@ mod tests {
             host: "a.example".to_owned(),
             port: 22,
             address: None,
+            line: 0,
         };
         let uses = uses.iter().map(|(algorithm, role, written)| Use {
             algorithm: (*algorithm).to_owned(),
@@ -194,6 +200,8 @@ mod tests {
             certificate: None,
         });
         Seen {
+            origin: Origin::Server,
+            program: None,
             service,
             uses: uses.collect(),
             place,

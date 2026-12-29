@@ -61,6 +61,10 @@ impl Role {
 pub enum Standing {
     Chosen,
     Offered,
+    /// In a file: nothing shows that a program uses it.
+    Written,
+    /// Another tool says it, in its CBOM.
+    Said,
 }
 
 impl Standing {
@@ -68,21 +72,44 @@ impl Standing {
         match self {
             Self::Chosen => "chosen",
             Self::Offered => "offered",
+            Self::Written => "written",
+            Self::Said => "said",
         }
     }
 }
 
-/// A port of a server.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// A port of a server, a tool of this machine, a line of a file, or an entry of a CBOM.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct Place {
+    /// The server. For the others, the path of the tool or of the file.
     pub host: String,
+    /// 0 when it is not a server.
     pub port: u16,
     /// The one that answered.
     pub address: Option<IpAddr>,
+    /// The line of the file, from 1. 0 when it is about the whole file, or not a file.
+    pub line: usize,
+}
+
+impl Place {
+    /// A tool, a file, or a line of a file.
+    pub fn file(path: &str, line: usize) -> Self {
+        Self {
+            host: path.to_owned(),
+            line,
+            ..Self::default()
+        }
+    }
 }
 
 impl fmt::Display for Place {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.port == 0 {
+            return match self.line {
+                0 => f.write_str(&self.host),
+                line => write!(f, "{}:{line}", self.host),
+            };
+        }
         if self.host.contains(':') {
             write!(f, "[{}]:{}", self.host, self.port)
         } else {
@@ -141,6 +168,14 @@ pub enum Subject {
     OldExchanges,
     Tls11,
     Tls10,
+    /// What a tool of this machine offers.
+    Tool,
+    /// What other users run on this machine.
+    Others,
+    /// A file, or a line of it.
+    File,
+    /// An entry of a CBOM.
+    Entry,
 }
 
 impl Subject {
@@ -158,6 +193,10 @@ impl Subject {
             Self::OldExchanges => "old key exchanges",
             Self::Tls11 => "TLS 1.1",
             Self::Tls10 => "TLS 1.0",
+            Self::Tool => "this tool",
+            Self::Others => "the programs of other users",
+            Self::File => "this file",
+            Self::Entry => "this entry",
         }
     }
 }
@@ -167,6 +206,8 @@ impl Subject {
 pub enum Service {
     Tls,
     Ssh,
+    /// Neither: a key in a file, a hash in the code.
+    Other,
 }
 
 impl Service {
@@ -174,13 +215,42 @@ impl Service {
         match self {
             Self::Tls => "TLS",
             Self::Ssh => "SSH",
+            Self::Other => "other",
         }
     }
 }
 
-/// Everything one port told.
+/// How ciphound saw something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Origin {
+    /// A server answered.
+    #[default]
+    Server,
+    /// A tool of this machine connected to ciphound.
+    Tool,
+    /// It is written in a file.
+    File,
+    /// The CBOM of another tool says it.
+    Bom,
+}
+
+impl Origin {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Server => "server",
+            Self::Tool => "tool",
+            Self::File => "file",
+            Self::Bom => "cbom",
+        }
+    }
+}
+
+/// Everything one port, one tool or one file told.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
+    pub origin: Origin,
+    /// The program that it is, or that it is for, when something shows it: "nginx", "ssh", "python".
+    pub program: Option<String>,
     pub service: Service,
     pub place: Place,
     /// How an SSH server names itself. It can change at each connection: shown, never compared.
@@ -189,6 +259,16 @@ pub struct Seen {
     pub cuts_browsers: Vec<Option<IpAddr>>,
     pub uses: Vec<Use>,
     pub not_read: Vec<NotRead>,
+}
+
+/// What a look gives: what was seen, and short facts for the first screen.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Found {
+    /// The name on the first line: "example.com", "This Mac", "./code".
+    pub title: String,
+    pub seen: Vec<Seen>,
+    /// With their label: ("Read", "214 files").
+    pub notes: Vec<(String, String)>,
 }
 
 /// From the worst to the best.
@@ -365,15 +445,36 @@ pub struct Event {
     pub sources: Vec<Source>,
 }
 
-/// Everything that ciphound says about a server.
+/// A use that a named rule does not accept, or not after a day. Never a word about the company.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mismatch {
+    pub algorithm: String,
+    pub role: Role,
+    pub place: Place,
+    /// "NIST IR 8547"
+    pub rule: String,
+    /// The day after which the rule does not accept it. None when it already does not.
+    pub when: Option<Date>,
+    pub source: Source,
+}
+
+/// Everything that ciphound says about a server, this machine, a folder or a CBOM.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    /// The server, as somebody named it: "example.com", "example.com:22".
+    /// What was asked, as somebody named it: "example.com", "example.com:22", "./code". Empty for
+    /// this machine. `ciphound TARGET` looks again.
     pub target: String,
+    /// The name on the first line: "example.com", "This Mac".
+    pub title: String,
+    /// Short facts for the first screen, with their label: ("Read", "214 files").
+    pub notes: Vec<(String, String)>,
     pub day: Date,
     /// The day of the rules.
     pub rules: Date,
     pub ports: Vec<Judged>,
     pub fixes: Vec<Fix>,
     pub events: Vec<Event>,
+    /// The rules that somebody asked to compare with: "nist".
+    pub profile: Option<String>,
+    pub mismatches: Vec<Mismatch>,
 }

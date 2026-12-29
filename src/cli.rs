@@ -1,33 +1,38 @@
 //! The command line.
 //!
-//! Exit codes: 0 whatever the answer, 2 for an error.
+//! Exit codes: 0 whatever the answer, 1 when `--fail-on` or `lock --check` found something, and 2
+//! for an error.
 
 use std::path::Path;
 
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, ArgMatches, ColorChoice, Command};
+use jiff::civil::Date;
 
 use crate::console::Console;
 use crate::errors::{CiphoundError, Result};
-use crate::look::server::{self, Target};
+use crate::model::{Report, State};
 use crate::net::Network;
-use crate::report::data;
 use crate::report::terminal::{self, Screen};
+use crate::report::{cyclonedx, data, html, lock};
 use crate::rules::Rules;
-use crate::{VERSION, clean, judge};
+use crate::{VERSION, clean, fix, judge, look, profile, without};
 
 const SLOGAN: &str = "Where do we use it, and how do we fix it?";
-const EXAMPLES: [(&str, &str); 4] = [
-    (
-        "ciphound example.com",
-        "what a site and its SSH use, and what to change",
-    ),
+const EXAMPLES: [(&str, &str); 7] = [
+    ("ciphound", "the tools and the services of this machine"),
+    ("ciphound example.com", "a site and its SSH"),
     ("ciphound example.com:22", "one port only"),
-    ("ciphound example.com --all", "every use, with its proof"),
-    ("ciphound example.com --json", "the same, for a program"),
+    ("ciphound ./code", "the files of a project"),
+    ("ciphound cbom.json", "the CBOM of another tool"),
+    (
+        "ciphound without p-256 example.com",
+        "what stops without it",
+    ),
+    ("ciphound lock", "write cbom.lock. With --check, for CI"),
 ];
-/// Commands that will come. Until then, their name is not the one of a server.
-const LATER: [&str; 3] = ["lock", "forget", "without"];
+/// From the worst: each one also fails for those before it.
+const LEVELS: [&str; 4] = ["weak", "stops", "readable-later", "any"];
 
 pub fn main() -> u8 {
     let given: Vec<String> = std::env::args_os()
@@ -36,7 +41,7 @@ pub fn main() -> u8 {
         .collect();
     let console = Console::new();
     match run(&given, &console) {
-        Ok(()) => 0,
+        Ok(code) => code,
         Err(error) => {
             // For the person on stderr, and with --json for the program on stdout too.
             console.tell(&error.message, &error.hint);
@@ -49,69 +54,191 @@ pub fn main() -> u8 {
     }
 }
 
-fn run(given: &[String], console: &Console) -> Result<()> {
+fn run(given: &[String], console: &Console) -> Result<u8> {
+    let Some(options) = parse(given, console)? else {
+        return Ok(0);
+    };
     let screen = Screen {
         width: console.width(),
         color: console.color,
         ascii_only: console.ascii_only,
-        everything: false,
+        everything: options.get_flag("all"),
         whippet: console.shows_whippet(),
     };
-    if given.is_empty() {
-        let more = [("ciphound --help", "every option")];
-        let examples = [&EXAMPLES[..], &more].concat();
-        console.write(&terminal::welcome(SLOGAN, &examples, screen));
-        return Ok(());
-    }
-    let Some(options) = parse(given, console)? else {
-        return Ok(());
-    };
     let rules = Rules::load()?;
-    let words = options.get_many::<String>("server");
-    let words: Vec<&String> = words.into_iter().flatten().collect();
-    let target = target(&words, &rules)?;
-    console.say(&format!("Asking {target}"));
-    let seen = server::look(&target, &Network::default())?;
+    let words = options.get_many::<String>("place");
+    let words: Vec<&str> = words.into_iter().flatten().map(String::as_str).collect();
     let today = jiff::ZonedDateTime::now().date();
-    let report = judge::report(&target.to_string(), seen, &rules, today);
-    if options.get_flag("json") {
-        console.write_file(&data::to_json(&data::to_dict(&report, &rules)));
-        return Ok(());
-    }
-    let screen = Screen {
-        everything: options.get_flag("all"),
-        ..screen
+    let network = Network::default();
+    let out = Out {
+        options: &options,
+        console,
     };
-    console.write(&terminal::render(&report, &rules, screen));
-    Ok(())
+    match words[..] {
+        ["lock", ref rest @ ..] => return locked(rest, &out, &rules, today),
+        ["without", ref rest @ ..] => {
+            let [name, ref place @ ..] = *rest else {
+                let next = "Name an algorithm: ciphound without p-256 example.com";
+                return Err(CiphoundError::usage("Without what?", next));
+            };
+            let name = rules.meant(name).ok_or_else(|| {
+                let message = format!("ciphound does not know {}", clean::text(name, 60));
+                CiphoundError::usage(message, "For example: p-256, rsa, x25519, diffie-hellman")
+            })?;
+            let place = one(place)?;
+            console.say(&format!("Trying without {name}"));
+            let outcome = without::look(&name, place, &rules, &network, today)?;
+            let text = match options.get_flag("json") {
+                true => data::to_json(&without::to_json(&outcome)),
+                false => without::to_terminal(&outcome, screen),
+            };
+            out.write(&text, options.get_flag("json"))?;
+            let stops = outcome.lines.iter().any(|line| line.state == "stops");
+            return Ok(u8::from(
+                stops && options.get_one::<String>("fail-on").is_some(),
+            ));
+        }
+        _ => {}
+    }
+    let place = one(&words)?;
+    if let Some(word) = place
+        && !Path::new(word).exists()
+        && let Some(name) = rules.meant(word)
+    {
+        let message = format!("{name} is an algorithm, not a place");
+        let next = format!("What stops without it: ciphound without {word} example.com");
+        return Err(CiphoundError::usage(message, next));
+    }
+    console.say(&match place {
+        Some(place) => format!("Looking at {place}"),
+        None => "Asking the tools of this machine".to_owned(),
+    });
+    let report = report(place, &rules, &network, today, &options)?;
+    let (text, is_data) = if options.get_flag("json") {
+        (data::to_json(&data::to_dict(&report, &rules)), true)
+    } else if let Some(version) = options.get_one::<String>("cbom") {
+        (cyclonedx::render(&report, &rules, version), true)
+    } else if options.get_flag("html") {
+        (html::render(&report, &rules), true)
+    } else {
+        (terminal::render(&report, &rules, screen), false)
+    };
+    out.write(&text, is_data)?;
+    Ok(u8::from(fails(&report, &options)))
 }
 
-/// The server to look at. The other words that ciphound will know have an answer too.
-fn target(words: &[&String], rules: &Rules) -> Result<Target> {
-    let not_yet = |what: String| {
-        let next = "Today it looks at a server: ciphound example.com";
-        CiphoundError::new("not_built", format!("ciphound cannot {what} yet"), next)
-    };
-    let word = match words {
-        [first, ..] if LATER.contains(&first.as_str()) => {
-            return Err(not_yet(format!("do \"{first}\"")));
-        }
-        [word] => word.as_str(),
+/// Nothing, or one place.
+fn one<'a>(words: &[&'a str]) -> Result<Option<&'a str>> {
+    match words {
+        [] => Ok(None),
+        [word] => Ok(Some(word)),
         _ => {
-            let next = "One server for each run: ciphound example.com";
-            return Err(CiphoundError::usage("Give one server", next));
+            let next = "One place for each run: ciphound example.com";
+            Err(CiphoundError::usage("Give one place", next))
         }
+    }
+}
+
+fn report(
+    place: Option<&str>,
+    rules: &Rules,
+    network: &Network,
+    today: Date,
+    options: &ArgMatches,
+) -> Result<Report> {
+    let found = look::look(place, network)?;
+    let mut report = judge::report(place.unwrap_or(""), found.seen, rules, today);
+    report.title = found.title;
+    report.notes = found.notes;
+    if let Some(name) = options.get_one::<String>("profile") {
+        report.mismatches = profile::check(&report, name)?;
+        report.profile = Some(name.clone());
+    }
+    Ok(report)
+}
+
+/// Where the answer goes: the screen, or the file named with -o.
+struct Out<'a> {
+    options: &'a ArgMatches,
+    console: &'a Console,
+}
+
+impl Out<'_> {
+    fn write(&self, text: &str, is_data: bool) -> Result<()> {
+        match self.options.get_one::<String>("out") {
+            Some(file) => std::fs::write(file, text).map_err(|error| {
+                let message = format!("Cannot write {}: {error}", clean::text(file, 200));
+                CiphoundError::new("not_written", message, "Give another file with -o.")
+            }),
+            None if is_data => {
+                self.console.write_file(text);
+                Ok(())
+            }
+            None => {
+                self.console.write(text);
+                Ok(())
+            }
+        }
+    }
+}
+
+/// `ciphound lock`: write `cbom.lock`, or check the project against it.
+fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
+    let folder = one(rest)?.unwrap_or(".");
+    if !Path::new(folder).is_dir() {
+        let message = format!("{} is not a folder", clean::text(folder, 200));
+        return Err(CiphoundError::usage(message, "ciphound lock, in a project"));
+    }
+    let file = Path::new(folder).join(lock::NAME);
+    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    let found = look::look(Some(folder), &Network::default())?;
+    let report = judge::report(folder, found.seen, rules, today);
+    if out.options.get_flag("check") {
+        if old.is_empty() {
+            let message = format!("There is no {} in {}", lock::NAME, clean::text(folder, 200));
+            return Err(CiphoundError::new(
+                "no_lock",
+                message,
+                "Write it: ciphound lock",
+            ));
+        }
+        let problems = lock::check(&report, &old, today);
+        let text = match problems.is_empty() {
+            true => format!("\n  {} says all that ciphound found\n", lock::NAME),
+            false => format!("\n  {}\n", problems.join("\n  ")),
+        };
+        out.console.write(&text);
+        return Ok(u8::from(!problems.is_empty()));
+    }
+    let text = lock::write(&report, &old);
+    std::fs::write(&file, &text).map_err(|error| {
+        let message = format!("Cannot write {}: {error}", file.display());
+        CiphoundError::new("not_written", message, "Check the rights of the folder.")
+    })?;
+    let uses = text.matches("[[use]]").count();
+    let count = crate::report::words::plural(uses, "use");
+    out.console
+        .write(&format!("\n  {} written: {count}\n", file.display()));
+    Ok(0)
+}
+
+/// True when `--fail-on` asks to fail for what was found.
+fn fails(report: &Report, options: &ArgMatches) -> bool {
+    let Some(level) = options.get_one::<String>("fail-on") else {
+        return false;
     };
-    if let Some(name) = rules.meant(word) {
-        return Err(not_yet(format!("look for {name} everywhere")));
-    }
-    if Path::new(word).exists() {
-        let name = clean::text(word, 200);
-        let mut error = not_yet("read files".to_owned());
-        error.message += &format!(", and {name} is one");
-        return Err(error);
-    }
-    Target::parse(word)
+    let worst = match level.as_str() {
+        "weak" => State::Weak,
+        "stops" => State::Stops,
+        "readable-later" => State::ReadableLater,
+        _ => State::CantTell,
+    };
+    let answers = report.ports.iter().flat_map(|port| &port.answers);
+    let doubts = report.ports.iter().flat_map(|port| &port.seen.not_read);
+    answers
+        .map(|answer| answer.state)
+        .any(|state| state <= worst)
+        || worst == State::CantTell && doubts.into_iter().any(|doubt| fix::matters(doubt.what))
 }
 
 // --- options -------------------------------------------------------------------------------------
@@ -120,27 +247,63 @@ fn command() -> Command {
     let switch = |name: &'static str| Arg::new(name).long(name).action(ArgAction::SetTrue);
     let examples: Vec<String> = EXAMPLES
         .iter()
-        .map(|(command, what)| format!("  {command:30}{what}"))
+        .map(|(command, what)| format!("  {command:36}{what}"))
         .collect();
     Command::new("ciphound")
         .version(VERSION)
         .disable_version_flag(true)
         .about(SLOGAN)
-        .override_usage("ciphound SERVER [options]")
+        .override_usage("ciphound [PLACE] [options]")
         .help_template("usage: {usage}\n\n{about}\n\n{all-args}{after-help}")
         .after_help(format!("examples:\n{}", examples.join("\n")))
         .color(ColorChoice::Never)
         .args_override_self(true)
         .no_binary_name(true)
         .arg(
-            Arg::new("server")
-                .value_name("SERVER")
+            Arg::new("place")
+                .value_name("PLACE")
                 .num_args(0..)
                 .action(ArgAction::Append)
-                .help("a name or an address, with a port if you want one only"),
+                .help("a server, a folder, a CBOM, or nothing for this machine"),
         )
         .arg(switch("all").help("show every change and every use, with the proof"))
         .arg(switch("json").help("print JSON instead"))
+        .arg(switch("html").help("print one HTML file that loads nothing"))
+        .arg(
+            Arg::new("cbom")
+                .long("cbom")
+                .value_name("VERSION")
+                .num_args(0..=1)
+                .require_equals(true)
+                .default_missing_value("1.7")
+                .value_parser(cyclonedx::VERSIONS)
+                .hide_possible_values(true)
+                .help("print a CBOM, CycloneDX 1.7. For 1.6: --cbom=1.6"),
+        )
+        .arg(
+            Arg::new("profile")
+                .long("profile")
+                .value_name("RULES")
+                .value_parser(profile::NAMES)
+                .hide_possible_values(true)
+                .help("say what does not match: eu, nist or cnsa2"),
+        )
+        .arg(
+            Arg::new("fail-on")
+                .long("fail-on")
+                .value_name("LEVEL")
+                .value_parser(LEVELS)
+                .hide_possible_values(true)
+                .help("exit with 1 for: weak, stops, readable-later or any"),
+        )
+        .arg(
+            Arg::new("out")
+                .short('o')
+                .value_name("FILE")
+                .help("write the answer in this file"),
+        )
+        .arg(switch("offline").help("never download the newer dates"))
+        .arg(switch("check").help("with lock: fail when cbom.lock does not say it all"))
         .arg(
             Arg::new("version")
                 .long("version")
@@ -193,9 +356,9 @@ mod tests {
 
     #[test]
     fn the_help_is_shown() {
-        for words in [&[][..], &["--help"], &["--version"], &["example.com", "-h"]] {
+        for words in [&["--help"][..], &["--version"], &["example.com", "-h"]] {
             let given: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-            assert_eq!(run(&given, &Console::new()), Ok(()), "{words:?}");
+            assert_eq!(run(&given, &Console::new()), Ok(0), "{words:?}");
         }
         let help = command().render_help().to_string();
         assert!(
@@ -220,43 +383,21 @@ mod tests {
                 "ciphound --help",
             ),
             ("a.example --all=1", "usage", "--all", "ciphound --help"),
-            ("--all", "usage", "Give one server", "ciphound example.com"),
             (
                 "a.example b.example",
                 "usage",
-                "Give one server",
-                "One server",
+                "Give one place",
+                "One place",
             ),
             (
                 "p-256",
-                "not_built",
-                "look for P-256 everywhere",
-                "ciphound example.com",
+                "usage",
+                "P-256 is an algorithm",
+                "ciphound without p-256",
             ),
-            (
-                "prime256v1",
-                "not_built",
-                "look for P-256 everywhere",
-                "ciphound example.com",
-            ),
-            (
-                "without p-256",
-                "not_built",
-                "do \"without\"",
-                "ciphound example.com",
-            ),
-            (
-                "lock --all",
-                "not_built",
-                "do \"lock\"",
-                "ciphound example.com",
-            ),
-            (
-                "./src",
-                "not_built",
-                "read files yet, and ./src is one",
-                "ciphound example.com",
-            ),
+            ("without", "usage", "Without what?", "ciphound without"),
+            ("without wat", "usage", "does not know wat", "p-256"),
+            ("a.example --profile x", "usage", "--profile", "--help"),
             ("a.example:99999", "usage", "is not a port", "1 to 65535"),
         ] {
             let error = refused(words);

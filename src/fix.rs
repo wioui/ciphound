@@ -2,14 +2,18 @@
 //!
 //! The lines and the commands come from `rules/products/`, never from a server.
 
+mod code;
+mod file;
+mod tool;
+
 use std::net::IpAddr;
 
 use jiff::civil::Date;
 
 use crate::judge::{LARGE_MESSAGE, TERRAPIN};
 use crate::model::{
-    Answer, Certificate, Event, Fix, Judged, Kind, NotRead, Risk, Role, Seen, Service, Source,
-    Standing, State, Steps, Subject, When,
+    Answer, Certificate, Event, Fix, Judged, Kind, NotRead, Origin, Risk, Role, Seen, Service,
+    Source, Standing, State, Steps, Subject, When,
 };
 use crate::report::words;
 use crate::rules::{Product, ProductKind, Recipe, Rules, Version, matches, software};
@@ -71,21 +75,37 @@ impl Draft {
 
 pub fn fixes(ports: &[Judged], rules: &Rules, day: Date) -> Vec<Fix> {
     let mut fixes: Vec<Fix> = Vec::new();
+    let mut add = |new: Fix| match fixes.iter_mut().find(|old| is_same(old, &new)) {
+        Some(old) => join(old, new),
+        None => fixes.push(new),
+    };
     for port in ports {
+        // A tool and a file have their own changes: the line is known.
+        let known = match (port.seen.origin, port.seen.program.as_deref()) {
+            (Origin::Server, _) => None,
+            (Origin::Tool, _) => Some(tool::fixes(port, rules)),
+            (Origin::File, Some(program)) if code::LANGUAGES.contains(&program) => {
+                Some(code::fixes(port, rules))
+            }
+            (Origin::File, _) => Some(file::fixes(port, rules)),
+            (Origin::Bom, _) => Some(Vec::new()),
+        };
+        if let Some(known) = known {
+            known.into_iter().for_each(&mut add);
+            continue;
+        }
         let addresses = addresses(port);
         for address in &addresses {
             let answers = of(port, *address);
             let drafts = match port.seen.service {
                 Service::Tls => tls(&answers, port, *address, rules, day),
                 Service::Ssh => ssh(&answers, rules),
+                Service::Other => Vec::new(),
             };
             for draft in drafts {
                 let mut new = finish(draft, &port.seen, rules);
                 new.place.address = *address;
-                match fixes.iter_mut().find(|old| is_same(old, &new)) {
-                    Some(old) => join(old, new),
-                    None => fixes.push(new),
-                }
+                add(new);
             }
         }
     }
@@ -120,7 +140,8 @@ fn of(port: &Judged, address: Option<IpAddr>) -> Vec<&Answer> {
 
 /// One change can repair many things: a new version, the policy of a load balancer.
 fn is_same(old: &Fix, new: &Fix) -> bool {
-    let place = (&old.place.host, old.place.port) == (&new.place.host, new.place.port);
+    let place = (&old.place.host, old.place.port, old.place.line)
+        == (&new.place.host, new.place.port, new.place.line);
     let is_known = old.kind != Kind::Wait || old.title == new.title;
     place && is_known && (old.kind, &old.change) == (new.kind, &new.change)
 }
@@ -158,7 +179,15 @@ pub fn product<'a>(seen: &Seen, rules: &'a Rules) -> Option<&'a Product> {
             let greeting = product.greeting.as_deref();
             matches!((greeting, software), (Some(greeting), Some(software)) if matches(greeting, software))
         }
+        Service::Other => false,
     };
+    // A file or a process names its program.
+    if let Some(program) = &seen.program {
+        let is_it = |product: &&Product| product.name.eq_ignore_ascii_case(program);
+        if let Some(product) = rules.products.iter().find(is_it) {
+            return Some(product);
+        }
+    }
     let products = || rules.products.iter();
     products()
         .find(is_named)
@@ -189,7 +218,7 @@ fn recipes<'a>(
                 .chain(of(ProductKind::Web))
                 .collect()
         }
-        (None, Service::Ssh) => Vec::new(),
+        (None, Service::Ssh | Service::Other) => Vec::new(),
     };
     let pairs = products.into_iter().flat_map(|product| {
         let recipes = product.recipes.iter().map(move |recipe| (product, recipe));
@@ -293,6 +322,24 @@ fn steps(recipe: &Recipe, names: &[String], version: Option<Version>) -> Steps {
         then: recipe.then.clone(),
         source: Some(recipe.source.clone()),
     }
+}
+
+/// What the rules say to write for a topic, in a product that is known by its name: "nginx".
+/// `names` is what has to be repaired.
+pub fn recipe(rules: &Rules, product: &str, topic: &str, names: &[String]) -> Option<Steps> {
+    let product = rules
+        .products
+        .iter()
+        .find(|known| known.name.eq_ignore_ascii_case(product))?;
+    let mut recipes = product.recipes.iter();
+    let recipe = recipes.find(|recipe| {
+        recipe.system.is_none() && recipe.topics.iter().any(|known| known == topic)
+    })?;
+    let mut found = steps(recipe, names, None);
+    if recipe.lines.iter().all(|line| line.only.is_none()) {
+        found.lines = recipe.lines.iter().map(|line| line.text.clone()).collect();
+    }
+    Some(found)
 }
 
 // --- the site ------------------------------------------------------------------------------------

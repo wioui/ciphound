@@ -7,7 +7,8 @@ use crate::clean;
 use crate::fix;
 use crate::judge::TERRAPIN;
 use crate::model::{
-    Answer, Fix, Judged, Kind, NotRead, Report, Risk, Role, Service, Standing, State, Steps, When,
+    Answer, Fix, Judged, Kind, NotRead, Origin, Report, Risk, Role, Service, Standing, State,
+    Steps, When,
 };
 use crate::report::{whippet, words};
 use crate::rules::{ProductKind, Rules};
@@ -270,7 +271,7 @@ impl<'a> View<'a> {
         };
         let screen = self.screen;
         let room = screen.right().saturating_sub(2 + 2 + len(&status));
-        let target = clean::text(&self.report.target, room);
+        let target = clean::text(&self.report.title, room);
         let gap = screen
             .right()
             .saturating_sub(2 + len(&target) + len(&status));
@@ -315,6 +316,10 @@ impl<'a> View<'a> {
         )];
         lines.extend(title.map(|line| format!("{}{line}", " ".repeat(TITLE))));
         lines.extend(self.only_at(fix));
+        if fix.place.port == 0 && !fix.place.host.is_empty() {
+            let place = fix.place.to_string();
+            lines.extend(screen.labelled(TITLE, "Where", &place, STEP));
+        }
         lines.extend(self.steps("Change", &fix.change));
         if screen.everything {
             let others = fix.others.iter();
@@ -332,7 +337,10 @@ impl<'a> View<'a> {
 
     /// The command that shows if a change worked.
     fn check(&self) -> String {
-        format!("ciphound {}", shell::quote(&self.report.target))
+        match self.report.target.as_str() {
+            "" => "ciphound".to_owned(),
+            target => format!("ciphound {}", shell::quote(target)),
+        }
     }
 
     /// The address, when the two addresses of a name are not the same server.
@@ -420,6 +428,10 @@ impl<'a> View<'a> {
             let label = if at == 0 { "Uses" } else { "" };
             lines.extend(screen.labelled(2, label, &text, FACT));
         }
+        let notes = self.report.notes.iter().cloned();
+        for (label, text) in notes.chain(crate::profile::lines(self.report)) {
+            lines.extend(screen.labelled(2, &label, &text, FACT));
+        }
         for event in self.report.events.iter().take(events) {
             let text = match event.more.as_str() {
                 "" => event.what.clone(),
@@ -479,7 +491,11 @@ impl<'a> View<'a> {
     /// The uses of one port, from the worst to the best, with the proof of each claim.
     fn every_use(&self, port: &Judged) -> Vec<String> {
         let screen = self.screen;
-        let mut title = format!("{}, {}", port.seen.place, port.seen.service.word());
+        let mut title = match (port.seen.origin, port.seen.service) {
+            (Origin::Server, service) => format!("{}, {}", port.seen.place, service.word()),
+            (_, Service::Other) => port.seen.place.to_string(),
+            (_, service) => format!("{}, {}", port.seen.place, service.word()),
+        };
         if let Some(greeting) = &port.seen.greeting {
             title += &format!(", {greeting}");
         }
@@ -551,6 +567,10 @@ fn continued(line: &str, room: usize) -> Vec<String> {
 /// "TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not your server's". One line for
 /// each address, when they do not answer the same.
 fn used(port: &Judged, rules: &Rules) -> Vec<String> {
+    // The others say it in the notes of their report.
+    if port.seen.origin != Origin::Server || port.seen.service == Service::Other {
+        return Vec::new();
+    }
     let addresses = fix::addresses(port);
     let mut lines: Vec<String> = Vec::new();
     for address in &addresses {
@@ -582,6 +602,7 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
                 "SSH, and {} {} cannot connect: they have nothing in common",
                 rules.client.name, rules.client.version
             ),
+            (Service::Other, _) => String::new(),
         };
         if port.seen.cuts_browsers.contains(address) {
             text += ", but only after a small first message";
@@ -644,9 +665,15 @@ fn groups<'a>(
 /// "P-256 of WE1", "ssh-rsa"
 fn name_of(answer: &Answer, service: Service) -> String {
     match (service, &answer.found.certificate) {
-        (Service::Ssh, _) => answer.found.written.clone(),
-        (Service::Tls, None) => answer.found.algorithm.clone(),
-        (Service::Tls, Some(certificate)) => {
+        (Service::Ssh, _) if answer.found.place.line == 0 => answer.found.written.clone(),
+        (_, None) if answer.found.place.line > 0 => {
+            format!(
+                "{}, line {}",
+                answer.found.algorithm, answer.found.place.line
+            )
+        }
+        (_, None) => answer.found.algorithm.clone(),
+        (_, Some(certificate)) => {
             format!("{} of {}", answer.found.algorithm, certificate.name)
         }
     }
