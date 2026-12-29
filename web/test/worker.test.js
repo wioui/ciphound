@@ -647,6 +647,19 @@ test("a change that is a choice does not say that it has to be made", async (t) 
   assert.ok((await say("your call")).includes("What is missing 1 change, your call First: A"));
   assert.ok((await say("your call", "your call")).includes("2 changes, your call First: A"));
   assert.ok((await say("test it", "your call")).includes("2 changes to make First: A"));
+  // Nor when something is weak today, or stops: this is never only a choice.
+  const saysOf = async (...states) =>
+    factsIn(
+      await resultOf(t, report((made) => {
+        made.summary.changes = states.length;
+        made.fixes = states.map((state) => ({ title: "A", risk: "your call", state }));
+      })),
+    );
+  assert.ok((await saysOf("readable_later")).includes("1 change, your call First: A"));
+  for (const state of ["weak", "stops"]) {
+    assert.ok((await saysOf(state)).includes("1 change to make First: A"), state);
+    assert.ok((await saysOf("readable_later", state)).includes("2 changes to make First: A"), state);
+  }
 });
 
 test("the whippet only comes when there is nothing to change", async (t) => {
