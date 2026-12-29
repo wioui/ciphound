@@ -287,6 +287,9 @@ fn arguments(name: &str, port: u16) -> Vec<OsString> {
             "protocol.https.allow=always",
             "-c",
             "credential.helper=",
+            // The longest rule wins: this address stays this address, whatever the settings say.
+            "-c",
+            &format!("url.{url}.insteadOf={url}"),
             "ls-remote",
             &format!("{url}x.git"),
         ]
@@ -571,6 +574,25 @@ fn tls_uses(place: &Place, hello: &hello::ClientHello) -> Vec<Use> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Asked with the settings that somebody can have: every address goes to a mirror.
+    #[test]
+    fn git_stays_on_this_machine() {
+        let words = arguments("git", 9);
+        let Ok(asked) = Command::new("git")
+            .args(&words[..words.len() - 2])
+            .args(["-c", "url.https://mirror.example/.insteadOf=https://"])
+            .args(["ls-remote", "--get-url"])
+            .args(words.last())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_SYSTEM", "/dev/null")
+            .output()
+        else {
+            return;
+        };
+        let address = String::from_utf8_lossy(&asked.stdout);
+        assert_eq!(address.trim(), "https://127.0.0.1:9/x.git");
+    }
 
     #[test]
     fn a_line_that_only_adds_chooses_nothing() {

@@ -55,7 +55,7 @@ The arguments are fixed. `PORT` is the port that ciphound opened.
 |---|---|
 | `ssh` | `ssh -o HostName=127.0.0.1 -p PORT -o BatchMode=yes -o CanonicalizeHostname=no -o ProxyCommand=none -o KnownHostsCommand=none -o ControlPath=none -o ControlMaster=no -o IdentityAgent=none -o PKCS11Provider=none -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o ConnectTimeout=3 any-server.invalid` |
 | `curl` | `curl -q -s -k --noproxy '*' --max-time 3 https://127.0.0.1:PORT/` |
-| `git` | `git -c http.proxy= -c http.sslVerify=false -c protocol.allow=never -c protocol.https.allow=always -c credential.helper= ls-remote https://127.0.0.1:PORT/x.git` |
+| `git` | `git -c http.proxy= -c http.sslVerify=false -c protocol.allow=never -c protocol.https.allow=always -c credential.helper= -c url.https://127.0.0.1:PORT/.insteadOf=https://127.0.0.1:PORT/ ls-remote https://127.0.0.1:PORT/x.git` |
 | `python3` | `python3 -I -S -c CODE`, where the code opens one TLS connection to `127.0.0.1:PORT` |
 | `node` | `node -e CODE`, where the code opens one TLS connection to `127.0.0.1:PORT` |
 | `openssl` | `openssl s_client -connect 127.0.0.1:PORT` |
