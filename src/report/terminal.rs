@@ -774,21 +774,10 @@ fn tools_without(waits: &[&Fix]) -> Option<String> {
         .filter(|fix| is_tool(fix))
         .map(|fix| fix.place.host.as_str())
         .collect();
-    let (first, others) = tools.split_first().filter(|_| tools.len() > 2)?;
-    let (folder, _) = first.rsplit_once('/')?;
-    let mut names = vec![(*first).to_owned()];
-    for other in others {
-        // The folder is said once.
-        let short = other
-            .strip_prefix(folder)
-            .and_then(|name| name.strip_prefix('/'));
-        names.push(
-            short
-                .filter(|name| !name.contains('/'))
-                .unwrap_or(other)
-                .to_owned(),
-        );
+    if tools.len() < 3 {
+        return None;
     }
+    let names = crate::fix::short_names(&tools);
     Some(format!("{} have no post-quantum", words::listed(&names)))
 }
 

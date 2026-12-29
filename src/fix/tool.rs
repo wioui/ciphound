@@ -13,6 +13,78 @@ const OPENSSL_GROUPS: &str = "https://docs.openssl.org/3.5/man3/SSL_CTX_set1_cur
 const POLICIES: &str = "https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html";
 /// The same words for all of them: the screen says them once.
 const APPLE: &str = "only an update of macOS changes its tools";
+const NO_POST_QUANTUM: &str = " has no post-quantum";
+const UPDATE_IT: &str =
+    "update it, with the TLS library that it uses: OpenSSL has post-quantum from 3.5";
+const UPDATE_THEM: &str =
+    "update them, with the TLS library that they use: OpenSSL has post-quantum from 3.5";
+
+/// "/usr/bin/git", "curl" and "openssl": the folder is said once.
+pub fn short_names(paths: &[&str]) -> Vec<String> {
+    let Some((first, others)) = paths.split_first() else {
+        return Vec::new();
+    };
+    let folder = first.rsplit_once('/').map_or("", |(folder, _)| folder);
+    let mut names = vec![(*first).to_owned()];
+    for other in others {
+        let short = other
+            .strip_prefix(folder)
+            .and_then(|name| name.strip_prefix('/'));
+        let short = short.filter(|name| !folder.is_empty() && !name.contains('/'));
+        names.push(short.unwrap_or(other).to_owned());
+    }
+    names
+}
+
+/// One change for several tools is one change to make: they share its title.
+pub fn fold(fixes: Vec<Fix>) -> Vec<Fix> {
+    let is_tool = |fix: &Fix| {
+        fix.kind != Kind::Wait && fix.place.port == 0 && fix.title.starts_with(&fix.place.host)
+    };
+    let rest = |fix: &Fix| fix.title.get(fix.place.host.len()..).map(str::to_owned);
+    let mut folded: Vec<(Fix, Vec<String>)> = Vec::new();
+    for new in fixes {
+        let same = folded.iter_mut().find(|(old, _)| {
+            is_tool(old)
+                && is_tool(&new)
+                && rest(&new).is_some_and(|rest| rest.starts_with(NO_POST_QUANTUM))
+                && rest(old) == rest(&new)
+                && (old.kind, old.state, &old.change, &old.undo)
+                    == (new.kind, new.state, &new.change, &new.undo)
+        });
+        match same {
+            Some((old, paths)) => {
+                paths.push(new.place.host.clone());
+                for name in new.repairs {
+                    if !old.repairs.contains(&name) {
+                        old.repairs.push(name);
+                    }
+                }
+            }
+            None => {
+                let path = new.place.host.clone();
+                folded.push((new, vec![path]));
+            }
+        }
+    }
+    let finish = |(mut fix, paths): (Fix, Vec<String>)| {
+        if paths.len() > 1 {
+            let more = fix
+                .title
+                .get(fix.place.host.len() + NO_POST_QUANTUM.len()..)
+                .unwrap_or("")
+                .to_owned();
+            let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+            let names = words::listed(&short_names(&paths));
+            fix.title = format!("{names} have no post-quantum{more}");
+            if fix.change.say == words::sentence(UPDATE_IT) {
+                fix.change.say = words::sentence(UPDATE_THEM);
+            }
+        }
+        fix
+    };
+    folded.into_iter().map(finish).collect()
+}
 
 /// The changes for one tool.
 pub fn fixes(port: &Judged, rules: &Rules) -> Vec<Fix> {
@@ -165,7 +237,7 @@ fn tls(port: &Judged, first: &Answer) -> Fix {
         .iter()
         .any(|found| found.algorithm == "TLS 1.3");
     let more = if has_tls13 { "" } else { ", and no TLS 1.3" };
-    let title = format!("{path} has no post-quantum{more}");
+    let title = format!("{path}{NO_POST_QUANTUM}{more}");
     let is_brew = ["/opt/homebrew/", "/usr/local/Cellar", "/home/linuxbrew/"]
         .iter()
         .any(|folder| path.starts_with(folder));
@@ -184,8 +256,7 @@ fn tls(port: &Judged, first: &Answer) -> Fix {
         fixed.undo = "update-crypto-policies --set DEFAULT".to_owned();
         fixed
     } else {
-        let say = "update it, with the TLS library that it uses: OpenSSL has post-quantum from 3.5";
-        let mut fixed = fix(port, Kind::Upgrade, title, say, OPENSSL_GROUPS);
+        let mut fixed = fix(port, Kind::Upgrade, title, UPDATE_IT, OPENSSL_GROUPS);
         fixed.undo = "Go back to the old version".to_owned();
         fixed
     };

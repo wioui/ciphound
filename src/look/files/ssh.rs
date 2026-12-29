@@ -1,8 +1,11 @@
 //! `sshd_config` and `ssh_config`.
 
+use std::sync::LazyLock;
+
 use super::{Reading, code_of, is_template};
 use crate::look::names::{self, Parts};
 use crate::model::{Role, Seen, Service, Standing};
+use crate::rules::Rules;
 
 pub(super) fn is_config(path: &str) -> bool {
     let mut parts = path.rsplit('/');
@@ -13,21 +16,12 @@ pub(super) fn is_config(path: &str) -> bool {
         || folder == ".ssh" && file == "config"
 }
 
-/// The key exchanges that an OpenSSH client of today asks for, in its order.
-const CLIENT_ORDER: [&str; 12] = [
-    "mlkem768x25519-sha256",
-    "sntrup761x25519-sha512",
-    "sntrup761x25519-sha512@openssh.com",
-    "curve25519-sha256",
-    "curve25519-sha256@libssh.org",
-    "ecdh-sha2-nistp256",
-    "ecdh-sha2-nistp384",
-    "ecdh-sha2-nistp521",
-    "diffie-hellman-group-exchange-sha256",
-    "diffie-hellman-group16-sha512",
-    "diffie-hellman-group18-sha512",
-    "diffie-hellman-group14-sha256",
-];
+/// The key exchanges that the `ssh` of today asks for, in its order: the `[[client]]` of
+/// `rules/products/openssh.toml`.
+static CLIENT_ORDER: LazyLock<Vec<String>> = LazyLock::new(|| {
+    let rules = Rules::load();
+    rules.map_or_else(|_| Vec::new(), |rules| rules.client.key_exchanges)
+});
 
 fn is_of_server(path: &str) -> bool {
     let mut parts = path.rsplit('/');
@@ -74,7 +68,7 @@ pub(super) fn read(name: &str, text: &str) -> Option<Seen> {
         let mut names: Vec<&str> = list.split(',').map(str::trim).collect();
         names.retain(|word| !word.is_empty() && !names::is_marker(word));
         let in_client_order = || {
-            let place = |wanted: &&str| names.iter().position(|word| word == wanted);
+            let place = |wanted: &String| names.iter().position(|word| word == wanted);
             CLIENT_ORDER.iter().find_map(place)
         };
         let chosen = match (is_of_server(name), mark) {

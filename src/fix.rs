@@ -6,6 +6,8 @@ mod code;
 mod file;
 mod tool;
 
+pub use tool::short_names;
+
 use std::net::IpAddr;
 
 use jiff::civil::Date;
@@ -109,6 +111,7 @@ pub fn fixes(ports: &[Judged], rules: &Rules, day: Date) -> Vec<Fix> {
             }
         }
     }
+    let mut fixes = tool::fold(fixes);
     // What closes the site now, the worst, then the nearest day. For the same ones, `tls` and `ssh`
     // have an order.
     let is_soon = |fix: &Fix| matches!(fix.when, Some(When::Day(on)) if days(day, on) <= SOON);
