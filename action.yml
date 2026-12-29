@@ -1,0 +1,42 @@
+# Checks a pull request against the cbom.lock of the project: a new use of cryptography fails.
+#
+#   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+#   - uses: wioui/ciphound@v0
+#
+# It needs the first release of ciphound on crates.io.
+name: ciphound lock
+description: Check the cryptography of a project against its cbom.lock
+
+branding:
+  icon: lock
+  color: green
+
+inputs:
+  folder:
+    description: The folder of the project, where cbom.lock is.
+    default: "."
+  version:
+    description: The version of ciphound to install.
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    # Out of the project, so that its toolchain file and its settings do not change the install.
+    - name: Install ciphound
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        if [ "$VERSION" = latest ]; then
+          cargo install ciphound --locked
+        else
+          cargo install ciphound --locked --version "$VERSION"
+        fi
+
+    - name: Check cbom.lock
+      shell: bash
+      env:
+        FOLDER: ${{ inputs.folder }}
+      run: ciphound lock --check "$FOLDER"
