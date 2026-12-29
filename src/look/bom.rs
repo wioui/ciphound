@@ -21,8 +21,10 @@ const MOST_COMPONENTS: usize = 50_000;
 
 /// True for a text that looks like a CycloneDX document.
 pub fn is_bom(text: &str) -> bool {
-    let start: String = text.chars().take(4096).collect();
-    start.contains("\"bomFormat\"") && start.contains("CycloneDX")
+    // The keys of JSON have no order: the name of the format can come last.
+    text.trim_start().starts_with('{')
+        && text.contains("\"bomFormat\"")
+        && text.contains("CycloneDX")
 }
 
 /// Each entry becomes a use, or a doubt. `name` is the path of the file, as it is shown.
@@ -88,6 +90,7 @@ pub fn read(name: &str, text: &str) -> Result<Found> {
         seen: vec![Seen {
             origin: Origin::Bom,
             program: tool,
+            holder: None,
             service: Service::Other,
             place: Place::file(name, 0),
             greeting: None,
@@ -340,7 +343,12 @@ mod tests {
             ("AES128-CBC-PKCS5", "AES-128-CBC"),
             ("DESede/CBC", "3DES"),
             ("HMAC-SHA256", "SHA-256"),
-            ("ECDSA-SHA256", ""),
+            // Without its curve, it is still an elliptic curve.
+            ("ECDSA-SHA256", "ECDSA SHA-256"),
+            ("ECDH", "ECDH"),
+            ("EC", "EC"),
+            ("AES-128", "AES-128"),
+            ("AES-GCM", "AES"),
             ("MGF1", ""),
         ] {
             let found = spell::uses(&rules, name, &Hints::default());

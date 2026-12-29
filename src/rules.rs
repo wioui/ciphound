@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use toml::{Table, Value};
 
 use crate::errors::{CiphoundError, Result};
-use crate::model::{Change, Kind, Role, Source, When};
+use crate::model::{Change, Kind, Role, Service, Source, When};
 
 const ALGORITHMS: &str = include_str!("../rules/algorithms.toml");
 const CHANGES: &str = include_str!("../rules/changes.toml");
@@ -27,6 +27,8 @@ pub struct Rules {
     pub algorithms: Vec<Algorithm>,
     pub weak: Vec<Claim>,
     pub old: Vec<Claim>,
+    /// Weak or not by what it protects, and nothing shows what that is.
+    pub unclear: Vec<Claim>,
     pub flaws: Vec<Flaw>,
     pub stops: Vec<Stop>,
     pub products: Vec<Product>,
@@ -56,6 +58,8 @@ pub struct Claim {
     pub below: Option<usize>,
     /// Only for these names in the protocol, with "*" for any text.
     pub written: Option<String>,
+    /// Only where it was seen in this: SSH, or a file of code.
+    pub service: Option<Service>,
     pub why: String,
     pub source: Source,
 }
@@ -294,6 +298,7 @@ impl Rules {
             algorithms: each(&algorithms, "algorithm", algorithm)?,
             weak: each(&algorithms, "weak", claim)?,
             old: each(&algorithms, "old", claim)?,
+            unclear: each(&algorithms, "unclear", claim)?,
             flaws: each(&algorithms, "flaw", flaw)?,
             stops: each(&changes, "change", stop)?,
             products: Vec::new(),
@@ -309,7 +314,8 @@ impl Rules {
 
     fn days(&self) -> impl Iterator<Item = Date> + '_ {
         let algorithms = self.algorithms.iter().map(|known| &known.source);
-        let claims = self.weak.iter().chain(&self.old).map(|claim| &claim.source);
+        let claims = self.weak.iter().chain(&self.old).chain(&self.unclear);
+        let claims = claims.map(|claim| &claim.source);
         let stops = self.stops.iter().map(|stop| &stop.change.source);
         let recipes = self.products.iter().flat_map(|product| &product.recipes);
         algorithms
@@ -450,6 +456,14 @@ fn claim(entry: &Table) -> Read<Claim> {
         role: role(entry)?,
         below: below.and_then(|below| below.try_into().ok()),
         written: maybe(entry, "written").map(str::to_owned),
+        service: match maybe(entry, "service") {
+            Some(word) => {
+                let mut services = [Service::Tls, Service::Ssh, Service::Other].into_iter();
+                let service = services.find(|service| service.word() == word);
+                Some(service.ok_or_else(|| format!("no service is called {word}"))?)
+            }
+            None => None,
+        },
         why: text(entry, "why")?,
         source: source(entry)?,
     })

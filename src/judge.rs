@@ -97,8 +97,11 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
     let Some((known, size)) = rules.algorithm(&found.algorithm) else {
         return is(State::CantTell, UNKNOWN, None);
     };
-    let is_about =
-        |claim: &&Claim| claim.role == found.role && claim.is_about(known, size, &found.written);
+    let is_about = |claim: &&Claim| {
+        claim.role == found.role
+            && claim.service.is_none_or(|service| service == seen.service)
+            && claim.is_about(known, size, &found.written)
+    };
     if let Some(claim) = rules.weak.iter().find(is_about) {
         return is(State::Weak, &claim.why, Some(&claim.source));
     }
@@ -128,6 +131,10 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
     }
     if let Some(claim) = rules.old.iter().find(is_about) {
         return is(State::Plan, &claim.why, Some(&claim.source));
+    }
+    // A doubt is never shown as fine.
+    if let Some(claim) = rules.unclear.iter().find(is_about) {
+        return is(State::CantTell, &claim.why, Some(&claim.source));
     }
     if known.falls_to_quantum {
         return is(State::Plan, PLAN, Some(&known.source));
@@ -202,6 +209,7 @@ mod tests {
         Seen {
             origin: Origin::Server,
             program: None,
+            holder: None,
             service,
             uses: uses.collect(),
             place,

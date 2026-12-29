@@ -206,11 +206,13 @@ fn tokens(name: &str, hints: &Hints) -> Vec<(String, Sort)> {
     let named_curve = curve(name).or_else(|| hints.curve.and_then(curve));
     let montgomery = curve(name).filter(|it| it.starts_with('X') || it.starts_with("Ed"));
     if elliptic {
-        // Without the curve, the key cannot be named, so nothing is.
-        let Some(known) = named_curve else {
-            return Vec::new();
+        // Without its curve, it is still a key that a large quantum computer breaks.
+        let family = match () {
+            () if all.contains("ECDH") => "ECDH",
+            () if all.contains("ECDSA") => "ECDSA",
+            () => "EC",
         };
-        add(known, Sort::Public);
+        add(named_curve.unwrap_or(family), Sort::Public);
     } else if let Some(known) = montgomery {
         add(known, Sort::Public);
     } else if starts("RSA") {
@@ -238,13 +240,15 @@ fn tokens(name: &str, hints: &Hints) -> Vec<(String, Sort)> {
             .find(|mode| all.contains(mode) || stated.as_deref() == Some(*mode))
     };
     if starts("AES") {
-        let known = size()
-            .zip(mode())
-            .map(|(size, mode)| format!("AES-{size}-{mode}"));
-        match known.filter(|known| known != "AES-192-GCM") {
-            Some(known) => add(&known, Sort::Cipher),
-            None => return Vec::new(),
-        }
+        // The rules know these modes. Another one keeps the size, which is what counts.
+        let known = match (size(), mode()) {
+            (Some(size), Some(mode)) if (size, mode) != ("192", "GCM") => {
+                format!("AES-{size}-{mode}")
+            }
+            (Some(size), _) => format!("AES-{size}"),
+            (None, _) => "AES".to_owned(),
+        };
+        add(&known, Sort::Cipher);
     } else if starts("CAMELLIA") {
         match size().filter(|size| *size != "192") {
             Some(size) => add(&format!("Camellia-{size}-CBC"), Sort::Cipher),

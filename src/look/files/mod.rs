@@ -152,6 +152,7 @@ impl<'a> Reading<'a> {
         Some(Seen {
             origin: Origin::File,
             program: Some(program.to_owned()),
+            holder: None,
             service,
             place: Place::file(self.name, 0),
             greeting: None,
@@ -228,9 +229,6 @@ fn settings(path: &str, name: &str, text: &str) -> (Option<Seen>, &'static str) 
     let is_yaml = matches!(ending, "yaml" | "yml");
     if ending == "pub" {
         return (certificates::public_key(name, text), "public key");
-    }
-    if file == "dockerfile" || file.starts_with("dockerfile.") || ending == "dockerfile" {
-        return (None, "Dockerfile");
     }
     if ending == "tf" {
         return (terraform::read(name, text), "of Terraform");
@@ -369,7 +367,8 @@ impl Walk {
         } else {
             settings(&full, &shown, &text)
         };
-        if seen.is_some() || kind == "Dockerfile" {
+        // A file that ciphound knows how to read counts, also when it shows nothing.
+        if !kind.is_empty() {
             match self.kinds.iter_mut().find(|(known, _)| *known == kind) {
                 Some((_, count)) => *count += 1,
                 None => self.kinds.push((kind, 1)),
@@ -387,7 +386,12 @@ impl Walk {
                 false => words::plural(*count, kind),
             })
             .collect();
-        let mut read = words::plural(self.files, "file");
+        // The others are not of a kind that ciphound reads: a text, a picture.
+        let known: usize = self.kinds.iter().map(|(_, count)| count).sum();
+        let mut read = match known == self.files {
+            true => words::plural(self.files, "file"),
+            false => format!("{known} of {}", words::plural(self.files, "file")),
+        };
         if !kinds.is_empty() {
             read = format!("{read}: {}", kinds.join(", "));
         }
@@ -424,6 +428,12 @@ pub fn look(path: &Path) -> Result<Found> {
             "Check its rights.",
         ));
     }
+    // One file that says nothing to ciphound is not a file with nothing to change.
+    if !path.is_dir() && walk.kinds.is_empty() && walk.large == 0 {
+        let message = format!("{title} is not a kind of file that ciphound reads");
+        let next = "It reads the settings of servers, certificates, code and CBOMs.";
+        return Err(CiphoundError::new("unknown_file", message, next));
+    }
     let mut left_out = Vec::new();
     if let Some(reason) = walk.stopped {
         left_out.push(reason.to_owned());
@@ -444,6 +454,7 @@ pub fn look(path: &Path) -> Result<Found> {
         seen.push(Seen {
             origin: Origin::File,
             program: None,
+            holder: None,
             service: Service::Other,
             place: Place::file(&title, 0),
             greeting: None,

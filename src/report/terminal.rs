@@ -7,7 +7,7 @@ use crate::clean;
 use crate::fix;
 use crate::judge::TERRAPIN;
 use crate::model::{
-    Answer, Fix, Judged, Kind, NotRead, Origin, Report, Risk, Role, Service, Standing, State,
+    Answer, Fix, Judged, Kind, NotRead, Origin, Report, Risk, Role, Seen, Service, Standing, State,
     Steps, When,
 };
 use crate::report::{whippet, words};
@@ -266,6 +266,8 @@ impl<'a> View<'a> {
             (0, None) if !self.doubts.is_empty() => {
                 (State::CantTell.word().to_owned(), &[BOLD][..])
             }
+            // Nothing was read: nobody knows if there is something to change.
+            (0, None) if self.report.ports.is_empty() => ("nothing read".to_owned(), &[BOLD][..]),
             (0, None) => ("nothing to change".to_owned(), &[BOLD, GREEN][..]),
             (count, _) => (words::plural(count, "change"), &[BOLD][..]),
         };
@@ -275,8 +277,8 @@ impl<'a> View<'a> {
         let gap = screen
             .right()
             .saturating_sub(2 + len(&target) + len(&status));
-        if screen.whippet && self.mine.is_empty() && self.waits.is_empty() && self.doubts.is_empty()
-        {
+        let is_good = self.mine.is_empty() && self.waits.is_empty() && self.doubts.is_empty();
+        if screen.whippet && is_good && !self.report.ports.is_empty() {
             let lines = [
                 screen.paint(&target, &[BOLD]),
                 screen.paint(&status, styles),
@@ -316,8 +318,7 @@ impl<'a> View<'a> {
         )];
         lines.extend(title.map(|line| format!("{}{line}", " ".repeat(TITLE))));
         lines.extend(self.only_at(fix));
-        if fix.place.port == 0 && !fix.place.host.is_empty() {
-            let place = fix.place.to_string();
+        if let Some(place) = self.place(fix) {
             lines.extend(screen.labelled(TITLE, "Where", &place, STEP));
         }
         lines.extend(self.steps("Change", &fix.change));
@@ -333,6 +334,23 @@ impl<'a> View<'a> {
             lines.extend(screen.labelled(TITLE, "Why", &source.url, STEP));
         }
         lines
+    }
+
+    /// The file and its line, the tool, or the port of this machine. A server is in the headline.
+    fn place(&self, fix: &Fix) -> Option<String> {
+        if fix.place.port == 0 {
+            return (!fix.place.host.is_empty()).then(|| fix.place.to_string());
+        }
+        if !self.report.target.is_empty() {
+            return None;
+        }
+        let mut ports = self.report.ports.iter();
+        let port = ports.find(|port| port.seen.place.port == fix.place.port);
+        let program = port.and_then(|port| port.seen.program.as_deref());
+        Some(match program {
+            Some(program) => format!("port {}, {program}", fix.place.port),
+            None => format!("port {}", fix.place.port),
+        })
     }
 
     /// The command that shows if a change worked.
@@ -392,26 +410,57 @@ impl<'a> View<'a> {
         let screen = self.screen;
         let room = screen.right().saturating_sub(2);
         let mut lines = Vec::new();
+        let mut holders: Vec<Option<&String>> = Vec::new();
         for fix in &self.waits {
-            // The headline already says the state of a single one.
-            let is_alone = self.mine.is_empty() && self.waits.len() == 1;
-            let title = match is_alone {
-                true => wrap(&words::sentence(&fix.title), room),
-                false => screen.titled(fix.state, &self.state(fix), &fix.title, room),
-            };
-            lines.extend(title.into_iter().map(|line| format!("  {line}")));
-        }
-        let Some(holder) = self.waits.iter().find_map(|fix| fix.holder.as_ref()) else {
-            return lines;
-        };
-        let mut says = vec![format!("Waits for {holder}")];
-        for fix in &self.waits {
-            if !fix.change.say.is_empty() && !says.contains(&fix.change.say) {
-                says.push(fix.change.say.clone());
+            if !holders.contains(&fix.holder.as_ref()) {
+                holders.push(fix.holder.as_ref());
             }
         }
-        lines.extend(screen.block(&says.join(". "), 2, &[BOLD]));
+        for holder in holders {
+            let is_theirs = |fix: &&&Fix| fix.holder.as_ref() == holder;
+            let waits: Vec<&Fix> = self.waits.iter().filter(is_theirs).copied().collect();
+            // The tools of one folder say the same: one line on the first screen.
+            let folded = tools_without(&waits).filter(|_| !screen.everything);
+            let rest: Vec<&Fix> = match folded {
+                Some(_) => waits.iter().filter(|fix| !is_tool(fix)).copied().collect(),
+                None => waits.clone(),
+            };
+            for fix in &rest {
+                // The headline already says the state of a single one.
+                let is_alone = self.mine.is_empty() && self.waits.len() == 1;
+                let title = match is_alone {
+                    true => wrap(&words::sentence(&self.wait_title(fix)), room),
+                    false => {
+                        let title = self.wait_title(fix);
+                        screen.titled(fix.state, &self.state(fix), &title, room)
+                    }
+                };
+                lines.extend(title.into_iter().map(|line| format!("  {line}")));
+            }
+            if let (Some(title), Some(first)) = (folded, waits.iter().find(|fix| is_tool(fix))) {
+                let title = screen.titled(first.state, &self.state(first), &title, room);
+                lines.extend(title.into_iter().map(|line| format!("  {line}")));
+            }
+            let Some(holder) = holder else {
+                continue;
+            };
+            let mut says = vec![format!("Waits for {holder}")];
+            for fix in &waits {
+                if !fix.change.say.is_empty() && !says.contains(&fix.change.say) {
+                    says.push(fix.change.say.clone());
+                }
+            }
+            lines.extend(screen.block(&says.join(". "), 2, &[BOLD]));
+        }
         lines
+    }
+
+    /// On this machine, "SSH" is not enough: the port says which one.
+    fn wait_title(&self, fix: &Fix) -> String {
+        match self.report.target.is_empty() && fix.place.port != 0 {
+            true => format!("port {}: {}", fix.place.port, fix.title),
+            false => fix.title.clone(),
+        }
     }
 
     // --- what is used, and the days --------------------------------------------------------------
@@ -419,11 +468,10 @@ impl<'a> View<'a> {
     fn facts(&self, events: usize) -> Vec<String> {
         let screen = self.screen;
         let mut lines = Vec::new();
-        let uses = self
-            .report
-            .ports
-            .iter()
-            .flat_map(|port| used(port, self.rules));
+        // For this machine, the notes say what listens.
+        let ports = self.report.ports.iter();
+        let ports = ports.filter(|_| !self.report.target.is_empty());
+        let uses = ports.flat_map(|port| used(port, self.rules));
         for (at, text) in uses.enumerate() {
             let label = if at == 0 { "Uses" } else { "" };
             lines.extend(screen.labelled(2, label, &text, FACT));
@@ -504,14 +552,14 @@ impl<'a> View<'a> {
         let mut shown: Vec<(Role, String)> = Vec::new();
         for state in State::ALL {
             let answers = port.answers.iter().filter(|answer| {
-                let name = (answer.found.role, name_of(answer, port.seen.service));
+                let name = (answer.found.role, name_of(answer, &port.seen));
                 let is_new = answer.state == state && !shown.contains(&name);
                 if is_new {
                     shown.push(name);
                 }
                 is_new
             });
-            for (at, (first, names)) in groups(answers, port.seen.service).iter().enumerate() {
+            for (at, (first, names)) in groups(answers, &port.seen).iter().enumerate() {
                 let label = if at == 0 { state.word() } else { "" };
                 let text = format!("{}: {}", first.found.role.word(), names.join(", "));
                 lines.extend(screen.labelled(2, label, &text, USE));
@@ -635,11 +683,11 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
 /// The answers that have the same proof, with their names.
 fn groups<'a>(
     answers: impl Iterator<Item = &'a Answer>,
-    service: Service,
+    seen: &Seen,
 ) -> Vec<(&'a Answer, Vec<String>)> {
     let mut groups: Vec<(&Answer, Vec<String>)> = Vec::new();
     for answer in answers {
-        let mut name = name_of(answer, service);
+        let mut name = name_of(answer, seen);
         if answer.found.standing == Standing::Chosen
             && answer.found.role != Role::Protocol
             && answer.found.certificate.is_none()
@@ -662,21 +710,58 @@ fn groups<'a>(
     groups
 }
 
-/// "P-256 of WE1", "ssh-rsa"
-fn name_of(answer: &Answer, service: Service) -> String {
-    match (service, &answer.found.certificate) {
-        (Service::Ssh, _) if answer.found.place.line == 0 => answer.found.written.clone(),
-        (_, None) if answer.found.place.line > 0 => {
-            format!(
-                "{}, line {}",
-                answer.found.algorithm, answer.found.place.line
-            )
+/// "P-256 of WE1", "ssh-rsa", "TLS 1.0, line 12", "MD5 in app/vault.py:26"
+fn name_of(answer: &Answer, seen: &Seen) -> String {
+    let found = &answer.found;
+    // A CBOM names the files of its uses, and a tool the line that sets its list.
+    let is_elsewhere = found.place.port == 0 && found.place.host != seen.place.host;
+    match (seen.service, &found.certificate) {
+        (_, None) if is_elsewhere => format!("{} in {}", found.algorithm, found.place),
+        (Service::Ssh, _) if found.place.line == 0 => found.written.clone(),
+        (_, None) if found.place.line > 0 => {
+            format!("{}, line {}", found.algorithm, found.place.line)
         }
-        (_, None) => answer.found.algorithm.clone(),
+        (_, None) => found.algorithm.clone(),
         (_, Some(certificate)) => {
-            format!("{} of {}", answer.found.algorithm, certificate.name)
+            format!("{} of {}", found.algorithm, certificate.name)
         }
     }
+}
+
+const NO_POST_QUANTUM: &str = " has no post-quantum";
+
+/// A tool of this machine that waits for its maker.
+fn is_tool(fix: &Fix) -> bool {
+    let place = &fix.place;
+    place.port == 0
+        && place.line == 0
+        && fix.title.starts_with(&place.host)
+        && fix.title.contains(NO_POST_QUANTUM)
+}
+
+/// "/usr/bin/git, curl and openssl have no post-quantum", for three tools or more.
+fn tools_without(waits: &[&Fix]) -> Option<String> {
+    let tools: Vec<&str> = waits
+        .iter()
+        .filter(|fix| is_tool(fix))
+        .map(|fix| fix.place.host.as_str())
+        .collect();
+    let (first, others) = tools.split_first().filter(|_| tools.len() > 2)?;
+    let (folder, _) = first.rsplit_once('/')?;
+    let mut names = vec![(*first).to_owned()];
+    for other in others {
+        // The folder is said once.
+        let short = other
+            .strip_prefix(folder)
+            .and_then(|name| name.strip_prefix('/'));
+        names.push(
+            short
+                .filter(|name| !name.contains('/'))
+                .unwrap_or(other)
+                .to_owned(),
+        );
+    }
+    Some(format!("{} have no post-quantum", words::listed(&names)))
 }
 
 fn proof(answer: &Answer, screen: Screen) -> Vec<String> {

@@ -231,6 +231,7 @@ mod tests {
         let seen = uses.iter().map(|&(algorithm, role, file, line)| Seen {
             origin: Origin::File,
             program: None,
+            holder: None,
             service: Service::Other,
             place: Place::file(file, 0),
             greeting: None,

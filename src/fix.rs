@@ -273,9 +273,22 @@ fn finish(draft: Draft, seen: &Seen, rules: &Rules) -> Fix {
             change = Steps::default();
         }
     }
+    // What an application brings with it has no settings of its own.
+    let part_of = seen.holder.as_ref().filter(|_| product.is_none());
+    if let Some(holder) = part_of {
+        kind = Kind::Wait;
+        change = Steps {
+            say: format!("only an update of {holder} changes it"),
+            ..Steps::default()
+        };
+    }
     if kind == Kind::Wait {
         undo.clear();
     }
+    let recipes = match part_of {
+        Some(_) => Vec::new(),
+        None => recipes,
+    };
     let others = recipes.iter().skip(1).map(|(owner, recipe)| {
         let name = recipe.system.as_ref().unwrap_or(&owner.name);
         let mut change = steps(recipe);
@@ -294,9 +307,12 @@ fn finish(draft: Draft, seen: &Seen, rules: &Rules) -> Fix {
         },
         repairs: draft.names,
         place: seen.place.clone(),
-        holder: product
-            .filter(|_| kind == Kind::Wait)
-            .map(|product| product.name.clone()),
+        holder: match part_of {
+            Some(holder) => Some(holder.clone()),
+            None => product
+                .filter(|_| kind == Kind::Wait)
+                .map(|product| product.name.clone()),
+        },
         others,
         change,
         undo: words::sentence(&undo),

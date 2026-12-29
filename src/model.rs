@@ -251,6 +251,8 @@ pub struct Seen {
     pub origin: Origin,
     /// The program that it is, or that it is for, when something shows it: "nginx", "ssh", "python".
     pub program: Option<String>,
+    /// Who alone can change it, when something shows it: the application that it is a part of.
+    pub holder: Option<String>,
     pub service: Service,
     pub place: Place,
     /// How an SSH server names itself. It can change at each connection: shown, never compared.

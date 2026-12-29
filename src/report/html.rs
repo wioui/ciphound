@@ -592,6 +592,7 @@ mod tests {
                 seen: crate::model::Seen {
                     origin: Origin::Server,
                     program: None,
+                    holder: None,
                     service: Service::Tls,
                     place: crate::model::Place::file("a.example", 0),
                     greeting: None,

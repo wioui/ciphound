@@ -106,14 +106,15 @@ fn ssh(port: &Judged, first: &Answer, rules: &Rules) -> Fix {
     };
     let mut fixed = match name {
         Some(name) => {
-            let title =
-                format!("{path} chooses {chosen}, even when the server is ready for post-quantum");
-            let say = "at the top of ~/.ssh/config";
-            let mut fixed = fix(port, Kind::ChangeLine, title, say, SSH_PQ);
+            let title = format!("{path} chooses {chosen} before post-quantum");
+            let mut fixed = fix(port, Kind::ChangeLine, title, "", SSH_PQ);
+            fixed.change.say = "At the top of ~/.ssh/config".to_owned();
             fixed.change.lines = vec!["Host *".to_owned(), format!("  KexAlgorithms ^{name}")];
             fixed.undo = "Remove these two lines".to_owned();
             if let Some(line) = line {
                 fixed.place = line.found.place.clone();
+                // The line of the system stays: the file of the user is read first.
+                fixed.change.say += ", which is read before this line";
             }
             fixed
         }

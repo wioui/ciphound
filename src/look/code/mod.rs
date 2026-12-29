@@ -77,6 +77,7 @@ pub fn read(name: &str, text: &str) -> Option<Seen> {
     Some(Seen {
         origin: Origin::File,
         program: Some(program.to_owned()),
+        holder: None,
         service: Service::Other,
         place: Place::file(name, 0),
         greeting: None,

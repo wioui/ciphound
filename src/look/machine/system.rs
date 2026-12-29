@@ -63,12 +63,7 @@ fn offer(tools: &[Seen]) -> Option<String> {
         }
     }
     let offers = if good.len() == 1 { "offers" } else { "offer" };
-    (!good.is_empty()).then(|| {
-        format!(
-            "{} of your terminal {offers} post-quantum",
-            words::listed(&good)
-        )
-    })
+    (!good.is_empty()).then(|| format!("your {} {offers} post-quantum", words::listed(&good)))
 }
 
 pub fn notes(tools: &[Seen], services: &[Seen]) -> Vec<(String, String)> {

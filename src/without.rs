@@ -733,6 +733,7 @@ mod tests {
         let seen = Seen {
             origin: Origin::Server,
             program: None,
+            holder: None,
             service: Service::Ssh,
             place,
             greeting: None,

@@ -327,6 +327,7 @@ pub mod tests {
         let seen = Seen {
             origin: Origin::Server,
             program: None,
+            holder: None,
             service: Service::Tls,
             place: place.clone(),
             greeting: None,

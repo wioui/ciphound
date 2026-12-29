@@ -184,7 +184,18 @@ fn steps(
         "OpenSSL" => match topic {
             "versions" => of(here, "MinProtocol = TLSv1.2"),
             "tls13" => of("remove this line", ""),
-            "ciphers" => of(here, "CipherString = ECDHE+AESGCM:ECDHE+CHACHA20"),
+            "ciphers" => {
+                // The level that the line asks for stays.
+                let level = written.split("@SECLEVEL=").nth(1);
+                let level = level.and_then(|rest| rest.chars().next());
+                match level.filter(|level| ('0'..='5').contains(level)) {
+                    Some(level) => of(
+                        here,
+                        &format!("CipherString = ECDHE+AESGCM:ECDHE+CHACHA20:@SECLEVEL={level}"),
+                    ),
+                    None => of(here, "CipherString = ECDHE+AESGCM:ECDHE+CHACHA20"),
+                }
+            }
             _ => of(here, "Groups = X25519MLKEM768:X25519:P-256:P-384"),
         },
         "Traefik" => match topic {
@@ -226,6 +237,17 @@ fn steps(
         true => "remove the new line",
         false => back,
     };
+    let mut change = change;
+    // A server that does not know a name of its line does not start.
+    let asks = |name: &str| change.lines.iter().any(|line| line.contains(name));
+    let needs = match () {
+        () if asks("MLKEM") => Some("OpenSSL 3.5"),
+        () if asks("mlkem768x25519") => Some("OpenSSH 9.9"),
+        () => None,
+    };
+    if let Some(needs) = needs {
+        change.say += &format!(", with {needs} or later (an older one does not start with it)");
+    }
     (change, undo)
 }
 
@@ -285,6 +307,7 @@ mod tests {
             let seen = Seen {
                 origin: Origin::File,
                 program: Some("nginx".to_owned()),
+                holder: None,
                 service: Service::Tls,
                 place: Place::file("nginx.conf", 0),
                 greeting: None,

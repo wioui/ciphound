@@ -281,6 +281,7 @@ fn read_ssh(place: Place, answer: ssh::Answer) -> Port {
     Port::Seen(Box::new(Seen {
         origin: Origin::Server,
         program: None,
+        holder: None,
         service: Service::Ssh,
         place,
         greeting: Some(greeting),
@@ -703,6 +704,7 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     Port::Seen(Box::new(Seen {
         origin: Origin::Server,
         program: None,
+        holder: None,
         service: Service::Tls,
         greeting: None,
         cuts_browsers: match told.cuts_browsers {

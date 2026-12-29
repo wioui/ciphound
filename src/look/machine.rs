@@ -10,6 +10,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -28,9 +29,12 @@ const MOST_OF_A_NAME: usize = 4;
 const PATIENCE: Duration = Duration::from_secs(3);
 const ALL_TOOLS: Duration = Duration::from_millis(4500);
 
+const SIGKILL: i32 = 9;
+
 unsafe extern "C" {
     fn geteuid() -> u32;
     fn getpwuid(uid: u32) -> *const Passwd;
+    fn kill(pid: i32, signal: i32) -> i32;
 }
 
 /// The start of `struct passwd`: `ssh` reads the folder written there, and not `HOME`.
@@ -171,6 +175,7 @@ fn empty(path: &Path, program: Option<&str>, service: Service) -> Seen {
     Seen {
         origin: Origin::Tool,
         program: program.map(str::to_owned),
+        holder: None,
         service,
         place: Place::file(&clean::text(&path.display().to_string(), 300), 0),
         greeting: None,
@@ -219,7 +224,23 @@ fn command(path: &Path) -> Command {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    // A group of its own, so that `stop` also ends what the tool starts.
+    command.process_group(0);
     command
+}
+
+/// End the tool and what it started: `git` has a helper for https.
+fn stop(child: &mut Child) {
+    if let Ok(group) = i32::try_from(child.id())
+        && group > 1
+    {
+        // SAFETY: this child leads the group, and nobody waited for it yet: the number is its own.
+        unsafe {
+            kill(-group, SIGKILL);
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn arguments(name: &str, port: u16) -> Vec<OsString> {
@@ -234,6 +255,8 @@ fn arguments(name: &str, port: u16) -> Vec<OsString> {
             words.push(port.to_string());
             for option in [
                 "BatchMode=yes",
+                // No name is asked on the network: only 127.0.0.1 is reached.
+                "CanonicalizeHostname=no",
                 "ProxyCommand=none",
                 "KnownHostsCommand=none",
                 "ControlPath=none",
@@ -257,6 +280,13 @@ fn arguments(name: &str, port: u16) -> Vec<OsString> {
             "http.proxy=",
             "-c",
             "http.sslVerify=false",
+            // A rule that rewrites addresses must not make it start `ssh`.
+            "-c",
+            "protocol.allow=never",
+            "-c",
+            "protocol.https.allow=always",
+            "-c",
+            "credential.helper=",
             "ls-remote",
             &format!("{url}x.git"),
         ]
@@ -338,8 +368,7 @@ fn listen<T>(
         }
         None
     });
-    let _ = child.kill();
-    let _ = child.wait();
+    stop(&mut child);
     found
 }
 

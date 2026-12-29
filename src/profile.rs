@@ -226,6 +226,7 @@ mod tests {
         let seen = Seen {
             origin: Origin::File,
             program: None,
+            holder: None,
             service: Service::Other,
             place: Place::file("a.pem", 0),
             greeting: None,
