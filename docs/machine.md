@@ -121,8 +121,8 @@ step is `sudo`.
   program: ciphound starts it by its full path, with an empty environment.
 - At most 12 ports, and the usual ones for TLS first: 443, 8443, 993, 995, 465, 636, 6443, 9443.
 - One second for a connection, four seconds for all. A slow port does not keep the report.
-- Each port is asked as a server is, at `127.0.0.1`, `::1` or the address of this machine where it
-  listens. What answers neither TLS nor SSH is left out.
+- Each port is asked as a server is, at `127.0.0.1` or `::1`. On a Mac, a port that listens on one
+  address of the machine only is asked there. What answers neither TLS nor SSH is left out.
 
 The answer of a running service is the truth. Its settings file only says where to change it.
 
@@ -150,9 +150,9 @@ application called Shop:
 | Tool | Fix |
 |---|---|
 | In `/usr/bin` of a Mac | Waits for Apple: only an update of macOS changes it. Three tools or more are one line on the first screen. |
-| Installed with Homebrew | `brew upgrade`, with the name of its package. |
-| On a system with a crypto policy | `update-crypto-policies --set DEFAULT:PQ`, for all programs. |
-| An `ssh` that has post-quantum and does not put it first | Two lines at the top of `~/.ssh/config`: `Host *`, then `KexAlgorithms ^mlkem768x25519-sha256`. `Where` names the line that sets the order today. |
+| Installed with Homebrew, `ssh` excepted | `brew upgrade`, with the name of its package. |
+| On a system with a crypto policy, `ssh` excepted | `update-crypto-policies --set DEFAULT:PQ`, for all programs. |
+| An `ssh` that has post-quantum and does not put it first | Two lines at the top of `~/.ssh/config`: `Host *`, then `KexAlgorithms ^mlkem768x25519-sha256`, or `^sntrup761x25519-sha512@openssh.com` for an older `ssh`. `Where` names the line that sets the order today. |
 | Any other | Update it, with the TLS library that it uses. |
 
 ## What it does not do

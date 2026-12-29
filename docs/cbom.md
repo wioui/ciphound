@@ -44,7 +44,7 @@ A CBOM does not say which setting to change, so ciphound gives no change for it.
 counts changes: it says `nothing to change` even when a use of the CBOM is weak. Read `--all`, or
 use `--fail-on`.
 
-A CBOM larger than 64 MB is refused, and so is a file that is not JSON. After 50,000 components,
+A CBOM larger than 8 MB is refused, and so is a file that is not JSON. After 50,000 components,
 the rest is counted as not read.
 
 ## Write a CBOM
@@ -77,7 +77,7 @@ What CycloneDX has no field for goes in `properties`, with the prefix `ciphound:
 |---|---|
 | `ciphound:state` | `weak`, `stops`, `readable_later`, `plan`, `cant_tell` or `fine`. The worst of the places of this component. |
 | `ciphound:standing` | `chosen`, `offered`, `written` or `said`. |
-| `ciphound:why` | The reason, in one sentence. Not there for what is fine. |
+| `ciphound:why` | The reason, in one sentence. Not there for `fine`, and for `stops`: there, see `ciphound:stops` and `ciphound:source`. |
 | `ciphound:stops` | The day somebody refuses it, such as `2027-03-15`. One property for each day. |
 | `ciphound:source` | A link that proves it. One property for each link. |
 

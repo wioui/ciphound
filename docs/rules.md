@@ -29,6 +29,9 @@ The best source is the page of the one who decides: a standard, a browser, the m
 | `products/` | OpenSSH, OpenSSL, nginx, Apache, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
 | `profiles/` | What the rules of NIST, the EU and CNSA 2.0 do not accept, and from which day. |
 
+The fixes for the tools of this machine, for a line of a file and for code are not here: they are
+sentences of the program, in `src/fix/`.
+
 ### A name
 
 ```toml

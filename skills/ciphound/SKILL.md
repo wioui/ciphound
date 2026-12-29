@@ -12,7 +12,7 @@ Not installed? `cargo install --git https://github.com/wioui/ciphound --locked`.
 
 ## Which command
 
-Always add `--json`.
+Add `--json`, but not with `--cbom`: it wins, and you get no CBOM. `lock` only prints text.
 
 | Question | Command |
 |---|---|

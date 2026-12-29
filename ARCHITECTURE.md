@@ -177,7 +177,7 @@ accepts it.
 | # | What it sends | What it learns |
 |---|---|---|
 | 1 | What a modern client sends, with a full handshake | The version, key exchange and certificate that a visitor gets |
-| 2 | TLS 1.3, post-quantum groups only | Can it do post-quantum? Only when 1 got TLS 1.3 without it |
+| 2 | TLS 1.3, post-quantum groups only | Can it do post-quantum? Not asked when 1 got it, or got TLS 1.2 |
 | 3 | TLS 1.3, the older groups only | The control for 2: does it accept this way of asking? |
 | 4 | TLS 1.2, usual suites, the best first | Is TLS 1.2 open? What does it prefer? |
 | 5 | TLS 1.2, weak suites only | RC4, 3DES, NULL, export, anonymous |
@@ -293,8 +293,8 @@ settings come first, and the code second.
 | Traefik, Envoy, Caddy | `curvePreferences`, `ecdh_curves`, `curves`, the lowest version |
 | Kubernetes, `java.security` | TLS of an Ingress, keys of cert-manager, `jdk.tls.*` |
 
-**A missing line counts too.** An AWS load balancer made without `ssl_policy` by CloudFormation, the
-CDK or the command line still accepts TLS 1.0.
+**A missing line counts too.** In Terraform, an AWS load balancer without `ssl_policy` still accepts
+TLS 1.0. *Later*: the same in CloudFormation and the CDK.
 
 **Code:** Python, JavaScript, TypeScript and Go, read with [ast-grep](https://ast-grep.github.io).
 Only clear settings: the lowest version, a list of groups or ciphers, checks that are turned off, the
@@ -337,7 +337,8 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 |---|---|
 | The next `ssh` of OpenSSH | Take the old Diffie-Hellman out of the lists. Is something left? |
 | The next `sshd` of OpenSSH (*later*) | The same, with the lists of the clients of this machine |
-| Chrome, Edge and Apple on 15 March 2027 | Is there a P-256 authority in the chain? |
+| Windows on 23 February 2027 | Is the root of the chain a P-256 one? |
+| Chrome, Edge, Firefox and Apple on 15 March 2027 | Is there a P-256 authority in the chain? |
 | The end of a certificate or a version | Its date |
 
 `ciphound without p-256` asks the same question, with a change of your own.

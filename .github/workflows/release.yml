@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: error
 
   github:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,7 +73,7 @@ jobs:
             --notes "What changed: https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/CHANGELOG.md"
 
   pypi:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: github
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,7 +92,7 @@ jobs:
 
   # crates.io gives a token for thirty minutes to this workflow, in this environment, and to no other.
   crates:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: github
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -115,7 +115,7 @@ jobs:
 
   # The formula names the programs of the release above, with their SHA-256.
   homebrew:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: github
     runs-on: ubuntu-latest
     timeout-minutes: 10
