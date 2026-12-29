@@ -6,6 +6,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use rustls::pki_types::TrustAnchor;
+use x509_parser::asn1_rs::Tag;
 use x509_parser::prelude::*;
 use x509_parser::public_key::PublicKey;
 use x509_parser::signature_algorithm::RsaSsaPssParams;
@@ -220,13 +221,30 @@ fn link(certificate: &X509Certificate<'_>) -> Link {
     }
 }
 
+/// The text of a part of a name. The parser leaves two old alphabets to us: one byte for a letter,
+/// as in Latin-1, and two bytes for a letter.
+fn text_of(value: &AttributeTypeAndValue<'_>) -> Option<String> {
+    let bytes = value.as_slice();
+    match value.attr_value().tag() {
+        Tag::T61String => Some(bytes.iter().copied().map(char::from).collect()),
+        Tag::BmpString => {
+            let (letters, []) = bytes.as_chunks::<2>() else {
+                return None;
+            };
+            let letters = letters.iter().map(|letter| u16::from_be_bytes(*letter));
+            char::decode_utf16(letters).collect::<Result<_, _>>().ok()
+        }
+        _ => value.as_str().ok().map(str::to_owned),
+    }
+}
+
 /// The common name and the organisation.
 fn name_of(name: &X509Name<'_>) -> (String, String) {
     let first = |mut found: Box<dyn Iterator<Item = &AttributeTypeAndValue<'_>> + '_>| {
         found
             .next()
-            .and_then(|value| value.as_str().ok())
-            .map_or_else(String::new, |value| clean::text(value, 100))
+            .and_then(text_of)
+            .map_or_else(String::new, |value| clean::text(&value, 100))
     };
     let owner = first(Box::new(name.iter_organization()));
     let mut common = first(Box::new(name.iter_common_name()));
@@ -392,6 +410,40 @@ mod tests {
         assert_eq!(sequence(&[0; 200])[..3], [0x30, 0x81, 200]);
         for broken in [&[][..], &[0x30], &[0x30, 0x84], &[0x30, 0xff, 1]] {
             assert!(inside(broken).is_empty());
+        }
+    }
+
+    /// Certificates of 2015 still write their name in an older alphabet. The name of a department is
+    /// not the name of the site.
+    #[test]
+    fn a_name_can_be_in_an_old_alphabet() {
+        let part = |last: u8, alphabet: u8, value: &[u8]| {
+            let value = [&[alphabet, value.len() as u8], value].concat();
+            let inside = [&[6, 3, 0x55, 4, last][..], &value].concat();
+            let mut set = sequence(&sequence(&inside));
+            set[0] = 0x31;
+            set
+        };
+        let (printable, utf8, old, wide) = (19, 12, 20, 30);
+        let two_bytes = |text: &str| text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let wide_name: Vec<u8> = two_bytes("*.old.example");
+        for (alphabet, value, expected) in [
+            (printable, &b"old.example"[..], "old.example"),
+            (utf8, "é.example".as_bytes(), "é.example"),
+            (old, b"*.old.example", "*.old.example"),
+            (old, b"caf\xe9 \x1b[2J", "café [2J"),
+            (wide, &wide_name, "*.old.example"),
+            // Not readable: the next best name.
+            (wide, b"odd", "A department"),
+        ] {
+            let name = [
+                part(11, printable, b"A department"),
+                part(3, alphabet, value),
+            ]
+            .concat();
+            let name = sequence(&name);
+            let (_, name) = X509Name::from_der(&name).expect("a name");
+            assert_eq!(name_of(&name).0, expected);
         }
     }
 
