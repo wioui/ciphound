@@ -3,7 +3,7 @@
 #   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 #   - uses: wioui/ciphound@v0
 #
-# It needs the first release of ciphound on crates.io.
+# It builds the ciphound of its own version: pin the action with a hash, and the program is pinned too.
 name: ciphound lock
 description: Check the cryptography of a project against its cbom.lock
 
@@ -15,9 +15,6 @@ inputs:
   folder:
     description: The folder of the project, where cbom.lock is.
     default: "."
-  version:
-    description: The version of ciphound to install.
-    default: latest
 
 runs:
   using: composite
@@ -27,13 +24,8 @@ runs:
       shell: bash
       working-directory: ${{ runner.temp }}
       env:
-        VERSION: ${{ inputs.version }}
-      run: |
-        if [ "$VERSION" = latest ]; then
-          cargo install ciphound --locked
-        else
-          cargo install ciphound --locked --version "$VERSION"
-        fi
+        SOURCE: ${{ github.action_path }}
+      run: cargo install --path "$SOURCE" --locked
 
     - name: Check cbom.lock
       shell: bash

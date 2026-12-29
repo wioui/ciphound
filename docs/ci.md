@@ -130,10 +130,9 @@ jobs:
 | Input | Content |
 |---|---|
 | `folder` | The folder of the project, where `cbom.lock` is. By default, the whole repository. |
-| `version` | The version of ciphound to install. By default, the latest. |
 
-The action installs ciphound with `cargo install`, so it needs Rust on the runner, and the build
-takes some minutes. The runners of GitHub have Rust.
+The action builds the ciphound of its own version, so it needs Rust on the runner, and the build takes
+some minutes. The runners of GitHub have Rust.
 
 ## Any other CI
 
