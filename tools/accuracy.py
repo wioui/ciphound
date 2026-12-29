@@ -94,8 +94,15 @@ def group(text):
     return named and GROUPS.get(named[1], named[1])
 
 
-def tls(port, day, server):
-    name, uses, say = port['where'], port['uses'], server.say
+def refuses(port, report):
+    """Does ciphound itself say that browsers refuse this server? The titles of its fixes do. A title
+    about a certificate has other words: "Chrome refuses the P-256 key of its authority"."""
+    titles = [fix['title'] for fix in report['fixes'] + report['waits'] if fix['where'] == port['where']]
+    return any(re.search(r'\bonly [^;]* browsers refuse (it|them)\b', title) for title in titles)
+
+
+def tls(port, report, server):
+    name, uses, say, day = port['where'], port['uses'], server.say, report['date']
     address = uses[0]['address']
     ask = lambda tool, *options: client(tool, name, address, *options)
     of = lambda role: [u for u in uses if u['role'] == role and u['standing'] == 'chosen']
@@ -108,9 +115,10 @@ def tls(port, day, server):
         text, suite = ask(LIBRESSL, *chain, '-cipher', 'ALL')
     version = re.search(r'Protocol\s*: TLSv(\S+)', text)
     version = version and 'TLS ' + version[1].replace('1', '1.0' if version[1] == '1' else '1', 1)
-    if refused:
-        say('refuses a browser', True, version not in ('TLS 1.2', 'TLS 1.3') or not of('protocol'))
-    else:
+    # Each side says it alone: what openssl found is never a part of the answer of ciphound.
+    if refused or refuses(port, report):
+        say('refuses a browser', refused, refuses(port, report))
+    if not refused:
         say('version', version, [u['algorithm'] for u in of('protocol')])
         exchange = [u['algorithm'] for u in of('key exchange')]
         # openssl does not say the size of a prime there: "its prime" does.
@@ -123,7 +131,7 @@ def tls(port, day, server):
     ours = {}
     for use in uses:
         if use['certificate'] and use['standing'] == 'chosen':
-            one = ours.setdefault(use['certificate']['name'], {'is_root': use['certificate']['root']})
+            one = ours.setdefault(use['certificate']['name'], {})
             if 'with' in use['written'].lower():
                 one['signature'] = use['written'].lower()
             else:
@@ -134,17 +142,23 @@ def tls(port, day, server):
         certificates = [u['certificate'] for u in uses if u['certificate']]
         is_refused = any(not it['public'] or (it['ends'] or day) < day for it in certificates)
         say('certificate not trusted', True, is_refused)
-    sent = re.findall(r'^ *\d+ s:(.*)\n +i:.*\n +a:PKEY: (.*?); sigalg: (.*)\n', text, re.M)
-    for at, (who, key, signature) in enumerate(sent):
+    sent = re.findall(r'^ *\d+ s:(.*)\n +i:(.*)\n +a:PKEY: (.*?); sigalg: (.*)\n', text, re.M)
+    # The last one of the path is the root of the list, when openssl reached one. A server can send the
+    # same root signed by an older one: openssl does not use this signature.
+    root = path[max(path)] if path and not re.search(r'num=(2|20|21):', text) else None
+    for who, by, key, signature in sent:
+        is_signed_by_itself = who == by
         who = re.sub(r'.*CN ?= ?', '', who)
-        if at > 0 and who not in ours:  # Sent, and not a part of the chain.
+        # Sent, and not a part of the chain. openssl says it: a certificate that only ciphound does not
+        # see is a difference.
+        if who not in path.values():
             continue
         one = ours.get(who, {})
         size = re.search(r'RSA, (\d+)', key)
         key = size and f'RSA-{size[1]}' or re.sub(r'.*\((.*)\)', r'\1', key)
         say('key of a certificate', key, one.get('key'), f', {who}')
         # A root is trusted because it is in the list, and nobody checks its signature.
-        if not one.get('is_root'):
+        if not is_signed_by_itself and who != root:
             say('signature of a certificate', signature.lower(), one.get('signature'), f', {who}')
 
     # What it still accepts.
@@ -213,7 +227,7 @@ def look(name):
         return server
     for port in ports:
         server.lines.append(f'{port["where"]}  {port["service"]}')
-        (tls if port['service'] == 'TLS' else ssh)(port, report['date'], server)
+        (tls if port['service'] == 'TLS' else ssh)(port, report, server)
     return server
 
 
