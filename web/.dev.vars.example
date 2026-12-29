@@ -1,0 +1,7 @@
+# For `wrangler dev` on this machine. Copy it to .dev.vars, which git does not keep.
+
+# The probe that runs here: PORT=8080 cargo run --features probe --bin ciphound-probe
+PROBE_URL=http://127.0.0.1:8080
+# Any text will do here. The real one is a secret: wrangler secret put SALT
+SALT=only-for-this-machine
+CONTACT=contact@example.com

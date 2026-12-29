@@ -1,0 +1,64 @@
+# The website of ciphound: a Worker, a D1 database, and the probe in a container.
+#
+# Written after the documentation of Cloudflare as it was on 29 December 2026, and never deployed.
+# README.md says how to run it on this machine, and how to deploy it.
+
+name = "ciphound"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+# Wrangler sends no usage data about this project.
+send_metrics = false
+
+[vars]
+# Looks that one visitor can ask for in a day.
+DAILY_LIMIT = "20"
+# Who to write to, to be left out. /about shows it: fill it before the first deploy.
+CONTACT = ""
+# The sites whose owner asked to be left out, with a space between them. A name covers the names
+# under it.
+LEFT_OUT = ""
+
+# Not here, because they are secrets or belong to one place:
+#
+#   SALT       A secret. It hides the addresses of visitors in the table `visitors`.
+#              wrangler secret put SALT
+#   PROBE_URL  Where the probe is, when it does not run in the container below. On this machine,
+#              in .dev.vars:  PROBE_URL=http://127.0.0.1:8080
+#   PROBE_KEY  A secret, the same as the PROBE_KEY of a probe that others can reach.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ciphound"
+# `wrangler d1 create ciphound` prints the real one. This one only works on this machine.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[triggers]
+# Each night, erase what is older than 30 days.
+crons = ["17 3 * * *"]
+
+# The probe. The class Probe of src/container.js starts the image, and gives it the Internet.
+[[containers]]
+class_name = "Probe"
+# In public beta. The older policy is deprecated, and a policy cannot change after the first deploy.
+scheduling_policy = "durable_object"
+
+[containers.images.probe]
+dockerfile = "./container/Dockerfile"
+# The root of the repository: the image builds the Rust program.
+build_context = ".."  # to check at the first deploy
+
+# No shell in the container: the probe needs none.
+[containers.ssh]
+enabled = false  # to check at the first deploy
+
+[[durable_objects.bindings]]
+name = "PROBE"
+class_name = "Probe"
+
+[exports.Probe]
+type = "durable-object"
+storage = "sqlite"
+
+[dev]
+# On this machine the probe runs by itself, at PROBE_URL. So `wrangler dev` needs no Docker.
+enable_containers = false

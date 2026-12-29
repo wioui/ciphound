@@ -1,0 +1,7 @@
+# Only what the build of the probe reads. Without this file, Docker would also take `target`.
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!rules
+!src

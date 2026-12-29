@@ -1,0 +1,20 @@
+# One question, asked once by hand: can a container of Cloudflare connect to a site that is
+# behind Cloudflare? README.md says what to run and how to read the answer.
+
+name = "ciphound-check"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+send_metrics = false
+
+# No image to build: the class starts the image that Cloudflare gives, with Node in it.
+[[containers]]
+class_name = "Check"
+scheduling_policy = "durable_object"
+
+[[durable_objects.bindings]]
+name = "CHECK"
+class_name = "Check"
+
+[exports.Check]
+type = "durable-object"
+storage = "sqlite"

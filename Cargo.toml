@@ -11,6 +11,19 @@ keywords = ["security", "cryptography", "post-quantum", "tls", "ssh"]
 categories = ["command-line-utilities", "cryptography"]
 include = ["/src", "/rules", "/build.rs", "/LICENSE", "/NOTICE"]
 
+[features]
+# Only the container of the website builds the probe.
+probe = []
+
+[[bin]]
+name = "ciphound"
+path = "src/main.rs"
+
+[[bin]]
+name = "ciphound-probe"
+path = "src/bin/probe.rs"
+required-features = ["probe"]
+
 [dependencies]
 ast-grep-core = "=0.51.4"
 ast-grep-language = { version = "=0.51.4", default-features = false, features = ["tree-sitter-go", "tree-sitter-javascript", "tree-sitter-python", "tree-sitter-typescript"] }
