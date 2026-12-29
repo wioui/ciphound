@@ -124,6 +124,7 @@ A use:
 |---|---|
 | `algorithm` | The name in the rules: `P-256`, `X25519MLKEM768`, `RSA-2048`, `TLS 1.0`. |
 | `written` | The name where it was seen: `ecdh-sha2-nistp256`, or the line of a file. |
+| `post_quantum` | `true` when the rules know the algorithm as post-quantum, `false` when a large quantum computer breaks it. `null` for a hash, a cipher, a protocol, and a name that nobody knows: do not read it as `false`. |
 | `role` | `key exchange`, `signature`, `authority`, `encryption`, `hash`, `protocol` or `library`. |
 | `standing` | `chosen`, `offered`, `written` in a file, or `said` by a CBOM. [words.md](words.md#states) says what chosen means for each place. |
 | `address` | The address that answered, or `null`. |

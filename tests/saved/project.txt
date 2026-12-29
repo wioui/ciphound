@@ -810,6 +810,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "TLS 1.0",
           "written": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "written",
           "address": null,
@@ -825,6 +826,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "TLS 1.1",
           "written": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "written",
           "address": null,
@@ -840,6 +842,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "TLS 1.2",
           "written": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "written",
           "address": null,
@@ -855,6 +858,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "ECDH",
           "written": "ssl_ciphers HIGH:!aNULL:!MD5;",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "written",
           "address": null,
@@ -870,6 +874,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "RSA",
           "written": "TLS_RSA_WITH_AES_128_GCM_SHA256 in: HIGH:!aNULL:!MD5",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "written",
           "address": null,
@@ -885,6 +890,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "X25519",
           "written": "ssl_ecdh_curve X25519:prime256v1;",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "chosen",
           "address": null,
@@ -900,6 +906,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
         {
           "algorithm": "P-256",
           "written": "ssl_ecdh_curve X25519:prime256v1;",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "written",
           "address": null,

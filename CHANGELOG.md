@@ -15,6 +15,7 @@ First version.
 - `lock` writes `cbom.lock`, the cryptography of a project. `lock --check` fails in CI on a new
   use, and a GitHub Action runs it.
 - Each fix comes whole: where, the change, how to undo it, how to check it.
+- In the JSON, each use says with `post_quantum` if the algorithm is post-quantum.
 - `--json`, `--html`, `--cbom`, `--profile eu`, `nist` or `cnsa2`, and `--fail-on`.
 - Errors in JSON and a skill, for coding agents.
 - One program for Linux and macOS, written in Rust.

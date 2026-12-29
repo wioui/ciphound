@@ -466,6 +466,7 @@ $ ciphound old.example --json
         {
           "algorithm": "TLS 1.3",
           "written": "TLS 1.3",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -481,6 +482,7 @@ $ ciphound old.example --json
         {
           "algorithm": "X25519",
           "written": "x25519",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -496,6 +498,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-256-GCM",
           "written": "TLS_AES_256_GCM_SHA384",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -511,6 +514,7 @@ $ ciphound old.example --json
         {
           "algorithm": "RSA-1024",
           "written": "rsaEncryption",
+          "post_quantum": false,
           "role": "signature",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -534,6 +538,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "sha1WithRSAEncryption",
+          "post_quantum": null,
           "role": "signature",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -557,6 +562,7 @@ $ ciphound old.example --json
         {
           "algorithm": "TLS 1.2",
           "written": "TLS 1.2",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -572,6 +578,7 @@ $ ciphound old.example --json
         {
           "algorithm": "X25519",
           "written": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -587,6 +594,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-128-GCM",
           "written": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -602,6 +610,7 @@ $ ciphound old.example --json
         {
           "algorithm": "RSA-1024",
           "written": "TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -617,6 +626,7 @@ $ ciphound old.example --json
         {
           "algorithm": "3DES",
           "written": "TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -632,6 +642,7 @@ $ ciphound old.example --json
         {
           "algorithm": "TLS 1.1",
           "written": "TLS 1.1",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -647,6 +658,7 @@ $ ciphound old.example --json
         {
           "algorithm": "RSA-1024",
           "written": "TLS_RSA_WITH_AES_128_CBC_SHA",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -662,6 +674,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-128-CBC",
           "written": "TLS_RSA_WITH_AES_128_CBC_SHA",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -677,6 +690,7 @@ $ ciphound old.example --json
         {
           "algorithm": "TLS 1.0",
           "written": "TLS 1.0",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -718,6 +732,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SSH 2",
           "written": "SSH-2.0",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -733,6 +748,7 @@ $ ciphound old.example --json
         {
           "algorithm": "X25519",
           "written": "curve25519-sha256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -748,6 +764,7 @@ $ ciphound old.example --json
         {
           "algorithm": "X25519",
           "written": "curve25519-sha256@libssh.org",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -763,6 +780,7 @@ $ ciphound old.example --json
         {
           "algorithm": "P-256",
           "written": "ecdh-sha2-nistp256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -778,6 +796,7 @@ $ ciphound old.example --json
         {
           "algorithm": "P-384",
           "written": "ecdh-sha2-nistp384",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -793,6 +812,7 @@ $ ciphound old.example --json
         {
           "algorithm": "P-521",
           "written": "ecdh-sha2-nistp521",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -808,6 +828,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH",
           "written": "diffie-hellman-group-exchange-sha256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -823,6 +844,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH-4096",
           "written": "diffie-hellman-group16-sha512",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -838,6 +860,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH-8192",
           "written": "diffie-hellman-group18-sha512",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -853,6 +876,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH",
           "written": "diffie-hellman-group-exchange-sha1",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -868,6 +892,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "diffie-hellman-group-exchange-sha1",
+          "post_quantum": null,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -883,6 +908,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH-2048",
           "written": "diffie-hellman-group14-sha256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -898,6 +924,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH-2048",
           "written": "diffie-hellman-group14-sha1",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -913,6 +940,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "diffie-hellman-group14-sha1",
+          "post_quantum": null,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -928,6 +956,7 @@ $ ciphound old.example --json
         {
           "algorithm": "DH-1024",
           "written": "diffie-hellman-group1-sha1",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -943,6 +972,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "diffie-hellman-group1-sha1",
+          "post_quantum": null,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -958,6 +988,7 @@ $ ciphound old.example --json
         {
           "algorithm": "RSA",
           "written": "ssh-rsa",
+          "post_quantum": false,
           "role": "signature",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -973,6 +1004,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "ssh-rsa",
+          "post_quantum": null,
           "role": "signature",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -988,6 +1020,7 @@ $ ciphound old.example --json
         {
           "algorithm": "RSA",
           "written": "rsa-sha2-512",
+          "post_quantum": false,
           "role": "signature",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1003,6 +1036,7 @@ $ ciphound old.example --json
         {
           "algorithm": "RSA",
           "written": "rsa-sha2-256",
+          "post_quantum": false,
           "role": "signature",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1018,6 +1052,7 @@ $ ciphound old.example --json
         {
           "algorithm": "P-256",
           "written": "ecdsa-sha2-nistp256",
+          "post_quantum": false,
           "role": "signature",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1033,6 +1068,7 @@ $ ciphound old.example --json
         {
           "algorithm": "Ed25519",
           "written": "ssh-ed25519",
+          "post_quantum": false,
           "role": "signature",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -1048,6 +1084,7 @@ $ ciphound old.example --json
         {
           "algorithm": "ChaCha20-Poly1305",
           "written": "chacha20-poly1305@openssh.com",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -1063,6 +1100,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-128-CTR",
           "written": "aes128-ctr",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1078,6 +1116,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-192-CTR",
           "written": "aes192-ctr",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1093,6 +1132,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-256-CTR",
           "written": "aes256-ctr",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1108,6 +1148,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-128-GCM",
           "written": "aes128-gcm@openssh.com",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1123,6 +1164,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-256-GCM",
           "written": "aes256-gcm@openssh.com",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1138,6 +1180,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-128-CBC",
           "written": "aes128-cbc",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1153,6 +1196,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-192-CBC",
           "written": "aes192-cbc",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1168,6 +1212,7 @@ $ ciphound old.example --json
         {
           "algorithm": "AES-256-CBC",
           "written": "aes256-cbc",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1183,6 +1228,7 @@ $ ciphound old.example --json
         {
           "algorithm": "Blowfish",
           "written": "blowfish-cbc",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1198,6 +1244,7 @@ $ ciphound old.example --json
         {
           "algorithm": "CAST-128",
           "written": "cast128-cbc",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1213,6 +1260,7 @@ $ ciphound old.example --json
         {
           "algorithm": "3DES",
           "written": "3des-cbc",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1228,6 +1276,7 @@ $ ciphound old.example --json
         {
           "algorithm": "UMAC-64",
           "written": "umac-64-etm@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1243,6 +1292,7 @@ $ ciphound old.example --json
         {
           "algorithm": "UMAC-128",
           "written": "umac-128-etm@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1258,6 +1308,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-256",
           "written": "hmac-sha2-256-etm@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1273,6 +1324,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-512",
           "written": "hmac-sha2-512-etm@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1288,6 +1340,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "hmac-sha1-etm@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1303,6 +1356,7 @@ $ ciphound old.example --json
         {
           "algorithm": "UMAC-64",
           "written": "umac-64@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1318,6 +1372,7 @@ $ ciphound old.example --json
         {
           "algorithm": "UMAC-128",
           "written": "umac-128@openssh.com",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1333,6 +1388,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-256",
           "written": "hmac-sha2-256",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1348,6 +1404,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-512",
           "written": "hmac-sha2-512",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -1363,6 +1420,7 @@ $ ciphound old.example --json
         {
           "algorithm": "SHA-1",
           "written": "hmac-sha1",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",

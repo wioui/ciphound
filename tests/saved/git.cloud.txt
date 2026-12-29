@@ -71,6 +71,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "SSH 2",
           "written": "SSH-2.0",
+          "post_quantum": null,
           "role": "protocol",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -86,6 +87,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "DH-2048",
           "written": "diffie-hellman-group14-sha256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -108,6 +110,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "DH",
           "written": "diffie-hellman-group-exchange-sha256",
+          "post_quantum": false,
           "role": "key exchange",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -130,6 +133,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "RSA",
           "written": "rsa-sha2-256",
+          "post_quantum": false,
           "role": "signature",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -145,6 +149,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "RSA",
           "written": "rsa-sha2-512",
+          "post_quantum": false,
           "role": "signature",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -160,6 +165,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "AES-256-CTR",
           "written": "aes256-ctr",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -175,6 +181,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "AES-192-CTR",
           "written": "aes192-ctr",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "offered",
           "address": "192.0.2.1",
@@ -190,6 +197,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "AES-128-CTR",
           "written": "aes128-ctr",
+          "post_quantum": null,
           "role": "encryption",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -205,6 +213,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "SHA-256",
           "written": "hmac-sha2-256",
+          "post_quantum": null,
           "role": "hash",
           "standing": "chosen",
           "address": "192.0.2.1",
@@ -220,6 +229,7 @@ $ ciphound git.cloud.example --json
         {
           "algorithm": "SHA-512",
           "written": "hmac-sha2-512",
+          "post_quantum": null,
           "role": "hash",
           "standing": "offered",
           "address": "192.0.2.1",

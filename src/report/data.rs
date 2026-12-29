@@ -37,6 +37,7 @@
 //!     "answers_for": "Cloudflare",   who stands in front of the server
 //!     "uses": [{
 //!       "algorithm": "P-256", "written": "secp256r1",
+//!       "post_quantum": false,       true, false, null when the question has no meaning
 //!       "role": "key exchange",      key exchange, signature, authority, encryption, hash, protocol
 //!       "standing": "chosen",        chosen, offered
 //!       "address": "192.0.2.1",
@@ -194,6 +195,7 @@ fn port_dict(port: &Judged, rules: &Rules) -> Value {
             "next": doubt.next,
         })
     });
+    let uses = port.answers.iter().map(|answer| use_dict(answer, rules));
     json!({
         "where": port.seen.place.to_string(),
         "origin": port.seen.origin.word(),
@@ -201,12 +203,23 @@ fn port_dict(port: &Judged, rules: &Rules) -> Value {
         "service": port.seen.service.word(),
         "greeting": port.seen.greeting,
         "answers_for": provider.map(|product| &product.name),
-        "uses": port.answers.iter().map(use_dict).collect::<Vec<Value>>(),
+        "uses": uses.collect::<Vec<Value>>(),
         "not_read": not_read.collect::<Vec<Value>>(),
     })
 }
 
-fn use_dict(answer: &Answer) -> Value {
+/// What the rules say of this name. `None` for a hash, a cipher, a protocol and an unknown name:
+/// the question has no meaning there, or no answer.
+fn post_quantum(algorithm: &str, rules: &Rules) -> Option<bool> {
+    let (known, _) = rules.algorithm(algorithm)?;
+    match (known.is_post_quantum, known.falls_to_quantum) {
+        (true, _) => Some(true),
+        (_, true) => Some(false),
+        _ => None,
+    }
+}
+
+fn use_dict(answer: &Answer, rules: &Rules) -> Value {
     let found = &answer.found;
     let changes = answer.changes.iter().map(|change| {
         json!({
@@ -230,6 +243,7 @@ fn use_dict(answer: &Answer) -> Value {
     json!({
         "algorithm": found.algorithm,
         "written": found.written,
+        "post_quantum": post_quantum(&found.algorithm, rules),
         "role": found.role.word(),
         "standing": found.standing.word(),
         "address": found.place.address,
@@ -317,6 +331,24 @@ fn string(text: &str, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn post_quantum_comes_from_the_rules() {
+        let rules = Rules::load().expect("rules");
+        for (algorithm, expected) in [
+            ("X25519MLKEM768", Some(true)),
+            ("ML-DSA-65", Some(true)),
+            ("X25519", Some(false)),
+            ("RSA-2048", Some(false)),
+            ("AES-128", None),
+            ("SHA-256", None),
+            ("TLS 1.3", None),
+            // Not in the rules: a name that looks post-quantum is not enough.
+            ("X25519MLKEM9999", None),
+        ] {
+            assert_eq!(post_quantum(algorithm, &rules), expected, "{algorithm}");
+        }
+    }
 
     #[test]
     fn json_keeps_its_form() {
