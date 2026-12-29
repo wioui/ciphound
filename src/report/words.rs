@@ -3,6 +3,7 @@
 use jiff::civil::Date;
 
 use crate::model::{State, When};
+use crate::shell;
 
 const MONTHS: [&str; 12] = [
     "January",
@@ -22,6 +23,14 @@ const MONTHS: [&str; 12] = [
 fn month(day: Date) -> &'static str {
     let at = usize::try_from(day.month()).unwrap_or(1);
     MONTHS.get(at.wrapping_sub(1)).unwrap_or(&"?")
+}
+
+/// The command that looks again, and shows if a change worked. This machine has no name.
+pub fn check(target: &str) -> String {
+    match target {
+        "" => "ciphound".to_owned(),
+        target => format!("ciphound {}", shell::quote(target)),
+    }
 }
 
 /// "15 March 2027"

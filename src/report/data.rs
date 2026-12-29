@@ -56,8 +56,9 @@ use serde_json::{Map, Value, json};
 
 use crate::errors::CiphoundError;
 use crate::model::{Answer, Fix, Judged, Kind, Report, State, Steps, When};
+use crate::report::words;
 use crate::rules::{ProductKind, Rules};
-use crate::{VERSION, clean, fix, shell};
+use crate::{VERSION, clean, fix};
 
 pub const SCHEMA: usize = 1;
 
@@ -75,7 +76,7 @@ pub fn to_dict(report: &Report, rules: &Rules) -> Value {
     }
     summary.insert("not_read".to_owned(), json!(not_read.sum::<usize>()));
 
-    let check = format!("ciphound {}", shell::quote(&report.target));
+    let check = words::check(&report.target);
     let ranked = mine.iter().zip(1..);
     let ranked = ranked.map(|(fix, rank)| fix_dict(fix, Some(rank), &check));
     let events = report.events.iter().map(|event| {

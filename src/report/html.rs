@@ -14,7 +14,7 @@ use crate::model::{
 };
 use crate::report::words;
 use crate::rules::{ProductKind, Rules};
-use crate::{VERSION, clean, shell};
+use crate::{VERSION, clean};
 
 /// The changes on the first page.
 const FIXES: usize = 3;
@@ -97,7 +97,8 @@ fn escape(text: &str) -> String {
             c => safe.push(c),
         }
     }
-    safe
+    // In the log of a job, GitHub obeys "##[...]" anywhere. A browser shows this as the same text.
+    safe.replace("##[", "##&#91;")
 }
 
 /// Lines to paste keep their spaces.
@@ -204,11 +205,7 @@ fn card(page: &mut String, report: &Report, fix: &Fix) {
         *page += &row(name, &steps(change));
     }
     *page += &row("Undo", &escape(&fix.undo));
-    let check = match report.target.as_str() {
-        "" => "ciphound".to_owned(),
-        target => format!("ciphound {}", shell::quote(target)),
-    };
-    *page += &row("Check", &code(&[check]));
+    *page += &row("Check", &code(&[words::check(&report.target)]));
     *page += &row("Risk", fix.risk.word());
     if let Some(source) = &fix.source {
         *page += &row("Why", &link(source));

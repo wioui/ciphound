@@ -12,7 +12,6 @@ use crate::model::{
 };
 use crate::report::{whippet, words};
 use crate::rules::{ProductKind, Rules};
-use crate::shell;
 
 const BOLD: &str = "1";
 const FAINT: &str = "2";
@@ -358,10 +357,7 @@ impl<'a> View<'a> {
 
     /// The command that shows if a change worked.
     fn check(&self) -> String {
-        match self.report.target.as_str() {
-            "" => "ciphound".to_owned(),
-            target => format!("ciphound {}", shell::quote(target)),
-        }
+        words::check(&self.report.target)
     }
 
     /// The address, when the two addresses of a name are not the same server.
