@@ -1,0 +1,117 @@
+# OpenSSH, by its greeting: SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13
+#
+# "topics" is what a fix is for:
+#   ssh lists          names that are weak today
+#   ssh terrapin       the flaw of the first messages
+#   ssh stops          only the old Diffie-Hellman
+#   ssh post-quantum   no post-quantum
+#
+# "from" and "before" are the versions it is for, and {version} is the one of the server. "system" is
+# for the systems that need another way. "for" is about the names that the server offers: a line is
+# only printed when it takes one of them out.
+
+[[product]]
+name = "OpenSSH"
+kind = "ssh"
+greeting = "OpenSSH_*"
+source = "https://www.openssh.org/releasenotes.html"
+read = 2026-12-29
+
+# A distribution keeps the number of the version for years. Only a new system brings another one.
+[[product.fix]]
+topics = ["ssh lists", "ssh terrapin", "ssh stops", "ssh post-quantum"]
+before = "8.9"
+kind = "upgrade"
+say = "update the system of this server: it has OpenSSH {version}, and post-quantum came in 8.9"
+undo = "make a copy of the server first, and go back to it"
+source = "https://www.openssh.org/releasenotes.html"
+read = 2026-12-29
+
+# Debian and Red Hat: https://security-tracker.debian.org/tracker/CVE-2023-48795
+# https://access.redhat.com/security/cve/CVE-2023-48795
+[[product.fix]]
+topics = ["ssh terrapin"]
+from = "8.9"
+kind = "upgrade"
+say = "install the updates of the system: they repair it since the start of 2024"
+source = "https://ubuntu.com/security/CVE-2023-48795"
+read = 2026-12-29
+
+# "-" takes names out of the default list. For each word, the first line wins.
+[[product.fix]]
+topics = ["ssh lists"]
+from = "8.9"
+kind = "change a line"
+where = "at the top of /etc/ssh/sshd_config, instead of the lines with the same first word"
+lines = [
+    { for = "*-sha1", line = "KexAlgorithms -*-sha1" },
+    { for = "ssh-*", line = "HostKeyAlgorithms -ssh-rsa*,ssh-dss*" },
+    { for = "3des-cbc", line = "Ciphers -3des-cbc" },
+]
+then = ["sshd -t", "systemctl reload ssh || systemctl reload sshd"]
+undo = "put the old lines back. Keep a session open until the check"
+source = "https://man.openbsd.org/sshd_config#KexAlgorithms"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh stops", "ssh post-quantum"]
+from = "8.9"
+before = "9.9"
+kind = "change a line"
+where = "at the top of /etc/ssh/sshd_config, instead of its KexAlgorithms line"
+lines = ["KexAlgorithms ^sntrup761x25519-sha512@openssh.com"]
+then = ["sshd -t", "systemctl reload ssh || systemctl reload sshd"]
+undo = "put the old line back. Keep a session open until the check"
+source = "https://man.openbsd.org/sshd_config#KexAlgorithms"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh stops", "ssh post-quantum"]
+from = "9.9"
+kind = "change a line"
+where = "at the top of /etc/ssh/sshd_config, instead of its KexAlgorithms line"
+lines = ["KexAlgorithms ^mlkem768x25519-sha256"]
+then = ["sshd -t", "systemctl reload ssh || systemctl reload sshd"]
+undo = "put the old line back. Keep a session open until the check"
+source = "https://man.openbsd.org/sshd_config#KexAlgorithms"
+read = 2026-12-29
+
+# There the list is not in sshd_config. The change is for TLS too.
+# https://gitlab.com/redhat-crypto/fedora-crypto-policies/-/commit/ea0f072d4d1a138885a75230792417ceb6f44e6b
+[[product.fix]]
+topics = ["ssh stops", "ssh post-quantum"]
+from = "9.9"
+before = "10.0"
+system = "Red Hat"
+say = "from 9.8, and Amazon Linux 2023: the crypto policy of the system"
+lines = ["update-crypto-policies --set DEFAULT:PQ"]
+then = ["systemctl restart sshd"]
+source = "https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html"
+read = 2026-12-29
+
+# What "ssh" of the last version offers, in its order. SSH follows the order of the client: with these
+# lists, ciphound says what a visitor gets.
+[[client]]
+name = "OpenSSH"
+version = "10.7"
+key_exchanges = [
+    "mlkem768x25519-sha256", "sntrup761x25519-sha512", "sntrup761x25519-sha512@openssh.com",
+    "ecdh-sha2-nistp384", "ecdh-sha2-nistp521", "curve25519-sha256", "curve25519-sha256@libssh.org",
+    "ecdh-sha2-nistp256", "diffie-hellman-group-exchange-sha256", "diffie-hellman-group16-sha512",
+    "diffie-hellman-group18-sha512", "diffie-hellman-group14-sha256",
+]
+host_keys = [
+    "ssh-mldsa44-ed25519", "ssh-mldsa87-p384", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+    "ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-512", "rsa-sha2-256",
+]
+ciphers = [
+    "chacha20-poly1305@openssh.com", "aes128-gcm@openssh.com", "aes256-gcm@openssh.com",
+    "aes128-ctr", "aes192-ctr", "aes256-ctr",
+]
+macs = [
+    "umac-64-etm@openssh.com", "umac-128-etm@openssh.com", "hmac-sha2-256-etm@openssh.com",
+    "hmac-sha2-512-etm@openssh.com", "hmac-sha1-etm@openssh.com", "umac-64@openssh.com",
+    "umac-128@openssh.com", "hmac-sha2-256", "hmac-sha2-512", "hmac-sha1",
+]
+source = "https://github.com/openssh/openssh-portable/blob/V_10_7_P1/myproposal.h"
+read = 2026-12-29

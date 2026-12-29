@@ -1,0 +1,47 @@
+# Other SSH servers, by their greeting. The topics are those of openssh.toml.
+
+[[product]]
+name = "Dropbear"
+kind = "ssh"
+greeting = "dropbear_*"
+source = "https://github.com/mkj/dropbear/blob/DROPBEAR_2025.87/CHANGES"
+read = 2026-12-29
+
+# The same version turned SHA-1 off, and the repair of Terrapin came just before.
+[[product.fix]]
+topics = ["ssh lists", "ssh terrapin", "ssh stops", "ssh post-quantum"]
+before = "2025.87"
+kind = "upgrade"
+say = "update Dropbear: it has post-quantum from 2025.87"
+source = "https://github.com/mkj/dropbear/blob/DROPBEAR_2025.87/CHANGES"
+read = 2026-12-29
+
+[[product]]
+name = "libssh"
+kind = "ssh"
+greeting = "libssh_*"
+source = "https://git.libssh.org/projects/libssh.git/tree/CHANGELOG"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh stops", "ssh post-quantum"]
+before = "0.12"
+kind = "upgrade"
+say = "update the program: its library, libssh, has post-quantum from 0.12"
+source = "https://git.libssh.org/projects/libssh.git/tree/CHANGELOG"
+read = 2026-12-29
+
+# A program in Go does not say which one it is.
+[[product]]
+name = "Go"
+kind = "ssh"
+greeting = "Go"
+source = "https://github.com/golang/crypto/blob/v0.38.0/ssh/mlkem.go"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh stops", "ssh post-quantum"]
+kind = "upgrade"
+say = "update the program: its library, golang.org/x/crypto, has post-quantum from 0.38"
+source = "https://github.com/golang/crypto/blob/v0.38.0/ssh/mlkem.go"
+read = 2026-12-29

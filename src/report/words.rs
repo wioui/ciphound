@@ -1,0 +1,120 @@
+//! Words that several views share.
+
+use jiff::civil::Date;
+
+use crate::model::{State, When};
+
+const MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+fn month(day: Date) -> &'static str {
+    let at = usize::try_from(day.month()).unwrap_or(1);
+    MONTHS.get(at.wrapping_sub(1)).unwrap_or(&"?")
+}
+
+/// "15 March 2027"
+pub fn day(day: Date) -> String {
+    format!("{} {} {}", day.day(), month(day), day.year())
+}
+
+/// "15 Mar 2027"
+pub fn short_day(day: Date) -> String {
+    format!("{} {} {}", day.day(), &month(day)[..3], day.year())
+}
+
+/// "A, B and C"
+pub fn listed<S: AsRef<str>>(names: &[S]) -> String {
+    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    match names.split_last() {
+        None => String::new(),
+        Some((last, [])) => (*last).to_owned(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// "A, B, C and 6 others"
+pub fn a_few<S: AsRef<str>>(names: &[S], most: usize) -> String {
+    if names.len() <= most + 1 {
+        return listed(names);
+    }
+    let mut shown: Vec<&str> = names.iter().take(most).map(AsRef::as_ref).collect();
+    let rest = format!("{} others", names.len() - most);
+    shown.push(&rest);
+    listed(&shown)
+}
+
+/// The same text, as the start of a sentence.
+pub fn sentence(text: &str) -> String {
+    let mut letters = text.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
+}
+
+/// "1 change", "3 changes"
+pub fn plural(count: usize, noun: &str) -> String {
+    let s = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{s}")
+}
+
+/// "stops on 15 March 2027". A day that has passed is not in the future.
+pub fn state(state: State, when: Option<When>, today: Date) -> String {
+    match (state, when) {
+        (State::Stops, Some(When::Day(on))) if on < today => format!("stopped on {}", day(on)),
+        (State::Stops, Some(When::Day(on))) => format!("stops on {}", day(on)),
+        (State::Stops, Some(When::NextRelease)) => "stops with the next OpenSSH".to_owned(),
+        _ => state.word().to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiff::civil::date;
+
+    #[test]
+    fn days_and_lists() {
+        assert_eq!(day(date(2027, 3, 15)), "15 March 2027");
+        assert_eq!(short_day(date(2027, 9, 5)), "5 Sep 2027");
+        assert_eq!(listed::<&str>(&[]), "");
+        assert_eq!(listed(&["A"]), "A");
+        assert_eq!(listed(&["A", "B", "C"]), "A, B and C");
+        assert_eq!(a_few(&["A", "B", "C"], 2), "A, B and C");
+        assert_eq!(a_few(&["A", "B", "C", "D"], 2), "A, B and 2 others");
+        assert_eq!(
+            (sentence("été"), sentence("")),
+            ("Été".into(), String::new())
+        );
+        assert_eq!(
+            (plural(1, "change"), plural(2, "change")),
+            ("1 change".into(), "2 changes".into())
+        );
+    }
+
+    #[test]
+    fn a_state_can_have_a_day() {
+        let today = date(2026, 12, 29);
+        let on = |day| state(State::Stops, Some(When::Day(day)), today);
+        assert_eq!(on(date(2027, 3, 15)), "stops on 15 March 2027");
+        assert_eq!(on(today), "stops on 29 December 2026");
+        assert_eq!(on(date(2026, 12, 28)), "stopped on 28 December 2026");
+        assert_eq!(
+            state(State::Stops, Some(When::NextRelease), today),
+            "stops with the next OpenSSH"
+        );
+        assert_eq!(state(State::Weak, None, today), "weak today");
+    }
+}

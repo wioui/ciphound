@@ -1,0 +1,375 @@
+//! Certificates: their keys, how they are signed, when they end, and who made them.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use rustls::pki_types::TrustAnchor;
+use x509_parser::prelude::*;
+use x509_parser::public_key::PublicKey;
+use x509_parser::signature_algorithm::RsaSsaPssParams;
+
+use crate::clean;
+use crate::model::Certificate;
+
+/// A server sends two or three authorities. More than this is not a chain.
+const LONGEST_CHAIN: usize = 8;
+
+/// The name of an algorithm in our rules, and the name it has in the certificate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Named {
+    pub algorithm: String,
+    pub written: String,
+}
+
+/// One certificate of a chain.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    pub certificate: Certificate,
+    pub key: Named,
+    /// How its authority signed it. Nobody checks the signature that a root puts on itself.
+    pub signed: Option<Named>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chain {
+    pub site: Link,
+    /// From the one that signed the site to the root.
+    pub authorities: Vec<Link>,
+    /// The authority that the server did not send, and that is not in the public list.
+    pub missing: Option<String>,
+}
+
+/// The certificate of the site and its authorities, or None when it cannot be read.
+///
+/// A server rarely sends the root: it comes from the public list. When two ways lead to a root, the
+/// shortest is kept, as browsers do.
+pub fn chain(sent: &[Vec<u8>], roots: &[TrustAnchor<'_>]) -> Option<Chain> {
+    let mut read: Vec<X509Certificate<'_>> = Vec::new();
+    for (at, der) in sent.iter().take(LONGEST_CHAIN * 2).enumerate() {
+        match parse_x509_certificate(der) {
+            Ok((_, certificate)) => read.push(certificate),
+            Err(_) if at == 0 => return None,
+            Err(_) => {}
+        }
+    }
+    let mut site = link(read.first()?);
+    let mut authorities = Vec::new();
+    let mut missing = None;
+    let mut public = false;
+    let mut current = 0;
+    let mut used = vec![0];
+    while authorities.len() < LONGEST_CHAIN {
+        let certificate = &read[current];
+        if let Some(root) = roots.iter().find(|root| signed_by_root(certificate, root)) {
+            authorities.extend(root_link(root));
+            public = true;
+            break;
+        }
+        if is_self_signed(certificate) {
+            break;
+        }
+        let Some(next) = authority_of(certificate, &read, &used) else {
+            missing = Some(name_of(certificate.issuer()).0);
+            break;
+        };
+        authorities.push(link(&read[next]));
+        used.push(next);
+        current = next;
+    }
+    site.certificate.public = public;
+    for authority in &mut authorities {
+        authority.certificate.public = public;
+    }
+    Some(Chain {
+        site,
+        authorities,
+        missing,
+    })
+}
+
+fn is_self_signed(certificate: &X509Certificate<'_>) -> bool {
+    certificate.issuer().as_raw() == certificate.subject().as_raw()
+}
+
+/// The sent certificate that signed this one. The names say it, and the signature chooses between
+/// two of the same name.
+fn authority_of(
+    certificate: &X509Certificate<'_>,
+    sent: &[X509Certificate<'_>],
+    used: &[usize],
+) -> Option<usize> {
+    let named: Vec<usize> = (0..sent.len())
+        .filter(|at| !used.contains(at))
+        .filter(|at| sent[*at].subject().as_raw() == certificate.issuer().as_raw())
+        .collect();
+    let signed = |at: &&usize| {
+        certificate
+            .verify_signature(Some(sent[**at].public_key()))
+            .is_ok()
+    };
+    named.iter().find(signed).or(named.first()).copied()
+}
+
+/// The name alone is not enough: anyone can give the name of a public root to their own authority.
+fn signed_by_root(certificate: &X509Certificate<'_>, root: &TrustAnchor<'_>) -> bool {
+    if inside(certificate.issuer().as_raw()) != root.subject.as_ref() {
+        return false;
+    }
+    let key = sequence(&root.subject_public_key_info);
+    let Ok((_, key)) = SubjectPublicKeyInfo::from_der(&key) else {
+        return false;
+    };
+    match certificate.verify_signature(Some(&key)) {
+        Ok(()) | Err(X509Error::SignatureUnsupportedAlgorithm) => true,
+        Err(_) => false,
+    }
+}
+
+fn root_link(root: &TrustAnchor<'_>) -> Option<Link> {
+    let subject = sequence(&root.subject);
+    let key = sequence(&root.subject_public_key_info);
+    let (_, subject) = X509Name::from_der(&subject).ok()?;
+    let (_, key) = SubjectPublicKeyInfo::from_der(&key).ok()?;
+    let (name, owner) = name_of(&subject);
+    Some(Link {
+        certificate: Certificate {
+            name,
+            owner,
+            begins: None,
+            ends: None,
+            public: true,
+            is_root: true,
+        },
+        key: key_of(&key),
+        signed: None,
+    })
+}
+
+fn link(certificate: &X509Certificate<'_>) -> Link {
+    let (mut name, owner) = name_of(certificate.subject());
+    let names = certificate.subject_alternative_name();
+    if let Ok(Some(names)) = &names
+        && let Some(first) = names
+            .value
+            .general_names
+            .iter()
+            .find_map(|name| match name {
+                GeneralName::DNSName(name) => Some(*name),
+                _ => None,
+            })
+    {
+        name = clean::text(first, 100);
+    }
+    let validity = certificate.validity();
+    Link {
+        certificate: Certificate {
+            name,
+            owner,
+            begins: day(&validity.not_before),
+            ends: day(&validity.not_after),
+            public: false,
+            is_root: is_self_signed(certificate),
+        },
+        key: key_of(certificate.public_key()),
+        signed: (!is_self_signed(certificate))
+            .then(|| signature_of(&certificate.signature_algorithm)),
+    }
+}
+
+/// The common name and the organisation.
+fn name_of(name: &X509Name<'_>) -> (String, String) {
+    let first = |mut found: Box<dyn Iterator<Item = &AttributeTypeAndValue<'_>> + '_>| {
+        found
+            .next()
+            .and_then(|value| value.as_str().ok())
+            .map_or_else(String::new, |value| clean::text(value, 100))
+    };
+    let owner = first(Box::new(name.iter_organization()));
+    let mut common = first(Box::new(name.iter_common_name()));
+    if common.is_empty() {
+        common = first(Box::new(name.iter_organizational_unit()));
+    }
+    if common.is_empty() {
+        common.clone_from(&owner);
+    }
+    (common, owner)
+}
+
+fn day(time: &ASN1Time) -> Option<Date> {
+    let time = Timestamp::from_second(time.timestamp()).ok()?;
+    Some(TimeZone::UTC.to_datetime(time).date())
+}
+
+fn named(algorithm: impl Into<String>, written: impl Into<String>) -> Named {
+    Named {
+        algorithm: algorithm.into(),
+        written: written.into(),
+    }
+}
+
+/// The number of an algorithm: its name is unknown to ciphound, and the report says so.
+fn unknown(number: &str) -> Named {
+    named(number, number)
+}
+
+fn key_of(key: &SubjectPublicKeyInfo<'_>) -> Named {
+    let kind = key.algorithm.algorithm.to_id_string();
+    match kind.as_str() {
+        "1.2.840.113549.1.1.1" | "1.2.840.113549.1.1.10" => match rsa_bits(key) {
+            Some(bits) => named(format!("RSA-{bits}"), "rsaEncryption"),
+            None => named("RSA", "rsaEncryption"),
+        },
+        "1.2.840.10045.2.1" => {
+            let curve = key.algorithm.parameters.as_ref();
+            let curve = curve
+                .and_then(|curve| curve.as_oid().ok())
+                .map(|curve| curve.to_id_string());
+            match curve.as_deref() {
+                Some("1.2.840.10045.3.1.7") => named("P-256", "prime256v1"),
+                Some("1.3.132.0.34") => named("P-384", "secp384r1"),
+                Some("1.3.132.0.35") => named("P-521", "secp521r1"),
+                Some("1.3.132.0.10") => named("secp256k1", "secp256k1"),
+                Some("1.3.36.3.3.2.8.1.1.7") => named("brainpoolP256r1", "brainpoolP256r1"),
+                Some("1.3.36.3.3.2.8.1.1.11") => named("brainpoolP384r1", "brainpoolP384r1"),
+                Some("1.3.36.3.3.2.8.1.1.13") => named("brainpoolP512r1", "brainpoolP512r1"),
+                Some(other) => unknown(other),
+                None => unknown("elliptic curve without a name"),
+            }
+        }
+        "1.3.101.112" => named("Ed25519", "Ed25519"),
+        "1.3.101.113" => named("Ed448", "Ed448"),
+        "1.2.840.10040.4.1" => named("DSA", "dsaEncryption"),
+        "2.16.840.1.101.3.4.3.17" => named("ML-DSA-44", "ML-DSA-44"),
+        "2.16.840.1.101.3.4.3.18" => named("ML-DSA-65", "ML-DSA-65"),
+        "2.16.840.1.101.3.4.3.19" => named("ML-DSA-87", "ML-DSA-87"),
+        other => match slh_dsa(other) {
+            Some(written) => named("SLH-DSA", written),
+            None => unknown(other),
+        },
+    }
+}
+
+/// 2.16.840.1.101.3.4.3.20 to 31 are the twelve sets of SLH-DSA.
+fn slh_dsa(number: &str) -> Option<String> {
+    let last: u8 = number.strip_prefix("2.16.840.1.101.3.4.3.")?.parse().ok()?;
+    (20..=31).contains(&last).then(|| "SLH-DSA".to_owned())
+}
+
+fn rsa_bits(key: &SubjectPublicKeyInfo<'_>) -> Option<usize> {
+    let Ok(PublicKey::RSA(key)) = key.parsed() else {
+        return None;
+    };
+    let start = key.modulus.iter().position(|byte| *byte != 0)?;
+    let modulus = &key.modulus[start..];
+    Some(modulus.len() * 8 - modulus[0].leading_zeros() as usize)
+}
+
+fn signature_of(signature: &AlgorithmIdentifier<'_>) -> Named {
+    let number = signature.algorithm.to_id_string();
+    match number.as_str() {
+        "1.2.840.113549.1.1.2" => named("MD2", "md2WithRSAEncryption"),
+        "1.2.840.113549.1.1.4" => named("MD5", "md5WithRSAEncryption"),
+        "1.2.840.113549.1.1.5" | "1.3.14.3.2.29" => named("SHA-1", "sha1WithRSAEncryption"),
+        "1.2.840.113549.1.1.14" => named("SHA-224", "sha224WithRSAEncryption"),
+        "1.2.840.113549.1.1.11" => named("SHA-256", "sha256WithRSAEncryption"),
+        "1.2.840.113549.1.1.12" => named("SHA-384", "sha384WithRSAEncryption"),
+        "1.2.840.113549.1.1.13" => named("SHA-512", "sha512WithRSAEncryption"),
+        "1.2.840.113549.1.1.10" => pss_of(signature),
+        "1.2.840.10045.4.1" => named("SHA-1", "ecdsa-with-SHA1"),
+        "1.2.840.10045.4.3.1" => named("SHA-224", "ecdsa-with-SHA224"),
+        "1.2.840.10045.4.3.2" => named("SHA-256", "ecdsa-with-SHA256"),
+        "1.2.840.10045.4.3.3" => named("SHA-384", "ecdsa-with-SHA384"),
+        "1.2.840.10045.4.3.4" => named("SHA-512", "ecdsa-with-SHA512"),
+        "1.2.840.10040.4.3" => named("SHA-1", "dsa-with-SHA1"),
+        "2.16.840.1.101.3.4.3.2" => named("SHA-256", "dsa-with-SHA256"),
+        // These hold their own hash.
+        "1.3.101.112" => named("SHA-512", "Ed25519"),
+        "1.3.101.113" => named("SHAKE256", "Ed448"),
+        "2.16.840.1.101.3.4.3.17" => named("SHAKE256", "ML-DSA-44"),
+        "2.16.840.1.101.3.4.3.18" => named("SHAKE256", "ML-DSA-65"),
+        "2.16.840.1.101.3.4.3.19" => named("SHAKE256", "ML-DSA-87"),
+        other => unknown(other),
+    }
+}
+
+/// RSA-PSS names its hash next to it. Without a name it is SHA-1: RFC 4055 says so.
+fn pss_of(signature: &AlgorithmIdentifier<'_>) -> Named {
+    let hash = signature.parameters.as_ref().and_then(|parameters| {
+        let parameters = RsaSsaPssParams::try_from(parameters).ok()?;
+        Some(parameters.hash_algorithm_oid().to_id_string())
+    });
+    let hash = match hash.as_deref() {
+        Some("1.3.14.3.2.26") => "SHA-1",
+        Some("2.16.840.1.101.3.4.2.1") => "SHA-256",
+        Some("2.16.840.1.101.3.4.2.2") => "SHA-384",
+        Some("2.16.840.1.101.3.4.2.3") => "SHA-512",
+        Some(other) => return unknown(other),
+        None => return unknown("RSASSA-PSS without a readable hash"),
+    };
+    named(hash, "rsassaPss")
+}
+
+/// The list of Mozilla holds the inside of each sequence, without its tag and its length.
+fn sequence(content: &[u8]) -> Vec<u8> {
+    let length = content.len().to_be_bytes();
+    let length: &[u8] = match length.iter().position(|byte| *byte != 0) {
+        Some(at) => &length[at..],
+        None => &[0],
+    };
+    let mut der = vec![0x30];
+    if content.len() >= 0x80 {
+        der.push(0x80 | length.len() as u8);
+    }
+    der.extend(length);
+    der.extend(content);
+    der
+}
+
+/// The other way: what is inside, or nothing when this is not DER.
+fn inside(der: &[u8]) -> &[u8] {
+    let head = match der.get(1) {
+        Some(long) if long & 0x80 != 0 => 2 + usize::from(long & 0x7f),
+        _ => 2,
+    };
+    der.get(head..).unwrap_or(&[])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sequence_and_its_inside() {
+        for size in [0, 1, 0x7f, 0x80, 0xff, 0x100, 70_000] {
+            let content = vec![7; size];
+            assert_eq!(inside(&sequence(&content)), content);
+        }
+        assert_eq!(sequence(&[1, 2]), [0x30, 2, 1, 2]);
+        assert_eq!(sequence(&[0; 200])[..3], [0x30, 0x81, 200]);
+        for broken in [&[][..], &[0x30], &[0x30, 0x84], &[0x30, 0xff, 1]] {
+            assert!(inside(broken).is_empty());
+        }
+    }
+
+    #[test]
+    fn every_public_root_can_be_read() {
+        for root in webpki_roots::TLS_SERVER_ROOTS {
+            let link = root_link(root).expect("a root");
+            assert!(!link.certificate.name.is_empty());
+            let known = ["RSA-", "P-256", "P-384", "P-521"];
+            assert!(
+                known
+                    .iter()
+                    .any(|name| link.key.algorithm.starts_with(name)),
+                "{link:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_not_a_certificate_is_not_read() {
+        assert_eq!(chain(&[], &[]), None);
+        assert_eq!(chain(&[Vec::new()], &[]), None);
+        assert_eq!(chain(&[b"-----BEGIN CERTIFICATE-----".to_vec()], &[]), None);
+    }
+}

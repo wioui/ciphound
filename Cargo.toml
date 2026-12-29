@@ -1,0 +1,29 @@
+[package]
+name = "ciphound"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Where do we use this algorithm, and how do we fix it?"
+authors = ["William Ogou"]
+license = "Apache-2.0"
+repository = "https://github.com/wioui/ciphound"
+keywords = ["security", "cryptography", "post-quantum", "tls", "ssh"]
+categories = ["command-line-utilities", "cryptography"]
+include = ["/src", "/rules", "/build.rs", "/LICENSE", "/NOTICE"]
+
+[dependencies]
+clap = { version = "4", features = ["string"] }
+jiff = "1"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = { version = "1", features = ["preserve_order"] }
+unicode-general-category = "1"
+webpki-roots = "1"
+x509-parser = { version = "0.18", features = ["verify-aws"] }
+
+[build-dependencies]
+toml = "1"
+
+[profile.release]
+lto = "thin"
+strip = true

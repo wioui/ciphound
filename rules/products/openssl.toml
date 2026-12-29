@@ -1,0 +1,31 @@
+# OpenSSL, the TLS library of most servers. Nothing in an answer says which version it is.
+
+[[product]]
+name = "OpenSSL"
+kind = "library"
+source = "https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/"
+read = 2026-12-29
+
+# Debian 13 has OpenSSL 3.5.9: https://packages.debian.org/trixie/openssl
+# Ubuntu 26.04 has OpenSSL 3.5.5: https://packages.ubuntu.com/resolute/openssl
+# Red Hat 10.0 had OpenSSL 3.2: https://access.redhat.com/errata/RHBA-2025:6314
+[[product.fix]]
+topics = ["upgrade"]
+say = "update the TLS library. With OpenSSL, 3.5 or later is enough: Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it. Then remove the line that lists the groups, if there is one"
+source = "https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["tls13"]
+say = "allow TLS 1.3. With OpenSSL, 3.5 or later then has post-quantum: Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it"
+source = "https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/"
+read = 2026-12-29
+
+# Amazon: https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html
+[[product.fix]]
+topics = ["upgrade"]
+system = "Red Hat"
+say = "from 9.7, and Amazon Linux 2023: the crypto policy, then restart the server"
+lines = ["update-crypto-policies --set DEFAULT:PQ"]
+source = "https://www.redhat.com/en/blog/prepare-post-quantum-future-rhel-97"
+read = 2026-12-29

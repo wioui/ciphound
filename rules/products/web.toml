@@ -1,0 +1,133 @@
+# Servers of web sites: the lines that decide about TLS.
+#
+# "topics" is what a fix is for:
+#   versions   the lowest version of TLS
+#   ciphers    the list for TLS 1.2
+#   groups     post-quantum is there, and something else is chosen
+#   tls13      TLS 1.3 is off
+#   upgrade    no post-quantum
+#   authority  who signed the certificate
+
+[[product]]
+name = "nginx"
+kind = "web"
+source = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["versions", "tls13"]
+where = "in the http block of nginx.conf, instead of each ssl_protocols line"
+lines = ["ssl_protocols TLSv1.2 TLSv1.3;"]
+then = ["nginx -t", "nginx -s reload"]
+source = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ciphers"]
+where = "in the http block of nginx.conf, instead of each ssl_ciphers line"
+lines = ["ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"]
+then = ["nginx -t", "nginx -s reload"]
+source = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["groups"]
+where = "in the http block of nginx.conf, instead of each ssl_ecdh_curve line"
+lines = ['ssl_ecdh_curve "X25519MLKEM768 / X25519:prime256v1:secp384r1";']
+then = ["nginx -t", "nginx -s reload"]
+source = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve"
+read = 2026-12-29
+
+[[product]]
+name = "Apache"
+kind = "web"
+source = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["versions", "tls13"]
+where = "in the settings of mod_ssl, instead of each SSLProtocol line"
+lines = ["SSLProtocol -all +TLSv1.2 +TLSv1.3"]
+then = ["apachectl configtest", "apachectl -k graceful"]
+source = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ciphers"]
+where = "in the settings of mod_ssl, instead of each SSLCipherSuite line"
+lines = ["SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20"]
+then = ["apachectl configtest", "apachectl -k graceful"]
+source = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslciphersuite"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["groups"]
+where = "in the settings of mod_ssl, instead of its Curves or Groups line"
+lines = ['SSLOpenSSLConfCmd Curves "X25519MLKEM768 / X25519:prime256v1:secp384r1"']
+then = ["apachectl configtest", "apachectl -k graceful"]
+source = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd"
+read = 2026-12-29
+
+[[product]]
+name = "HAProxy"
+kind = "web"
+source = "https://docs.haproxy.org/3.2/configuration.html"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["versions", "tls13"]
+where = "in the global section of haproxy.cfg, if no bind line has its own"
+lines = ["ssl-default-bind-options ssl-min-ver TLSv1.2"]
+then = ["haproxy -c -f /etc/haproxy/haproxy.cfg", "systemctl reload haproxy"]
+source = "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-options"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ciphers"]
+where = "in the global section of haproxy.cfg, if no bind line has its own"
+lines = ["ssl-default-bind-ciphers ECDHE+AESGCM:ECDHE+CHACHA20"]
+then = ["haproxy -c -f /etc/haproxy/haproxy.cfg", "systemctl reload haproxy"]
+source = "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-ciphers"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["groups"]
+where = "in the global section of haproxy.cfg, if no bind line has its own"
+lines = ["ssl-default-bind-curves X25519MLKEM768:X25519:P-256:P-384"]
+then = ["haproxy -c -f /etc/haproxy/haproxy.cfg", "systemctl reload haproxy"]
+source = "https://docs.haproxy.org/3.2/configuration.html#3.1-ssl-default-bind-curves"
+read = 2026-12-29
+
+# TLS 1.0 and 1.1 do not exist in Caddy 2, and its defaults are good: a line only makes them worse.
+[[product]]
+name = "Caddy"
+kind = "web"
+source = "https://caddyserver.com/docs/caddyfile/directives/tls"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ciphers"]
+say = "remove the ciphers line of the Caddyfile"
+then = ["caddy reload --config /etc/caddy/Caddyfile"]
+source = "https://caddyserver.com/docs/caddyfile/directives/tls#ciphers"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["groups"]
+say = "remove the curves line of the Caddyfile"
+then = ["caddy reload --config /etc/caddy/Caddyfile"]
+source = "https://caddyserver.com/docs/caddyfile/directives/tls#curves"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["tls13"]
+say = "remove the protocols line of the Caddyfile"
+then = ["caddy reload --config /etc/caddy/Caddyfile"]
+source = "https://caddyserver.com/docs/caddyfile/directives/tls#protocols"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["upgrade"]
+say = "2.10 or later, without a curves line"
+source = "https://github.com/caddyserver/caddy/releases/tag/v2.10.0"
+read = 2026-12-29

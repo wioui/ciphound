@@ -1,0 +1,654 @@
+//! The answer in a terminal: what to change first, then what is used, and the next dates.
+//!
+//! The first screen holds in 80 columns and 24 lines, with the command above it and the prompt
+//! below. `--all` has no limit.
+
+use crate::clean;
+use crate::fix;
+use crate::judge::TERRAPIN;
+use crate::model::{
+    Answer, Fix, Judged, Kind, NotRead, Report, Risk, Role, Service, Standing, State, Steps, When,
+};
+use crate::report::{whippet, words};
+use crate::rules::{ProductKind, Rules};
+use crate::shell;
+
+const BOLD: &str = "1";
+const FAINT: &str = "2";
+const RED: &str = "31";
+const GREEN: &str = "32";
+const YELLOW: &str = "33";
+const MAGENTA: &str = "35";
+const CYAN: &str = "36";
+
+/// What is left of 24 lines, without the command and the prompt.
+const LINES: usize = 22;
+const FIXES: usize = 3;
+/// The columns where the text starts: next to a fact, a use, the title of a fix and its steps.
+const FACT: usize = 16;
+const USE: usize = 18;
+const TITLE: usize = 5;
+const STEP: usize = 14;
+
+fn state_styles(state: State) -> &'static [&'static str] {
+    match state {
+        State::Weak => &[BOLD, RED],
+        State::Stops => &[BOLD, YELLOW],
+        State::ReadableLater => &[BOLD, MAGENTA],
+        State::Plan => &[CYAN],
+        State::CantTell => &[BOLD],
+        State::Fine => &[GREEN],
+    }
+}
+
+fn risk_colour(risk: Risk) -> &'static str {
+    match risk {
+        Risk::Safe => GREEN,
+        Risk::Test => YELLOW,
+        Risk::Ask => MAGENTA,
+    }
+}
+
+fn len(text: &str) -> usize {
+    text.chars().count()
+}
+
+/// The terminal, and how much to show in it.
+#[derive(Debug, Clone, Copy)]
+pub struct Screen {
+    pub width: usize,
+    pub color: bool,
+    pub ascii_only: bool,
+    pub everything: bool,
+    pub whippet: bool,
+}
+
+impl Screen {
+    /// The last column used: the same margin of 2 on both sides.
+    fn right(&self) -> usize {
+        self.width.clamp(60, 100) - 2
+    }
+
+    fn paint(&self, text: &str, styles: &[&str]) -> String {
+        if !self.color || text.is_empty() || styles.is_empty() {
+            return text.to_owned();
+        }
+        format!("\x1b[{}m{text}\x1b[0m", styles.join(";"))
+    }
+
+    /// Text that starts at a column, on as many lines as it needs.
+    fn block(&self, text: &str, column: usize, styles: &[&str]) -> Vec<String> {
+        let lines = wrap(text, self.right().saturating_sub(column)).into_iter();
+        lines
+            .map(|line| format!("{}{}", " ".repeat(column), self.paint(&line, styles)))
+            .collect()
+    }
+
+    /// A label, then text next to it.
+    fn labelled(&self, from: usize, label: &str, text: &str, column: usize) -> Vec<String> {
+        let mut lines = self.block(text, column, &[]);
+        if let Some(first) = lines.first_mut() {
+            let gap = column.saturating_sub(from + len(label)).max(1);
+            *first = format!(
+                "{}{}{}{}",
+                " ".repeat(from),
+                self.paint(label, &[FAINT]),
+                " ".repeat(gap),
+                first.trim_start()
+            );
+        }
+        lines
+    }
+
+    /// "weak today: TLS 1.0 is still accepted", with the colour of the state.
+    fn titled(&self, state: State, words: &str, title: &str, room: usize) -> Vec<String> {
+        let mut lines = wrap(&format!("{words}: {title}"), room).into_iter();
+        let first = lines.next().unwrap_or_default();
+        let first = match first.strip_prefix(words) {
+            Some(rest) => self.paint(words, state_styles(state)) + &self.paint(rest, &[BOLD]),
+            None => self.paint(&first, &[BOLD]),
+        };
+        std::iter::once(first)
+            .chain(lines.map(|line| self.paint(&line, &[BOLD])))
+            .collect()
+    }
+}
+
+/// Break between words. A word longer than the line stays whole: a link has to be copied.
+fn wrap(text: &str, room: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split(' ') {
+        match lines.last_mut() {
+            Some(line) if len(line) + 1 + len(word) <= room => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.to_owned()),
+        }
+    }
+    lines
+}
+
+pub fn render(report: &Report, rules: &Rules, screen: Screen) -> String {
+    let view = View::of(report, rules, screen);
+    let text = match screen.everything {
+        true => view.everything(),
+        false => view.first_screen(),
+    };
+    if screen.ascii_only {
+        to_ascii(&text)
+    } else {
+        text
+    }
+}
+
+/// What ciphound says when nobody asks for anything: what it is, and how to ask.
+pub fn welcome(slogan: &str, examples: &[(&str, &str)], screen: Screen) -> String {
+    let title = vec![screen.paint("ciphound", &[BOLD, GREEN]), slogan.to_owned()];
+    let column = examples.iter().map(|(command, _)| len(command)).max();
+    let column = column.unwrap_or(0);
+    let lines = examples.iter().map(|(command, what)| {
+        let command = screen.paint(&format!("{command:column$}"), &[CYAN]);
+        format!("  {command}   {what}")
+    });
+    let text = join(&[beside_whippet(&title, screen), lines.collect()]);
+    if screen.ascii_only {
+        to_ascii(&text)
+    } else {
+        text
+    }
+}
+
+/// Two or three short lines, at the height of its head.
+fn beside_whippet(text: &[String], screen: Screen) -> Vec<String> {
+    let indented = |line: &String| format!("  {line}");
+    if !screen.whippet || screen.width < 2 * whippet::WIDTH + 10 {
+        return text.iter().map(indented).collect();
+    }
+    let rows = whippet::to_terminal().into_iter().enumerate();
+    let lines = rows.map(|(at, row)| {
+        let text = at.checked_sub(3).and_then(|at| text.get(at));
+        format!("  {row}   {}", text.map_or("", String::as_str))
+    });
+    lines.map(|line| line.trim_end().to_owned()).collect()
+}
+
+/// The same text for terminals that cannot print UTF-8.
+fn to_ascii(text: &str) -> String {
+    text.replace('…', "...")
+        .chars()
+        .map(|c| if c.is_ascii() { c } else { '?' })
+        .collect()
+}
+
+/// Blocks with an empty line between them.
+fn join(blocks: &[Vec<String>]) -> String {
+    let blocks = blocks.iter().filter(|block| !block.is_empty());
+    let blocks: Vec<String> = blocks.map(|block| block.join("\n")).collect();
+    format!("\n{}\n", blocks.join("\n\n"))
+}
+
+struct View<'a> {
+    report: &'a Report,
+    rules: &'a Rules,
+    screen: Screen,
+    /// What you can change, and what waits for someone else.
+    mine: Vec<&'a Fix>,
+    waits: Vec<&'a Fix>,
+    /// The doubts that can hide something to change, and the others.
+    doubts: Vec<&'a NotRead>,
+    others: usize,
+}
+
+impl<'a> View<'a> {
+    fn of(report: &'a Report, rules: &'a Rules, screen: Screen) -> Self {
+        let (waits, mine) = report.fixes.iter().partition(|fix| fix.kind == Kind::Wait);
+        let not_read = report.ports.iter().flat_map(|port| &port.seen.not_read);
+        let (doubts, others): (Vec<_>, Vec<_>) =
+            not_read.partition(|doubt| fix::matters(doubt.what));
+        Self {
+            report,
+            rules,
+            screen,
+            mine,
+            waits,
+            doubts,
+            others: others.len(),
+        }
+    }
+
+    /// As many fixes as the screen can hold, three at most, and always one.
+    fn first_screen(&self) -> String {
+        let most = self.mine.len().min(FIXES);
+        let least = most.min(1);
+        let fits = |text: &String| text.lines().count() <= LINES;
+        let full = (least..=most)
+            .rev()
+            .map(|fixes| self.screen_of(fixes, true));
+        // A screen that is still too long gives its doubts to the footer, and its later dates.
+        full.chain(std::iter::once_with(|| self.screen_of(least, false)))
+            .find(fits)
+            .unwrap_or_else(|| self.screen_of(least, false))
+    }
+
+    fn screen_of(&self, fixes: usize, is_full: bool) -> String {
+        let mut blocks = vec![self.head()];
+        let shown = self.mine.iter().take(fixes).enumerate();
+        blocks.extend(shown.map(|(at, fix)| self.fix(at + 1, fix)));
+        blocks.push(self.waiting());
+        blocks.push(self.facts(if is_full { usize::MAX } else { 1 }));
+        if is_full {
+            blocks.push(self.cant_tell());
+        }
+        let not_read = self.others + if is_full { 0 } else { self.doubts.len() };
+        blocks.push(self.footer(self.mine.len() - fixes, not_read));
+        join(&blocks)
+    }
+
+    fn everything(&self) -> String {
+        let mut blocks = vec![self.head()];
+        let fixes = self.mine.iter().enumerate();
+        blocks.extend(fixes.map(|(at, fix)| self.fix(at + 1, fix)));
+        blocks.push(self.waiting());
+        blocks.push(self.facts(usize::MAX));
+        blocks.extend(self.report.ports.iter().map(|port| self.every_use(port)));
+        blocks.push(self.not_read());
+        blocks.push(self.footer(0, 0));
+        join(&blocks)
+    }
+
+    /// The server, and in a few words whether there is something to do.
+    fn head(&self) -> Vec<String> {
+        let (status, styles) = match (self.mine.len(), self.waits.first()) {
+            (0, Some(first)) => (self.state(first), state_styles(first.state)),
+            // A doubt is never shown as fine.
+            (0, None) if !self.doubts.is_empty() => {
+                (State::CantTell.word().to_owned(), &[BOLD][..])
+            }
+            (0, None) => ("nothing to change".to_owned(), &[BOLD, GREEN][..]),
+            (count, _) => (words::plural(count, "change"), &[BOLD][..]),
+        };
+        let screen = self.screen;
+        let room = screen.right().saturating_sub(2 + 2 + len(&status));
+        let target = clean::text(&self.report.target, room);
+        let gap = screen
+            .right()
+            .saturating_sub(2 + len(&target) + len(&status));
+        if screen.whippet && self.mine.is_empty() && self.waits.is_empty() && self.doubts.is_empty()
+        {
+            let lines = [
+                screen.paint(&target, &[BOLD]),
+                screen.paint(&status, styles),
+            ];
+            return beside_whippet(&lines, screen);
+        }
+        vec![format!(
+            "  {}{}{}",
+            screen.paint(&target, &[BOLD]),
+            " ".repeat(gap),
+            screen.paint(&status, styles)
+        )]
+    }
+
+    fn state(&self, fix: &Fix) -> String {
+        words::state(fix.state, fix.when, self.report.day)
+    }
+
+    // --- a change --------------------------------------------------------------------------------
+
+    fn fix(&self, rank: usize, fix: &Fix) -> Vec<String> {
+        let screen = self.screen;
+        let risk = fix.risk.word();
+        let words = self.state(fix);
+        let room = screen.right().saturating_sub(TITLE + 2 + len(risk));
+        let first = wrap(&format!("{words}: {}", fix.title), room);
+        let gap = (room + 2).saturating_sub(first.first().map_or(0, |line| len(line)));
+        let mut title = screen
+            .titled(fix.state, &words, &fix.title, room)
+            .into_iter();
+        let mut lines = vec![format!(
+            "  {}  {}{}{}",
+            screen.paint(&rank.to_string(), &[FAINT]),
+            title.next().unwrap_or_default(),
+            " ".repeat(gap),
+            screen.paint(risk, &[risk_colour(fix.risk)])
+        )];
+        lines.extend(title.map(|line| format!("{}{line}", " ".repeat(TITLE))));
+        lines.extend(self.only_at(fix));
+        lines.extend(self.steps("Change", &fix.change));
+        if screen.everything {
+            let others = fix.others.iter();
+            lines.extend(others.flat_map(|(name, change)| self.steps(name, change)));
+        }
+        lines.extend(screen.labelled(TITLE, "Undo", &fix.undo, STEP));
+        lines.extend(screen.labelled(TITLE, "Check", &self.check(), STEP));
+        if screen.everything
+            && let Some(source) = &fix.source
+        {
+            lines.extend(screen.labelled(TITLE, "Why", &source.url, STEP));
+        }
+        lines
+    }
+
+    /// The command that shows if a change worked.
+    fn check(&self) -> String {
+        format!("ciphound {}", shell::quote(&self.report.target))
+    }
+
+    /// The address, when the two addresses of a name are not the same server.
+    fn only_at(&self, fix: &Fix) -> Vec<String> {
+        let mut ports = self.report.ports.iter();
+        let port = ports.find(|port| port.seen.place.port == fix.place.port);
+        let is_split = port.is_some_and(|port| fix::addresses(port).len() > 1);
+        match fix.place.address.filter(|_| is_split) {
+            Some(address) => {
+                let text = format!("only at {address}");
+                self.screen.labelled(TITLE, "Where", &text, STEP)
+            }
+            None => Vec::new(),
+        }
+    }
+
+    fn steps(&self, label: &str, steps: &Steps) -> Vec<String> {
+        let screen = self.screen;
+        let say = match steps.lines.is_empty() {
+            true => steps.say.clone(),
+            false => format!("{}:", steps.say),
+        };
+        let mut lines = screen.labelled(TITLE, label, &say, STEP);
+        lines.extend(self.to_paste(&steps.lines));
+        if !screen.everything {
+            return lines;
+        }
+        if !steps.then.is_empty() {
+            lines.extend(screen.block("Then:", STEP, &[]));
+            lines.extend(self.to_paste(&steps.then));
+        }
+        if let Some(source) = &steps.source {
+            lines.extend(screen.block(&source.url, STEP, &[FAINT]));
+        }
+        lines
+    }
+
+    /// Lines of settings or commands, whole.
+    fn to_paste(&self, lines: &[String]) -> Vec<String> {
+        let room = self.screen.right().saturating_sub(STEP + 2);
+        let lines = lines.iter().flat_map(|line| continued(line, room));
+        let indent = " ".repeat(STEP + 2);
+        lines
+            .map(|line| format!("{indent}{}", self.screen.paint(&line, &[CYAN])))
+            .collect()
+    }
+
+    fn waiting(&self) -> Vec<String> {
+        let screen = self.screen;
+        let room = screen.right().saturating_sub(2);
+        let mut lines = Vec::new();
+        for fix in &self.waits {
+            // The headline already says the state of a single one.
+            let is_alone = self.mine.is_empty() && self.waits.len() == 1;
+            let title = match is_alone {
+                true => wrap(&words::sentence(&fix.title), room),
+                false => screen.titled(fix.state, &self.state(fix), &fix.title, room),
+            };
+            lines.extend(title.into_iter().map(|line| format!("  {line}")));
+        }
+        let Some(holder) = self.waits.iter().find_map(|fix| fix.holder.as_ref()) else {
+            return lines;
+        };
+        let mut says = vec![format!("Waits for {holder}")];
+        for fix in &self.waits {
+            if !fix.change.say.is_empty() && !says.contains(&fix.change.say) {
+                says.push(fix.change.say.clone());
+            }
+        }
+        lines.extend(screen.block(&says.join(". "), 2, &[BOLD]));
+        lines
+    }
+
+    // --- what is used, and the days --------------------------------------------------------------
+
+    fn facts(&self, events: usize) -> Vec<String> {
+        let screen = self.screen;
+        let mut lines = Vec::new();
+        let uses = self
+            .report
+            .ports
+            .iter()
+            .flat_map(|port| used(port, self.rules));
+        for (at, text) in uses.enumerate() {
+            let label = if at == 0 { "Uses" } else { "" };
+            lines.extend(screen.labelled(2, label, &text, FACT));
+        }
+        for event in self.report.events.iter().take(events) {
+            let text = match event.more.as_str() {
+                "" => event.what.clone(),
+                more => format!("{}. {more}", event.what),
+            };
+            lines.extend(screen.labelled(2, &words::short_day(event.day), &text, FACT));
+        }
+        lines
+    }
+
+    /// "TLS 1.0 and TLS 1.1: the server cut the connection"
+    fn cant_tell(&self) -> Vec<String> {
+        let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
+        for doubt in &self.doubts {
+            let what = doubt.what.word();
+            match groups
+                .iter_mut()
+                .find(|(reason, _)| *reason == doubt.reason)
+            {
+                Some((_, subjects)) if subjects.contains(&what) => {}
+                Some((_, subjects)) => subjects.push(what),
+                None => groups.push((&doubt.reason, vec![what])),
+            }
+        }
+        let lines = groups
+            .iter()
+            .enumerate()
+            .flat_map(|(at, (reason, subjects))| {
+                let label = if at == 0 { "Can't tell" } else { "" };
+                let text = format!("{}: {reason}", words::listed(subjects));
+                self.screen.labelled(2, label, &text, FACT)
+            });
+        lines.collect()
+    }
+
+    fn footer(&self, hidden: usize, not_read: usize) -> Vec<String> {
+        let mut parts = Vec::new();
+        if hidden > 0 {
+            parts.push(format!("+{}", words::plural(hidden, "more change")));
+        }
+        if not_read > 0 {
+            parts.push(format!("{not_read} not read"));
+        }
+        if parts.is_empty() {
+            parts.push("Everything".to_owned());
+        }
+        let all = match self.screen.everything {
+            true => String::new(),
+            false => format!("{}: --all. ", parts.join(", ")),
+        };
+        let text = format!("{all}Rules of {}", words::day(self.report.rules));
+        self.screen.block(&text, 2, &[FAINT])
+    }
+
+    // --- everything ------------------------------------------------------------------------------
+
+    /// The uses of one port, from the worst to the best, with the proof of each claim.
+    fn every_use(&self, port: &Judged) -> Vec<String> {
+        let screen = self.screen;
+        let mut title = format!("{}, {}", port.seen.place, port.seen.service.word());
+        if let Some(greeting) = &port.seen.greeting {
+            title += &format!(", {greeting}");
+        }
+        let mut lines = screen.block(&title, 2, &[BOLD]);
+        // Each name once, in its worst state: a name of SSH can hold two algorithms.
+        let mut shown: Vec<(Role, String)> = Vec::new();
+        for state in State::ALL {
+            let answers = port.answers.iter().filter(|answer| {
+                let name = (answer.found.role, name_of(answer, port.seen.service));
+                let is_new = answer.state == state && !shown.contains(&name);
+                if is_new {
+                    shown.push(name);
+                }
+                is_new
+            });
+            for (at, (first, names)) in groups(answers, port.seen.service).iter().enumerate() {
+                let label = if at == 0 { state.word() } else { "" };
+                let text = format!("{}: {}", first.found.role.word(), names.join(", "));
+                lines.extend(screen.labelled(2, label, &text, USE));
+                if state != State::Fine {
+                    lines.extend(proof(first, screen));
+                }
+            }
+        }
+        lines
+    }
+
+    fn not_read(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        let doubts = self
+            .report
+            .ports
+            .iter()
+            .flat_map(|port| &port.seen.not_read);
+        for (at, doubt) in doubts.enumerate() {
+            let label = if at == 0 { "Not read" } else { "" };
+            let text = format!("{} of {}: {}", doubt.what.word(), doubt.place, doubt.reason);
+            lines.extend(self.screen.labelled(2, label, &text, FACT));
+            lines.extend(self.screen.block(&doubt.next, FACT, &[FAINT]));
+        }
+        lines
+    }
+}
+
+/// A long command on several lines, that still paste as one in a shell. A line of settings stays
+/// whole.
+fn continued(line: &str, room: usize) -> Vec<String> {
+    if len(line) <= room || !line.starts_with("aws ") {
+        return vec![line.to_owned()];
+    }
+    let mut lines: Vec<String> = Vec::new();
+    for word in line.split(' ') {
+        match lines.last_mut() {
+            // Two columns for the mark that continues the command.
+            Some(line) if len(line) + 1 + len(word) + 2 <= room => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            Some(line) => {
+                line.push_str(" \\");
+                lines.push(format!("  {word}"));
+            }
+            None => lines.push(word.to_owned()),
+        }
+    }
+    lines
+}
+
+/// "TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not your server's". One line for
+/// each address, when they do not answer the same.
+fn used(port: &Judged, rules: &Rules) -> Vec<String> {
+    let addresses = fix::addresses(port);
+    let mut lines: Vec<String> = Vec::new();
+    for address in &addresses {
+        let answers = port.answers.iter();
+        let answers: Vec<&Answer> = answers
+            .filter(|answer| answer.found.place.address == *address)
+            .collect();
+        let chosen = |role: Role| {
+            let mut answers = answers.iter();
+            answers.find(|it| it.found.role == role && it.found.standing == Standing::Chosen)
+        };
+        let exchange = chosen(Role::KeyExchange);
+        let protocol = |it: &&&Answer| it.found.role == Role::Protocol;
+        let mut text = match (port.seen.service, exchange) {
+            (Service::Tls, Some(exchange)) => {
+                let version = chosen(Role::Protocol).map_or("TLS", |it| &it.found.algorithm);
+                format!("{version} with {}", exchange.found.algorithm)
+            }
+            (Service::Tls, None) => {
+                let version = answers.iter().find(protocol);
+                version.map_or("TLS", |it| &it.found.algorithm).to_owned()
+            }
+            (Service::Ssh, Some(exchange)) => format!("SSH with {}", exchange.found.written),
+            (Service::Ssh, None) => format!(
+                "SSH, and {} {} cannot connect: they have nothing in common",
+                rules.client.name, rules.client.version
+            ),
+        };
+        if let Some(address) = address.filter(|_| addresses.len() > 1) {
+            text += &format!(", at {address}");
+        }
+        lines.push(text);
+    }
+    let product = fix::product(&port.seen, rules);
+    let provider = product.filter(|product| product.kind == ProductKind::Provider);
+    if let (Some(provider), Some(last)) = (provider, lines.last_mut()) {
+        *last += &format!(". This is {}'s answer, not your server's", provider.name);
+    }
+    lines
+}
+
+/// The answers that have the same proof, with their names.
+fn groups<'a>(
+    answers: impl Iterator<Item = &'a Answer>,
+    service: Service,
+) -> Vec<(&'a Answer, Vec<String>)> {
+    let mut groups: Vec<(&Answer, Vec<String>)> = Vec::new();
+    for answer in answers {
+        let mut name = name_of(answer, service);
+        if answer.found.standing == Standing::Chosen
+            && answer.found.role != Role::Protocol
+            && answer.found.certificate.is_none()
+        {
+            name += " (chosen)";
+        }
+        if answer.flaw.as_deref() == Some(TERRAPIN) {
+            name += " (Terrapin)";
+        }
+        let is_same = |(first, _): &&mut (&Answer, Vec<String>)| {
+            let is_same = (&first.why, &first.changes, &first.source)
+                == (&answer.why, &answer.changes, &answer.source);
+            first.found.role == answer.found.role && (answer.state == State::Fine || is_same)
+        };
+        match groups.iter_mut().find(is_same) {
+            Some((_, names)) => names.push(name),
+            None => groups.push((answer, vec![name])),
+        }
+    }
+    groups
+}
+
+/// "P-256 of WE1", "ssh-rsa"
+fn name_of(answer: &Answer, service: Service) -> String {
+    match (service, &answer.found.certificate) {
+        (Service::Ssh, _) => answer.found.written.clone(),
+        (Service::Tls, None) => answer.found.algorithm.clone(),
+        (Service::Tls, Some(certificate)) => {
+            format!("{} of {}", answer.found.algorithm, certificate.name)
+        }
+    }
+}
+
+fn proof(answer: &Answer, screen: Screen) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !answer.why.is_empty() {
+        lines.extend(screen.block(&answer.why, USE, &[FAINT]));
+    }
+    if answer.changes.is_empty() {
+        let link = answer.source.iter();
+        lines.extend(link.flat_map(|link| screen.block(&link.url, USE, &[FAINT])));
+    }
+    for change in &answer.changes {
+        let when = match change.when {
+            When::Day(on) => words::day(on),
+            When::NextRelease => "its next release".to_owned(),
+        };
+        let text = format!("{}, {when}: {}", change.who, change.source.url);
+        lines.extend(screen.block(&text, USE, &[FAINT]));
+    }
+    lines
+}

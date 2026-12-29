@@ -1,0 +1,54 @@
+# Servers that only their owner can change. ciphound says who, and what to use until then.
+
+[[product]]
+name = "GitHub"
+kind = "service"
+hosts = ["github.com", "*.github.com", "*.githubusercontent.com", "*.githubassets.com"]
+source = "https://api.github.com/meta"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh lists"]
+say = "It says that ssh-rsa goes on 13 January 2027"
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-29
+
+[[product]]
+name = "GitLab"
+kind = "service"
+hosts = ["gitlab.com", "*.gitlab.com"]
+source = "https://docs.gitlab.com/user/gitlab_com/"
+read = 2026-12-29
+
+[[product]]
+name = "Atlassian"
+kind = "service"
+hosts = ["bitbucket.org", "*.bitbucket.org"]
+source = "https://support.atlassian.com/bitbucket-cloud/docs/configure-ssh-and-two-step-verification/"
+read = 2026-12-29
+
+[[product]]
+name = "Microsoft"
+kind = "service"
+hosts = ["dev.azure.com", "ssh.dev.azure.com", "*.visualstudio.com"]
+source = "https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate?view=azure-devops"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh stops"]
+say = "Until then, use HTTPS"
+source = "https://learn.microsoft.com/en-us/azure/devops/repos/git/auth-overview?view=azure-devops"
+read = 2026-12-29
+
+[[product]]
+name = "AWS"
+kind = "service"
+hosts = ["git-codecommit.*.amazonaws.com", "git-codecommit-fips.*.amazonaws.com"]
+source = "https://docs.aws.amazon.com/codecommit/latest/userguide/regions.html"
+read = 2026-12-29
+
+[[product.fix]]
+topics = ["ssh stops"]
+say = "Until then, use HTTPS"
+source = "https://docs.aws.amazon.com/codecommit/latest/userguide/regions.html"
+read = 2026-12-29
