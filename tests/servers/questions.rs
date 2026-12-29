@@ -1,4 +1,4 @@
-//! Is each of the nine questions right?
+//! Is each of the ten questions right?
 
 use std::sync::PoisonError;
 
@@ -87,6 +87,8 @@ fn what_is_weak_is_found() {
         ("dh-first", "", "DH-2048 RSA-2048", "", ""),
         ("dh-also", "", "DH-1024", "", ""),
         ("dh2048-also", "", "", "", ""),
+        ("dh-only", "", "DH-2048", "", ""),
+        ("dh-hides", "", "DH-2048", "", ""),
         ("triple", "TLS 1.0 TLS 1.1", "RSA-2048", "3DES", ""),
         ("rsa", "", "RSA-2048", "", ""),
         ("dh1024", "", "DH-1024", "", ""),
@@ -200,6 +202,8 @@ fn a_doubt_is_said() {
         ("classic", ""),
         ("cuts-old", "weak ciphers, TLS 1.1, TLS 1.0"),
         ("cuts-new", "post-quantum"),
+        ("dh-only", ""),
+        ("dh-doubt", "what a browser gets"),
         // LibreSSL closes the connection when no group is common.
         ("weak", "the authority of the certificate, post-quantum"),
         ("private", "the authority of the certificate"),
@@ -305,9 +309,9 @@ fn nothing_more_than_a_visitor_sends() {
             let is_ssh = first.starts_with(b"SSH-");
             let most = match (address.port(), is_ssh) {
                 (22, _) => 1,
-                // The first message of a visitor, and eight questions: each one again when it
+                // The first message of a visitor, and nine questions: each one again when it
                 // was cut, and a smaller first message.
-                _ => 19,
+                _ => 21,
             };
             let there = heard.iter().filter(|(other, _)| other == address);
             assert!(there.count() <= most, "{address}");

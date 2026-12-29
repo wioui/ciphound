@@ -13,6 +13,8 @@ use crate::rules::{Claim, Client, Only, Rules, Stop, matches};
 /// The names of the flaws in the rules.
 pub const TERRAPIN: &str = "Terrapin";
 pub const LARGE_MESSAGE: &str = "large first message";
+/// The browsers without the old Diffie-Hellman of TLS 1.2. Each one has its proof.
+pub const NO_FINITE_FIELD: [&str; 2] = ["Chrome without DHE", "Firefox without DHE"];
 
 const READABLE_LATER: &str = "What is recorded today can be read with a large quantum computer.";
 const OWN_KEY: &str =

@@ -425,6 +425,7 @@ fn question(first: &[u8], host: &str) -> Question {
         Question::Tls10,
         Question::RsaExchange,
         Question::FiniteField,
+        Question::NoFiniteField,
     ]
     .into_iter();
     let name = host.parse::<IpAddr>().is_err().then_some(host);

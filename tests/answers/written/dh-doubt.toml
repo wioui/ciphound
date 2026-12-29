@@ -1,0 +1,9 @@
+# It only shows the old Diffie-Hellman, and cuts the question that would say if a browser gets
+# something else.
+
+host = "dh-doubt.example"
+
+[[port]]
+number = 443
+cuts = [10]
+same_as = "dh-only.example"

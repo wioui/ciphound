@@ -39,6 +39,13 @@ proves it.
 
 **What to do.** Make the change now. In CI: `--fail-on weak`.
 
+**A site that is closed to browsers.** When a server refuses all that a browser of today offers, the
+title says `only … is accepted, and browsers refuse it`. For the old Diffie-Hellman of TLS 1.2, the
+title names Chrome and Firefox, because each one says it: Chrome
+[removed it](https://chromestatus.com/feature/5128908798164992) in its version 53, on a computer, and
+Firefox [turned it off](https://www.firefox.com/en-US/firefox/78.0/releasenotes/) in its version 78.
+We found no source for Safari, so ciphound does not name it.
+
 ### stops
 
 Somebody said that they will refuse it. ciphound says who, when, and gives the link.

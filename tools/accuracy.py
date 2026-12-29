@@ -30,8 +30,8 @@ BAD = [f'{name}.badssl.com:443' for name in '''expired wrong.host self-signed un
 rsa8192 ecc384 3des rc4 null dh1024 dh2048 static-rsa mozilla-modern incomplete-chain'''.split()] + [
     f'tls-v1-{n}.badssl.com:101{n}' for n in (0, 1, 2)]
 
-# What a browser offers.
-BROWSER = ['-groups', 'X25519MLKEM768:X25519:P-256:P-384']
+# What a browser offers. Without a list of ciphers, openssl also offers the old Diffie-Hellman.
+BROWSER = ['-groups', 'X25519MLKEM768:X25519:P-256:P-384', '-cipher', 'ECDHE+AESGCM:ECDHE+CHACHA20:ECDHE+AES:kRSA+AES']
 GROUPS = {'x25519': 'X25519', 'prime256v1': 'P-256', 'secp256r1': 'P-256', 'secp384r1': 'P-384', 'secp521r1': 'P-521'}
 
 
@@ -98,7 +98,7 @@ def refuses(port, report):
     """Does ciphound itself say that browsers refuse this server? The titles of its fixes do. A title
     about a certificate has other words: "Chrome refuses the P-256 key of its authority"."""
     titles = [fix['title'] for fix in report['fixes'] + report['waits'] if fix['where'] == port['where']]
-    return any(re.search(r'\bonly [^;]* browsers refuse (it|them)\b', title) for title in titles)
+    return any(re.search(r'\bonly [^;]* (browsers|Chrome and Firefox) refuse (it|them)\b', title) for title in titles)
 
 
 def tls(port, report, server):

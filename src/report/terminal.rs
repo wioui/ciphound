@@ -671,14 +671,18 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
         let mut text = match (port.seen.service, exchange) {
             (Service::Tls, Some(exchange)) => {
                 let version = chosen(Role::Protocol).map_or("TLS", |it| &it.found.algorithm);
-                format!("{version} with {}", exchange.found.algorithm)
+                let text = format!("{version} with {}", exchange.found.algorithm);
+                match fix::refused(port, *address) {
+                    Some(who) => format!("{text}, but {who} refuse it"),
+                    None => text,
+                }
             }
             (Service::Tls, None) => {
                 let version = answers.iter().find(protocol);
                 let version = version.map_or("TLS", |it| &it.found.algorithm);
-                match fix::refuses_browsers(port, *address) {
-                    true => format!("{version}, but it refuses a browser of today"),
-                    false => version.to_owned(),
+                match fix::refused(port, *address) {
+                    Some(_) => format!("{version}, but it refuses a browser of today"),
+                    None => version.to_owned(),
                 }
             }
             (Service::Ssh, Some(exchange)) => format!("SSH with {}", exchange.found.written),

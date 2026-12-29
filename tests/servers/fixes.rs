@@ -1,9 +1,10 @@
 //! Each change repairs what it says: it is found before, and not after.
 
 use ciphound::fix::TOPICS;
+use ciphound::judge::NO_FINITE_FIELD;
 use ciphound::model::{Fix, Risk, State};
 
-use crate::report;
+use crate::{RULES, report};
 
 /// What it is for, the server before, and the same server after the lines that ciphound gives.
 /// `record.rs` reads these lines in the rules.
@@ -104,6 +105,28 @@ fn only_what_old_clients_get_is_softer() {
         let report = report(&format!("{host}.example"));
         let states = report.ports[0].answers.iter().map(|answer| answer.state);
         assert_eq!(states.min(), Some(State::ReadableLater), "{host}");
+    }
+}
+
+/// A browser of today does not have the old Diffie-Hellman. The title only names those that a source
+/// speaks of, and only when nothing else is left for them.
+#[test]
+fn a_site_with_only_the_old_diffie_hellman_is_closed() {
+    let first = |host| fixes(host).remove(0);
+    let fix = first("dh-only");
+    let title = "only the key exchange DH-2048 is accepted, and Chrome and Firefox refuse it";
+    assert_eq!((fix.state, fix.title.as_str()), (State::Weak, title));
+    let proofs = NO_FINITE_FIELD.map(|name| RULES.flaw(name).expect(name));
+    assert_eq!(fix.source.as_ref(), Some(&proofs[0].source));
+    for proof in proofs {
+        let browser = proof.name.split(' ').next().expect("a name");
+        assert!(title.contains(browser) && proof.why.starts_with(browser));
+    }
+    // Something is left, or nobody knows.
+    for host in ["dh-hides", "dh-doubt", "dh-first"] {
+        let titles: Vec<String> = fixes(host).into_iter().map(|fix| fix.title).collect();
+        assert!(titles[0].ends_with("still accepted"), "{host}: {titles:?}");
+        assert!(!titles.concat().contains("refuse"), "{host}: {titles:?}");
     }
 }
 

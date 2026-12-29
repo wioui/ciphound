@@ -185,6 +185,7 @@ accepts it.
 | 6, 7 | TLS 1.1, then 1.0, with a certificate and encryption | Old versions |
 | 8 | TLS 1.2, only the suites where the key of the certificate encrypts | Is this key exchange still open? |
 | 9 | TLS 1.2, only the suites with the old Diffie-Hellman | The same, and the size of its prime |
+| 10 | The same as 4, without the old Diffie-Hellman | Is something left for a browser? Only asked when 1 got a clear no, and 4 got the old Diffie-Hellman |
 
 Questions 2 and 3 need no cryptography. The list of keys (`key_share`) is empty, so the server must
 name the group that it wants in a HelloRetryRequest. On 12 large sites, 10 gave a clear answer, in
@@ -206,6 +207,8 @@ less than 100 ms for each question. The two others reset the connection.
   cut again, something on the way cuts large first messages. It cuts browsers too, so it is a finding.
 - An answer names one suite: the one that the server prefers. A good first choice can hide a key
   exchange that TLS 1.2 should not use any more. So questions 8 and 9 offer nothing else.
+- A server can prefer the old Diffie-Hellman, that Chrome and Firefox do not have. ciphound says that
+  they refuse the site only after a clear no to questions 1 and 10.
 - The handshake accepts every certificate. It reads them, and sends nothing after. An expired
   certificate, one of an unknown authority, or one for another name is an answer and not an error.
 - Question 1 goes to one IPv4 and one IPv6 address. The others go to the first that answered, and to

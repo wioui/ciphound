@@ -10,12 +10,13 @@
 //! | 6, 7 | TLS 1.1, then 1.0 | Old versions |
 //! | 8 | TLS 1.2, only the suites where the key of the certificate encrypts | Is this key exchange open? |
 //! | 9 | TLS 1.2, only the suites with the old Diffie-Hellman | The same, and the size of its prime |
+//! | 10 | The same as 4, without the old Diffie-Hellman | Is something left for a browser? |
 //!
 //! Question 1 uses a TLS library. A library refuses to offer what is old, so the other questions are
 //! written here, byte by byte. They need no cryptography: the answer to them is in clear.
 //!
 //! An answer names one suite, the one that the server prefers. Questions 8 and 9 only offer what a
-//! good first choice hides.
+//! good first choice hides. Question 10 is rare: only when 1 was refused, and 4 got Diffie-Hellman.
 
 use std::io::{self, Read, Write};
 use std::net::SocketAddr;
@@ -44,6 +45,7 @@ pub enum Question {
     Tls10,
     RsaExchange,
     FiniteField,
+    NoFiniteField,
 }
 
 /// What a server said to one question.
@@ -75,7 +77,7 @@ pub struct Hello {
     pub certificates: Vec<Vec<u8>>,
 }
 
-// --- questions 2 to 9: the message ---------------------------------------------------------------
+// --- questions 2 to 10: the message --------------------------------------------------------------
 
 /// For the servers that sign their answer. The last two only exist in old ones.
 const SIGNATURES: [u16; 16] = [
@@ -119,6 +121,11 @@ pub fn client_hello(question: Question, name: Option<&str>, random: &[u8; 64]) -
         Question::WeakSuites => (0x0303, of(&names::WEAK_SUITES)),
         Question::RsaExchange => (0x0303, with(Agreement::Rsa)),
         Question::FiniteField => (0x0303, with(Agreement::FiniteField)),
+        Question::NoFiniteField => {
+            let mut suites: Vec<u16> = with(Agreement::Curve);
+            suites.extend(with(Agreement::Rsa));
+            (0x0303, suites)
+        }
         Question::Tls11 | Question::Tls10 => {
             let version = if question == Question::Tls11 {
                 0x0302
@@ -189,7 +196,7 @@ pub fn client_hello(question: Question, name: Option<&str>, random: &[u8; 64]) -
     [&[22, 3, 1][..], &sized(&message)].concat()
 }
 
-// --- questions 2 to 9: the answer ----------------------------------------------------------------
+// --- questions 2 to 10: the answer ---------------------------------------------------------------
 
 /// The random number that means "start again": RFC 9846, section 4.1.3.
 const RETRY: [u8; 32] = [
@@ -366,7 +373,7 @@ fn random() -> [u8; 64] {
     bytes
 }
 
-/// Ask one of the questions 2 to 9.
+/// Ask one of the questions 2 to 10.
 pub fn ask(
     network: &Network,
     address: SocketAddr,

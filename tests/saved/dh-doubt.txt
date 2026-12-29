@@ -1,0 +1,19 @@
+$ ciphound dh-doubt.example
+
+  dh-doubt.example                                                   2 changes
+
+  1  weak today: the key exchange DH-2048 is still accepted            test it
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+              nginx, in the http block of nginx.conf, instead of each
+              ssl_ciphers line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+     Undo     Put the old line back
+     Check    ciphound dh-doubt.example
+
+  Uses          TLS 1.2 with DH-2048
+  26 Feb 2027   The certificate ends
+
+  Can't tell    what a browser gets: the server cut the connection
+
+  +1 more change: --all. Rules of 29 December 2026
+

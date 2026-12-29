@@ -355,7 +355,7 @@ pub struct Told {
     pub visit: tls::Answer,
     /// Question 1 was cut, and worked without post-quantum.
     pub cuts_browsers: bool,
-    /// Questions 2 to 9.
+    /// Questions 2 to 10.
     pub answers: BTreeMap<Question, tls::Answer>,
 }
 
@@ -402,6 +402,18 @@ impl Told {
             _ => &ALL,
         }
     }
+
+    /// Question 10. A client of today was refused, and an older one got the old Diffie-Hellman, that
+    /// browsers do not have. The server can still have something else for them, behind it.
+    fn hides_browsers(&self) -> bool {
+        is_no(&self.visit)
+            && matches!(self.answers.get(&Question::Tls12), Some(tls::Answer::Hello(hello))
+                if hello.version == 0x0303 && agreement(hello) == Agreement::FiniteField)
+    }
+}
+
+fn agreement(hello: &Hello) -> Agreement {
+    names::agreement(names::suite(hello.suite).unwrap_or_default())
 }
 
 fn one_of_each(addresses: &[SocketAddr]) -> impl Iterator<Item = SocketAddr> + '_ {
@@ -490,16 +502,21 @@ fn ask_tls(
                 .map(move |question| (at, *question))
         })
         .collect();
-    let answers = a_few_at_once(&jobs, at_once, |(at, question)| {
-        let ask = || tls::ask(network, told[*at].0, sent_name, *question, until());
+    let ask = |address: SocketAddr, question: Question| {
+        let ask = || tls::ask(network, address, sent_name, question, until());
         match ask() {
             CUT => ask(),
             answer => answer,
         }
-    });
+    };
+    let answers = a_few_at_once(&jobs, at_once, |(at, question)| ask(told[*at].0, *question));
     for ((at, question), answer) in jobs.iter().zip(answers) {
         let answer = answer.unwrap_or(tls::Answer::Other("a damaged answer".to_owned()));
         told[*at].1.answers.insert(*question, answer);
+    }
+    for (address, told) in told.iter_mut().filter(|(_, told)| told.hides_browsers()) {
+        let answer = ask(*address, Question::NoFiniteField);
+        told.answers.insert(Question::NoFiniteField, answer);
     }
 
     let mut port = read_tls(place(host, told[0].0), &told[0].1, &network.roots);
@@ -630,7 +647,14 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     if let Some(hello) = told.hello() {
         reading.hello(hello, Standing::Chosen);
     }
+    // When a client of today is refused, an older one gets something. What a browser can offer comes
+    // before the rest.
+    let first = match answers.get(&Q::NoFiniteField) {
+        Some(A::Hello(_)) => Q::NoFiniteField,
+        _ => Q::Tls12,
+    };
     let old = [
+        Q::NoFiniteField,
         Q::Tls12,
         Q::WeakSuites,
         Q::Tls11,
@@ -640,11 +664,9 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     ];
     for question in old {
         if let Some(A::Hello(hello)) = answers.get(&question) {
-            // When a client of today is refused, an older one gets this.
-            let first = question == Q::Tls12 && told.hello().is_none();
             reading.hello(
                 hello,
-                if first {
+                if question == first && told.hello().is_none() {
                     Standing::Chosen
                 } else {
                     Standing::Offered
@@ -670,6 +692,12 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
 
     if told.hello().is_none() && !is_no(&told.visit) {
         reading.doubt(Subject::Visit, no_answer(&told.visit));
+    }
+    if let Some(answer) = answers.get(&Q::NoFiniteField)
+        && !matches!(answer, A::Hello(_))
+        && !is_no(answer)
+    {
+        reading.doubt(Subject::Visit, no_answer(answer));
     }
     if let Some(answer) = answers.get(&Q::PostQuantum) {
         // "No" counts when the same question works with the older groups, or without TLS 1.3. And
@@ -705,9 +733,9 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     }
     // Question 1 does not offer the old key exchanges, and question 4 does, after ECDHE. A browser can
     // offer RSA, and not the old Diffie-Hellman: this answer then hides what a browser gets.
-    let is_tls12 = told.hello().is_some_and(|hello| hello.version == 0x0303);
+    let is_tls13 = told.hello().is_some_and(|hello| hello.version == 0x0304);
     let prefers_curve = matches!(answers.get(&Q::Tls12), Some(A::Hello(hello))
-        if names::suite(hello.suite).is_some_and(|suite| names::agreement(suite) == Agreement::Curve));
+        if agreement(hello) == Agreement::Curve);
     let here = |is_it: bool| is_it.then_some(reading.place.address);
     Port::Seen(Box::new(Seen {
         origin: Origin::Server,
@@ -716,7 +744,7 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
         service: Service::Tls,
         greeting: None,
         cuts_browsers: here(told.cuts_browsers).into_iter().collect(),
-        prefers_old: here(is_tls12 && !prefers_curve).into_iter().collect(),
+        prefers_old: here(!is_tls13 && !prefers_curve).into_iter().collect(),
         place: reading.place,
         uses: reading.uses,
         not_read: reading.not_read,

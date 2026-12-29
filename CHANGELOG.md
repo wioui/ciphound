@@ -17,6 +17,7 @@ First version.
 - The key exchange RSA and the old Diffie-Hellman of TLS 1.2 are `weak today` where a connection gets
   them, or could. Where only old clients can still use them, with 2048 bits or more, they are
   `readable later`, and the title says it.
+- Says when a site has only the old Diffie-Hellman, that Chrome and Firefox refuse.
 - Each fix comes whole: where, the change, how to undo it, how to check it.
 - In the JSON, each use says with `post_quantum` if the algorithm is post-quantum.
 - `--json`, `--html`, `--cbom`, `--profile eu`, `nist` or `cnsa2`, and `--fail-on`.

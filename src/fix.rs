@@ -12,7 +12,7 @@ use std::net::IpAddr;
 
 use jiff::civil::Date;
 
-use crate::judge::{LARGE_MESSAGE, TERRAPIN};
+use crate::judge::{LARGE_MESSAGE, NO_FINITE_FIELD, TERRAPIN};
 use crate::model::{
     Answer, Certificate, Event, Fix, Judged, Kind, NotRead, Origin, Risk, Role, Seen, Service,
     Source, Standing, State, Steps, Subject, When,
@@ -382,17 +382,35 @@ fn is_are(count: usize) -> &'static str {
     if count == 1 { "is" } else { "are" }
 }
 
-/// It clearly refused what browsers offer, and accepts something else.
-pub fn refuses_browsers(port: &Judged, address: Option<IpAddr>) -> bool {
-    let is_visit = |answer: &&Answer| {
-        answer.found.role == Role::KeyExchange && answer.found.standing == Standing::Chosen
+/// The browsers without the old Diffie-Hellman: those of `NO_FINITE_FIELD`, where each has its proof.
+const NAMED: &str = "Chrome and Firefox";
+
+/// Who cannot open it: it clearly refused what they offer, and accepts something else.
+pub fn refused(port: &Judged, address: Option<IpAddr>) -> Option<&'static str> {
+    let answers = of(port, address);
+    let exchanges = || {
+        let answers = answers.iter();
+        answers.filter(|answer| answer.found.role == Role::KeyExchange)
+    };
+    let mut chosen = exchanges().filter(|answer| answer.found.standing == Standing::Chosen);
+    let who = match chosen.next() {
+        None => "browsers",
+        // An old client got it. `look` then asked again without it, and got a clear no. A group of
+        // TLS 1.3 that ciphound does not offer to a visitor leaves a doubt.
+        Some(answer)
+            if answer.found.written.starts_with("TLS_DHE_")
+                && answers.iter().any(|it| it.found.algorithm == "TLS 1.2")
+                && exchanges().all(|it| it.found.written.starts_with("TLS_")) =>
+        {
+            NAMED
+        }
+        Some(_) => return None,
     };
     let mut doubts = port.seen.not_read.iter();
-    port.seen.service == Service::Tls
-        && !of(port, address).iter().any(is_visit)
-        && !doubts.any(|it| {
-            matches!(it.what, Subject::Visit | Subject::Tls12) && it.place.address == address
-        })
+    let is_doubt = doubts.any(|it| {
+        matches!(it.what, Subject::Visit | Subject::Tls12) && it.place.address == address
+    });
+    (port.seen.service == Service::Tls && !is_doubt).then_some(who)
 }
 
 /// What closes the site to its visitors first, then what they do not see.
@@ -421,9 +439,9 @@ fn tls(
     }
     let versions = versions(answers);
     let is_old = versions.as_ref().is_some_and(|it| it.kind == Kind::Upgrade);
-    let is_closed = refuses_browsers(port, address);
-    let mut ciphers = ciphers(answers, is_closed);
-    drafts.extend(ciphers.take_if(|_| is_closed));
+    let refused = refused(port, address);
+    let mut ciphers = ciphers(answers, refused, rules);
+    drafts.extend(ciphers.take_if(|_| refused.is_some()));
     drafts.extend(versions);
     drafts.extend(certificate(answers, day));
     drafts.extend(ciphers);
@@ -471,9 +489,9 @@ fn versions(answers: &[&Answer]) -> Option<Draft> {
     })
 }
 
-/// The list of ciphers of TLS 1.2, with the key exchanges that it names. `is_closed`: nothing else
-/// is accepted.
-fn ciphers(answers: &[&Answer], is_closed: bool) -> Option<Draft> {
+/// The list of ciphers of TLS 1.2, with the key exchanges that it names. `refused`: who cannot open
+/// the site, because nothing else is accepted.
+fn ciphers(answers: &[&Answer], refused: Option<&str>, rules: &Rules) -> Option<Draft> {
     let is_in_list = |answer: &&Answer| {
         answer.state == State::Weak
             && answer.found.certificate.is_none()
@@ -520,17 +538,25 @@ fn ciphers(answers: &[&Answer], is_closed: bool) -> Option<Draft> {
         _ => shown.push(format!("the key exchanges {}", words::listed(&exchanges))),
     }
     let (some, are) = (words::a_few(&shown, 3), is_are(count));
-    let title = match (is_closed, count) {
-        (false, _) => format!("{some} {are} still accepted"),
-        (true, 1) => format!("only {some} is accepted, and browsers refuse it"),
-        (true, _) => format!("only {some} are accepted, and browsers refuse them"),
+    let title = match (refused, count) {
+        (None, _) => format!("{some} {are} still accepted"),
+        (Some(who), 1) => format!("only {some} is accepted, and {who} refuse it"),
+        (Some(who), _) => format!("only {some} are accepted, and {who} refuse them"),
+    };
+    // What closes the site needs its own proof.
+    let proof = match refused {
+        Some(NAMED) => rules.flaw(NO_FINITE_FIELD[0]),
+        _ => None,
     };
     let same_suites =
         for_old_clients(answers).filter(|it| suites.contains(&it.found.written.as_str()));
     Some(Draft {
         names: names(weak.iter().copied().chain(same_suites)),
         goal: BETTER_CIPHERS,
-        source: weak.first()?.source.clone(),
+        source: match proof {
+            Some(flaw) => Some(flaw.source.clone()),
+            None => weak.first()?.source.clone(),
+        },
         ..Draft::new(
             "ciphers",
             Kind::ChangeLine,

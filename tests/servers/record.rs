@@ -339,6 +339,24 @@ const SITES: &[Site] = &[
              DHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:@SECLEVEL=0",
         )
     },
+    // For a client of today, nothing, or what the old Diffie-Hellman hides.
+    Site {
+        chain: RSA,
+        ..site(
+            "dh-only.example",
+            "It only has the old Diffie-Hellman: a browser cannot open it",
+            "-min_protocol TLSv1.2 -max_protocol TLSv1.2 -cipher DHE-RSA-AES128-GCM-SHA256",
+        )
+    },
+    Site {
+        chain: RSA,
+        ..site(
+            "dh-hides.example",
+            "It prefers the old Diffie-Hellman, and has a curve behind it, with an old cipher",
+            "-min_protocol TLSv1.2 -max_protocol TLSv1.2 -serverpref -cipher \
+             DHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-SHA",
+        )
+    },
     // The servers of https://arxiv.org/abs/2612.05462, where the right answer is known. The commands
     // are ours: they do what the table of the article says.
     lab(
@@ -548,8 +566,12 @@ fn record_site(site: &Site, folder: &Folder) -> String {
         write!(text, "roots = [\n{}]\n", hex_list(&[folder.der("root")])).expect("a text");
     }
     text += "\n[[port]]\nnumber = 443\n";
-    text += &record_visit(site.host, local(port));
-    for question in [
+    let visit = record_visit(site.host, local(port));
+    text += &visit;
+    // Nobody asks question 10 when a client of today gets something.
+    let is_refused = !visit.contains("[port.visit]");
+    let last = is_refused.then_some(Question::NoFiniteField);
+    let questions = [
         Question::PostQuantum,
         Question::OlderGroups,
         Question::Tls12,
@@ -558,7 +580,8 @@ fn record_site(site: &Site, folder: &Folder) -> String {
         Question::Tls10,
         Question::RsaExchange,
         Question::FiniteField,
-    ] {
+    ];
+    for question in questions.into_iter().chain(last) {
         let hello = tls::client_hello(question, Some(site.host), &random());
         let is_done = |bytes: &[u8]| tls::read_answer(bytes).is_some();
         text += &says(question as u8, &exchange(local(port), &hello, is_done));

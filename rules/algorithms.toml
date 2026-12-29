@@ -652,6 +652,20 @@ why = "Someone on the way can remove the first messages of a connection. OpenSSH
 source = "https://terrapin-attack.com/"
 read = 2026-12-29
 
+# Who cannot open a site that has only the old Diffie-Hellman. A browser is named only with its own
+# source: nothing that we read says it of Safari, nor of Edge.
+[[flaw]]
+name = "Chrome without DHE"
+why = "Chrome 53 removed it, on a computer."
+source = "https://chromestatus.com/feature/5128908798164992"
+read = 2026-12-29
+
+[[flaw]]
+name = "Firefox without DHE"
+why = "Firefox 78 turned it off by default."
+source = "https://www.firefox.com/en-US/firefox/78.0/releasenotes/"
+read = 2026-12-29
+
 # --- to plan -------------------------------------------------------------------------------------
 
 [[old]]

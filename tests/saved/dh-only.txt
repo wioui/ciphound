@@ -1,0 +1,18 @@
+$ ciphound dh-only.example
+
+  dh-only.example                                                    2 changes
+
+  1  weak today: only the key exchange DH-2048 is accepted, and        test it
+     Chrome and Firefox refuse it
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+              nginx, in the http block of nginx.conf, instead of each
+              ssl_ciphers line:
+                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+     Undo     Put the old line back
+     Check    ciphound dh-only.example
+
+  Uses          TLS 1.2 with DH-2048, but Chrome and Firefox refuse it
+  26 Feb 2027   The certificate ends
+
+  +1 more change: --all. Rules of 29 December 2026
+
