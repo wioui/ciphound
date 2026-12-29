@@ -112,15 +112,26 @@ fn fix(
             let exchanges = answers.iter().filter(|it| {
                 it.found.role == Role::KeyExchange && it.found.standing != Standing::Offered
             });
+            // A post-quantum name can be on the line, and come too late in it.
+            let mut has_modern = false;
             for answer in exchanges {
-                add(&mut names, &answer.found.algorithm);
+                match answer.state {
+                    State::Fine => has_modern = true,
+                    _ => add(&mut names, &answer.found.algorithm),
+                }
             }
             topic = "groups";
             (state, source) = (State::ReadableLater, later.source.clone());
-            title = format!(
-                "this line allows only {}: no post-quantum",
-                words::a_few(&names, 3)
-            );
+            title = match has_modern {
+                true => format!(
+                    "this line puts {} before post-quantum",
+                    later.found.algorithm
+                ),
+                false => format!(
+                    "this line allows only {}: no post-quantum",
+                    words::a_few(&names, 3)
+                ),
+            };
         } else if has("TLS 1.2") && !has("TLS 1.3") {
             let old = answers.iter().find(|it| it.found.algorithm == "TLS 1.2")?;
             add(&mut names, "TLS 1.2");
@@ -352,10 +363,18 @@ fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
             &format!("take {} out of this line", words::a_few(names, 3)),
             "",
         ),
-        Some("KexAlgorithms") if topic == "groups" && can_write && !list.is_empty() => of(
-            here,
-            &format!("KexAlgorithms mlkem768x25519-sha256,{}", list.join(",")),
-        ),
+        Some("KexAlgorithms") if topic == "groups" && can_write && !list.is_empty() => {
+            let modern = "mlkem768x25519-sha256";
+            let others: Vec<&str> = list
+                .iter()
+                .filter(|word| **word != modern)
+                .copied()
+                .collect();
+            of(
+                here,
+                &format!("KexAlgorithms {modern},{}", others.join(",")),
+            )
+        }
         Some("KexAlgorithms") if topic == "groups" => {
             of("put mlkem768x25519-sha256 first in this list", "")
         }

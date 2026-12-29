@@ -13,6 +13,28 @@ pub(super) fn is_config(path: &str) -> bool {
         || folder == ".ssh" && file == "config"
 }
 
+/// The key exchanges that an OpenSSH client of today asks for, in its order.
+const CLIENT_ORDER: [&str; 12] = [
+    "mlkem768x25519-sha256",
+    "sntrup761x25519-sha512",
+    "sntrup761x25519-sha512@openssh.com",
+    "curve25519-sha256",
+    "curve25519-sha256@libssh.org",
+    "ecdh-sha2-nistp256",
+    "ecdh-sha2-nistp384",
+    "ecdh-sha2-nistp521",
+    "diffie-hellman-group-exchange-sha256",
+    "diffie-hellman-group16-sha512",
+    "diffie-hellman-group18-sha512",
+    "diffie-hellman-group14-sha256",
+];
+
+fn is_of_server(path: &str) -> bool {
+    let mut parts = path.rsplit('/');
+    let file = parts.next().unwrap_or("");
+    file == "sshd_config" || parts.next() == Some("sshd_config.d")
+}
+
 fn parts_of(key: &str) -> Option<fn(&str) -> Option<Parts>> {
     Some(match key {
         "kexalgorithms" => names::ssh_key_exchange,
@@ -49,13 +71,19 @@ pub(super) fn read(name: &str, text: &str) -> Option<Seen> {
         if mark == Some('-') {
             continue;
         }
-        let mut is_first = mark != Some('+');
-        // A name of a post-quantum exchange wins over the first one.
         let mut names: Vec<&str> = list.split(',').map(str::trim).collect();
         names.retain(|word| !word.is_empty() && !names::is_marker(word));
-        let quantum = names
-            .iter()
-            .position(|word| word.starts_with("mlkem") || word.starts_with("sntrup"));
+        let in_client_order = || {
+            let place = |wanted: &&str| names.iter().position(|word| word == wanted);
+            CLIENT_ORDER.iter().find_map(place)
+        };
+        let chosen = match (is_of_server(name), mark) {
+            // In SSH the client decides: the first name of its own list that this server has.
+            (true, None) => Some(in_client_order().unwrap_or(0)),
+            // The list of the program stays, and a client of today finds its first name there.
+            (true, Some(_)) | (false, Some('+')) => None,
+            (false, _) => Some(0),
+        };
         for (position, word) in names.iter().enumerate() {
             let Some(found) = parts(word) else {
                 reading.doubt(at, &format!("ciphound does not know {word}"));
@@ -63,15 +91,13 @@ pub(super) fn read(name: &str, text: &str) -> Option<Seen> {
             };
             let written = format!("{word} in: {code}");
             for (algorithm, role) in found {
-                let is_chosen =
-                    role == Role::KeyExchange && is_first && position == quantum.unwrap_or(0);
+                let is_chosen = role == Role::KeyExchange && chosen == Some(position);
                 let standing = match is_chosen {
                     true => Standing::Chosen,
                     false => Standing::Written,
                 };
                 reading.add(at, &written, &algorithm, role, standing);
             }
-            is_first &= mark != Some('+');
         }
     }
     reading.seen("OpenSSH", Service::Ssh)

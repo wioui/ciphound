@@ -375,15 +375,15 @@
       "properties": [
         {
           "name": "ciphound:state",
-          "value": "readable_later"
+          "value": "plan"
         },
         {
           "name": "ciphound:standing",
-          "value": "chosen"
+          "value": "written"
         },
         {
           "name": "ciphound:why",
-          "value": "What is recorded today can be read with a large quantum computer."
+          "value": "A large quantum computer breaks it. Nothing refuses it yet."
         },
         {
           "name": "ciphound:source",
@@ -607,7 +607,7 @@
         },
         {
           "name": "ciphound:standing",
-          "value": "chosen"
+          "value": "written"
         },
         {
           "name": "ciphound:why",

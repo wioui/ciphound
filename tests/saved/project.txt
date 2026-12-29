@@ -563,7 +563,7 @@ $ ciphound tests/project --all
   fine            protocol: TLS 1.3, line 10
 
   deploy/sshd_config, SSH
-  weak today      key exchange: diffie-hellman-group14-sha1, line 3 (chosen)
+  weak today      key exchange: diffie-hellman-group14-sha1, line 3
                   It is no longer strong enough for SSH, says its standard.
                   OpenSSH stopped offering it.
                   https://www.rfc-editor.org/rfc/rfc9142.html#section-1.1
@@ -574,10 +574,11 @@ $ ciphound tests/project --all
                   signature: ssh-rsa, line 5
                   OpenSSH does not use this signature by default since 2021.
                   https://www.openssh.org/releasenotes.html
-  to plan         key exchange: curve25519-sha256, line 3
-                  A large quantum computer breaks it. Nothing refuses it yet.
+  readable later  key exchange: curve25519-sha256, line 3 (chosen)
+                  What is recorded today can be read with a large quantum
+                  computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-                  signature: ssh-ed25519, line 5
+  to plan         signature: ssh-ed25519, line 5
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
   fine            encryption: aes256-ctr, line 4
