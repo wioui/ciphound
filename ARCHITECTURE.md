@@ -138,6 +138,9 @@ read = 2026-12-29
 | `products/` | OpenSSH, OpenSSL, nginx, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
 | `profiles/` | What the rules of NIST, the EU and CNSA 2.0 do not accept, and from which day. |
 
+The fixes for the tools of this machine, for a line of a file and for code are not here: they are
+sentences of the program, in `src/fix/`.
+
 - A rule without `source` and `read` does not build.
 - CI warns about a rule that nobody has read again for 90 days.
 - Each change is made on the real program: see [Tests](#tests).
@@ -337,7 +340,7 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 | Chrome, Edge and Apple on 15 March 2027 | Is there a P-256 authority in the chain? |
 | The end of a certificate or a version | Its date |
 
-`ciphound without p-256` uses the same code, with a change of your own.
+`ciphound without p-256` asks the same question, with a change of your own.
 
 | Place | How |
 |---|---|

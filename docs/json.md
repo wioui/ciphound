@@ -125,11 +125,11 @@ A use:
 | `algorithm` | The name in the rules: `P-256`, `X25519MLKEM768`, `RSA-2048`, `TLS 1.0`. |
 | `written` | The name where it was seen: `ecdh-sha2-nistp256`, or the line of a file. |
 | `role` | `key exchange`, `signature`, `authority`, `encryption`, `hash`, `protocol` or `library`. |
-| `standing` | `chosen` in a real connection, `offered`, `written` in a file, or `said` by a CBOM. |
+| `standing` | `chosen`, `offered`, `written` in a file, or `said` by a CBOM. [words.md](words.md#states) says what chosen means for each place. |
 | `address` | The address that answered, or `null`. |
 | `line` | The line of the file, from 1, or `null`. |
 | `state` | `weak`, `stops`, `readable_later`, `plan`, `cant_tell` or `fine`. See [words.md](words.md). |
-| `why` | One sentence. Empty for what is fine. |
+| `why` | One sentence. Empty for `fine`, and for `stops`: there, read `changes`. |
 | `flaw` | The flaw that comes from several things together, such as `Terrapin`, or `null`. |
 | `changes` | For `stops`, who will refuse it. For each: `who`, `when`, `source` and `read`. |
 | `source` | The link that proves the state. `null` for a name that nobody knows. |

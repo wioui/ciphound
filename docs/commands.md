@@ -225,6 +225,9 @@ that a pull request that changes the cryptography shows it. [ci.md](ci.md) says 
 
 One format for each run: `--json` wins, then `--cbom`, then `--html`.
 
+`lock` only prints text on the screen: the format options and `-o` change nothing there. `without`
+has text and `--json`: `--html`, `--cbom`, `--all` and `--profile` change nothing there.
+
 `--fail-on` reads from the worst. Each value also fails for the ones before it:
 
 | Value | The exit code is 1 when something is |

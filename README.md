@@ -97,9 +97,9 @@ client could, `your call` when only your team knows. More in [docs/words.md](doc
   certificate is read.
 - **A doubt is never shown as fine.** It says `can't tell`, why, and what to do about it.
 - **No command comes from outside.** A server, a file or a CBOM gives data, never a line to run.
-- **On your machine, it starts six of your tools and no other:** `ssh`, `git`, `curl`, `python3`,
-  `node` and `openssl`, with fixed arguments, toward `127.0.0.1`, never as root. See
-  [docs/machine.md](docs/machine.md).
+- **On your machine, it starts six of your tools:** `ssh`, `git`, `curl`, `python3`, `node` and
+  `openssl`, with fixed arguments, toward `127.0.0.1`, never as root. On a Mac, it also starts
+  `lsof` and `ps` of the system, to see what listens. See [docs/machine.md](docs/machine.md).
 
 ## What leaves the machine
 

@@ -20,6 +20,11 @@ Each use of cryptography gets one state. This is the order, from the worst.
 real connection got with `(chosen)`. For `readable later`, only what is chosen counts. For
 `weak today`, offered is enough: "TLS 1.0 is still accepted".
 
+SSH follows the order of the client. So for an SSH server, `(chosen)` is what the `ssh` of OpenSSH
+10.7 gets, with its defaults. An older `ssh` can get another one: 10.7 asks for `ecdh-sha2-nistp384`
+before `curve25519-sha256`, and 9.9 does the opposite. In a file of settings, `(chosen)` is the key
+exchange that would come first: no connection was made.
+
 ### weak today
 
 Broken or refused today: TLS 1.0, RC4, RSA-1024, a SHA-1 signature. Each one has a link that
@@ -41,6 +46,12 @@ Somebody said that they will refuse it. ciphound says who, when, and gives the l
   stops           authority: P-256 of IT1
                   Chrome, 15 March 2027:
                   https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
+                  Edge, 15 March 2027:
+                  https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/
+                  Firefox, 15 March 2027:
+                  https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c
+                  Apple, 15 March 2027:
+                  https://github.com/apple/apple-root-program/blob/main/policy.md
 ```
 
 - The day can be a date, or a release: "stops with the next OpenSSH".
@@ -102,7 +113,8 @@ With `--all`:
 - So has what is weak or not by what it protects, when nothing shows what that is: MD5 or SHA-1
   in code.
 - What could not be read at all is in the `not_read` list of the JSON, with `what`, `reason` and
-  `next`. The first screen counts it: "2 not read".
+  `next`. The first screen shows under `Can't tell` what can hide a change, and counts the others:
+  "2 not read".
 
 ```
   can't tell      hash: MD5, line 17
@@ -201,7 +213,7 @@ application waits for this application. In the JSON, these fixes are in `waits`,
 | use | One algorithm, in one role, in one place. |
 | role | `key exchange`, `signature`, `authority`, `encryption`, `hash`, `protocol` or `library`. |
 | authority | The one that signed a certificate. Each one of the chain is read. |
-| chosen, offered | What a real connection got, and what is only possible. |
+| chosen, offered | What a real connection got, and what is only possible. For an SSH server, chosen is what the `ssh` of OpenSSH 10.7 gets. In a file of settings, it is the key exchange that would come first. |
 | written | It is in a file: nothing shows that a program uses it. |
 | said | Another tool says it, in its CBOM. |
 | not read | What ciphound wanted to know and could not, with the reason. |

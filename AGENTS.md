@@ -60,8 +60,8 @@ The risk of a fix is `safe`, `test it` or `your call`, also as in rootrex.
 
 ## Rules that never change
 
-1. **It only reads.** ciphound writes the dates that it downloads, `cbom.lock` when asked, and the
-   files named with `-o`. Nothing else.
+1. **It only reads.** ciphound writes `cbom.lock` when asked, and the files named with `-o`. Nothing
+   else. *Later*, also the dates that it downloads: today it downloads nothing.
 2. **A doubt is never shown as fine.** It says `can't tell`, why, and what to do about it.
 3. **No claim without a source.** Each date and each "weak" has a link and the day it was read, in
    `rules/`.
