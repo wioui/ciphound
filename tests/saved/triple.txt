@@ -5,14 +5,14 @@ $ ciphound triple.example
   1  weak today: only 3DES is accepted, and browsers refuse it         test it
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
+              ssl_ciphers line and each ssl_dhparam line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
      Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound triple.example
 
   Uses          TLS 1.2, but it refuses a browser of today
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of triple.example ends
 
   +1 more change: --all. Rules of 29 December 2026
 

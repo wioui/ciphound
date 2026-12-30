@@ -31,8 +31,9 @@ use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureSch
 
 use crate::clean;
 use crate::look::bytes::Bytes;
+use crate::look::mail;
 use crate::look::names::{self, Agreement};
-use crate::net::{Failure, Network};
+use crate::net::{Connection, Failure, Network};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Question {
@@ -46,6 +47,9 @@ pub enum Question {
     RsaExchange,
     FiniteField,
     NoFiniteField,
+    /// The same as `Tls11` and `Tls10`, where the server has nothing to sign.
+    Tls11Unsigned,
+    Tls10Unsigned,
 }
 
 /// What a server said to one question.
@@ -56,6 +60,8 @@ pub enum Answer {
     Hello(Hello),
     /// It says no, and gives a number.
     Alert(u8),
+    /// It says yes, then no: a Red Hat 9 without SHA-1 cannot sign its answer of TLS 1.0.
+    Stopped(u8),
     /// This port speaks SSH.
     Ssh,
     /// Not TLS, or not an answer to our question. In a few printable words.
@@ -125,6 +131,16 @@ pub fn client_hello(question: Question, name: Option<&str>, random: &[u8; 64]) -
             let mut suites: Vec<u16> = with(Agreement::Curve);
             suites.extend(with(Agreement::Rsa));
             (0x0303, suites)
+        }
+        Question::Tls11Unsigned | Question::Tls10Unsigned => {
+            let version = match question {
+                Question::Tls11Unsigned => 0x0302,
+                _ => 0x0301,
+            };
+            let all = names::USUAL_SUITES.iter().chain(&names::WEAK_SUITES);
+            let all = all.filter(is_old).filter(|suite| !has_nothing(suite));
+            let unsigned = all.filter(|suite| names::agreement(suite.1) == Agreement::Rsa);
+            (version, unsigned.map(|(number, _)| *number).collect())
         }
         Question::Tls11 | Question::Tls10 => {
             let version = if question == Question::Tls11 {
@@ -226,7 +242,10 @@ pub fn read_answer(bytes: &[u8]) -> Option<Answer> {
         }
     }
     match end {
-        End::Alert(number) => Some(hello.map_or(Answer::Alert(number), Answer::Hello)),
+        End::Alert(number) => Some(match hello {
+            Some(_) => Answer::Stopped(number),
+            None => Answer::Alert(number),
+        }),
         End::NotTls => Some(match hello {
             Some(hello) => Answer::Hello(hello),
             None => not_tls(bytes)?,
@@ -373,6 +392,13 @@ fn random() -> [u8; 64] {
     bytes
 }
 
+/// A connection where the next message is the first one of TLS.
+fn open(network: &Network, address: SocketAddr, until: Instant) -> io::Result<Connection> {
+    let mut connection = network.open(address, until)?;
+    mail::start(&mut connection, address.port())?;
+    Ok(connection)
+}
+
 /// Ask one of the questions 2 to 10.
 pub fn ask(
     network: &Network,
@@ -381,7 +407,7 @@ pub fn ask(
     question: Question,
     until: Instant,
 ) -> Answer {
-    let mut connection = match network.open(address, until) {
+    let mut connection = match open(network, address, until) {
         Ok(connection) => connection,
         Err(error) => return Answer::NotOpen(Failure::from(&error)),
     };
@@ -416,7 +442,7 @@ pub fn ask_groups(
     until: Instant,
 ) -> Answer {
     let hello = hello_with(name, groups, &SIGNATURES, &[]);
-    let mut connection = match network.open(address, until) {
+    let mut connection = match open(network, address, until) {
         Ok(connection) => connection,
         Err(error) => return Answer::NotOpen(Failure::from(&error)),
     };
@@ -497,7 +523,7 @@ pub fn ask_signatures(
     let random = random();
     let share = [&[0x00, 0x1d][..], &sized(&random[..32])].concat();
     let hello = hello_with(name, &[0x001d], &left, &share);
-    let Ok(mut connection) = network.open(address, until) else {
+    let Ok(mut connection) = open(network, address, until) else {
         return Flight::Unclear;
     };
     if connection.write_all(&hello).is_err() {
@@ -523,7 +549,7 @@ pub fn ask_signatures(
                 _ if is_over => return Flight::Unclear,
                 _ => {}
             },
-            Some(Answer::Alert(_)) => return Flight::Refused,
+            Some(Answer::Alert(_) | Answer::Stopped(_)) => return Flight::Refused,
             Some(_) => return Flight::Unclear,
             None if is_over => return Flight::Unclear,
             None => {}
@@ -646,7 +672,7 @@ pub fn visit(
     hybrid: bool,
     until: Instant,
 ) -> Answer {
-    let mut connection = match network.open(address, until) {
+    let mut connection = match open(network, address, until) {
         Ok(connection) => connection,
         Err(error) => return Answer::NotOpen(Failure::from(&error)),
     };

@@ -27,6 +27,8 @@ pub struct Named {
 /// One certificate of a chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
+    /// Its place among those that were given. None for a root of the public list.
+    pub at: Option<usize>,
     pub certificate: Certificate,
     pub key: Named,
     /// How its authority signed it. Nobody checks the signature that a root puts on itself.
@@ -42,6 +44,8 @@ pub struct Chain {
     pub missing: Option<String>,
     /// Its authority follows the rules of the public web, even when nobody sent it.
     pub is_for_the_web: bool,
+    /// Not the certificate of a site: a public authority, alone.
+    pub is_authority: bool,
 }
 
 /// The certificate of this host and its authorities, or None when it cannot be read.
@@ -57,28 +61,89 @@ pub fn chain(sent: &[Vec<u8>], host: &str, roots: &[TrustAnchor<'_>]) -> Option<
             Err(_) => {}
         }
     }
-    let mut site = link(read.first()?);
-    site.certificate.has_wrong_name = !holds(&read[0], host);
-    let mut authorities = Vec::new();
+    let mut chain = chain_of(&read, 0, roots)?;
+    chain.site.certificate.has_wrong_name = !holds(&read[0], host);
+    Some(chain)
+}
+
+/// The certificates of files: a chain for each one that did not sign another, or None in its place
+/// when it cannot be read. One file can hold a site and its authorities, and another one the rest.
+pub fn chains(all: &[Vec<u8>], roots: &[TrustAnchor<'_>]) -> Vec<(usize, Option<Chain>)> {
+    let mut read = Vec::new();
+    let mut places = Vec::new();
+    let mut chains = Vec::new();
+    for (at, der) in all.iter().enumerate() {
+        match parse_x509_certificate(der) {
+            Ok((_, certificate)) => {
+                read.push(certificate);
+                places.push(at);
+            }
+            Err(_) => chains.push((at, None)),
+        }
+    }
+    let mut signs = vec![false; read.len()];
+    for at in 0..read.len() {
+        if !is_self_signed(&read[at])
+            && let Some(authority) = authority_of(&read[at], &read, &[at])
+        {
+            signs[authority] = true;
+        }
+    }
+    // Two authorities can sign each other: then neither is alone, and the second turn finds them.
+    let mut is_told = vec![false; read.len()];
+    for is_second in [false, true] {
+        for at in 0..read.len() {
+            // The same certificate twice is one certificate.
+            let is_copy = (0..at).any(|old| read[old].as_raw() == read[at].as_raw());
+            if is_told[at] || is_copy || signs[at] && !is_second {
+                continue;
+            }
+            let Some(mut chain) = chain_of(&read, at, roots) else {
+                continue;
+            };
+            for link in std::iter::once(&mut chain.site).chain(&mut chain.authorities) {
+                if let Some(at) = &mut link.at {
+                    is_told[*at] = true;
+                    *at = places[*at];
+                }
+            }
+            chains.push((places[at], Some(chain)));
+        }
+    }
+    chains.sort_by_key(|(at, _)| *at);
+    chains
+}
+
+/// The chain of one of these certificates, the others being its possible authorities.
+fn chain_of(
+    read: &[X509Certificate<'_>],
+    first: usize,
+    roots: &[TrustAnchor<'_>],
+) -> Option<Chain> {
+    let mut site = link(read.get(first)?, first);
+    let mut authorities: Vec<Link> = Vec::new();
     let mut missing = None;
     let mut public = false;
-    let mut current = 0;
-    let mut used = vec![0];
+    let mut current = first;
+    let mut used = vec![first];
     while authorities.len() < LONGEST_CHAIN {
         let certificate = &read[current];
         if let Some(root) = roots.iter().find(|root| signed_by_root(certificate, root)) {
-            authorities.extend(root_link(root));
+            // A root signs itself: it is not its own authority.
+            if !is_self_signed(certificate) {
+                authorities.extend(root_link(root));
+            }
             public = true;
             break;
         }
         if is_self_signed(certificate) {
             break;
         }
-        let Some(next) = authority_of(certificate, &read, &used) else {
+        let Some(next) = authority_of(certificate, read, &used) else {
             missing = Some(name_of(certificate.issuer()).0);
             break;
         };
-        authorities.push(link(&read[next]));
+        authorities.push(link(&read[next], next));
         used.push(next);
         current = next;
     }
@@ -90,7 +155,8 @@ pub fn chain(sent: &[Vec<u8>], host: &str, roots: &[TrustAnchor<'_>]) -> Option<
         site,
         authorities,
         missing,
-        is_for_the_web: is_for_the_web(&read[0]),
+        is_for_the_web: is_for_the_web(&read[first]),
+        is_authority: public && read[first].is_ca(),
     })
 }
 
@@ -132,8 +198,8 @@ fn is_self_signed(certificate: &X509Certificate<'_>) -> bool {
     certificate.issuer().as_raw() == certificate.subject().as_raw()
 }
 
-/// The sent certificate that signed this one. The names say it, and the signature chooses between
-/// two of the same name.
+/// The one that signed this certificate. The names say it, and the signature proves it: another
+/// authority can have the same name. An algorithm that ciphound cannot check leaves only the names.
 fn authority_of(
     certificate: &X509Certificate<'_>,
     sent: &[X509Certificate<'_>],
@@ -143,12 +209,13 @@ fn authority_of(
         .filter(|at| !used.contains(at))
         .filter(|at| sent[*at].subject().as_raw() == certificate.issuer().as_raw())
         .collect();
-    let signed = |at: &&usize| {
-        certificate
-            .verify_signature(Some(sent[**at].public_key()))
-            .is_ok()
+    let check = |at: &usize| certificate.verify_signature(Some(sent[*at].public_key()));
+    let signed = named.iter().find(|at| check(at).is_ok());
+    let unknown = || {
+        let mut named = named.iter();
+        named.find(|at| matches!(check(at), Err(X509Error::SignatureUnsupportedAlgorithm)))
     };
-    named.iter().find(signed).or(named.first()).copied()
+    signed.or_else(unknown).copied()
 }
 
 /// The name alone is not enough: anyone can give the name of a public root to their own authority.
@@ -173,23 +240,25 @@ fn root_link(root: &TrustAnchor<'_>) -> Option<Link> {
     let (_, key) = SubjectPublicKeyInfo::from_der(&key).ok()?;
     let (name, owner) = name_of(&subject);
     Some(Link {
+        at: None,
         certificate: Certificate {
+            issuer: name.clone(),
+            issuer_owner: owner.clone(),
             name,
             owner,
-            begins: None,
-            ends: None,
             public: true,
             is_root: true,
-            has_wrong_name: false,
+            ..Certificate::default()
         },
         key: key_of(&key),
         signed: None,
     })
 }
 
-fn link(certificate: &X509Certificate<'_>) -> Link {
+fn link(certificate: &X509Certificate<'_>, at: usize) -> Link {
     let subject = certificate.subject();
     let (mut name, owner) = name_of(subject);
+    let (issuer, issuer_owner) = name_of(certificate.issuer());
     // Many certificates of today only have their names in this list.
     if subject.iter_common_name().next().is_none()
         && let Ok(Some(names)) = &certificate.subject_alternative_name()
@@ -206,14 +275,16 @@ fn link(certificate: &X509Certificate<'_>) -> Link {
     }
     let validity = certificate.validity();
     Link {
+        at: Some(at),
         certificate: Certificate {
             name,
             owner,
+            issuer,
+            issuer_owner,
             begins: day(&validity.not_before),
             ends: day(&validity.not_after),
-            public: false,
             is_root: is_self_signed(certificate),
-            has_wrong_name: false,
+            ..Certificate::default()
         },
         key: key_of(certificate.public_key()),
         signed: (!is_self_signed(certificate))
@@ -321,9 +392,49 @@ fn rsa_bits(key: &SubjectPublicKeyInfo<'_>) -> Option<usize> {
     let Ok(PublicKey::RSA(key)) = key.parsed() else {
         return None;
     };
-    let start = key.modulus.iter().position(|byte| *byte != 0)?;
-    let modulus = &key.modulus[start..];
-    Some(modulus.len() * 8 - modulus[0].leading_zeros() as usize)
+    bits(key.modulus)
+}
+
+/// The size of a number, as the size of a key is counted.
+pub fn bits(number: &[u8]) -> Option<usize> {
+    let start = number.iter().position(|byte| *byte != 0)?;
+    let number = &number[start..];
+    Some(number.len() * 8 - number[0].leading_zeros() as usize)
+}
+
+/// A public key alone in a file: "BEGIN PUBLIC KEY".
+pub fn public_key(der: &[u8]) -> Option<Named> {
+    let (_, key) = SubjectPublicKeyInfo::from_der(der).ok()?;
+    Some(key_of(&key))
+}
+
+/// The size of the first number of a list: the prime of "BEGIN DH PARAMETERS", or the modulus of
+/// "BEGIN RSA PUBLIC KEY".
+pub fn first_bits(der: &[u8]) -> Option<usize> {
+    let (tag, list, _) = element(der)?;
+    let (number_tag, number, _) = element(list)?;
+    if (tag, number_tag) != (0x30, 0x02) {
+        return None;
+    }
+    bits(number)
+}
+
+/// The tag, the content and the rest of a piece of DER.
+fn element(der: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (tag, short) = (*der.first()?, *der.get(1)?);
+    let (head, length) = match short {
+        0..=0x7f => (2, usize::from(short)),
+        _ => {
+            let count = usize::from(short & 0x7f);
+            let bytes = der.get(2..2 + count).filter(|_| (1..=4).contains(&count))?;
+            let length = bytes
+                .iter()
+                .fold(0, |sum, byte| sum << 8 | usize::from(*byte));
+            (2 + count, length)
+        }
+    };
+    let end = head.checked_add(length)?;
+    Some((tag, der.get(head..end)?, der.get(end..)?))
 }
 
 fn signature_of(signature: &AlgorithmIdentifier<'_>) -> Named {

@@ -15,7 +15,7 @@ $ ciphound club.edge.example
 
   Uses          TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not
                 your server's
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of rsa-also.example ends
 
   Everything: --all. Rules of 29 December 2026
 
@@ -41,7 +41,7 @@ $ ciphound club.edge.example --all
 
   Uses          TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not
                 your server's
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of rsa-also.example ends
 
   club.edge.example:443, TLS
   readable later  key exchange: RSA-2048
@@ -49,7 +49,7 @@ $ ciphound club.edge.example --all
                   server can read the past. A browser of today does not use it
                   here.
                   https://www.rfc-editor.org/rfc/rfc10015.html#section-4
-  to plan         signature: RSA-2048 of rsa-also.example
+  change one day  signature: RSA-2048 of rsa-also.example
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
                   authority: RSA-2048 of IT1, RSA-4096 of Invented Root R1

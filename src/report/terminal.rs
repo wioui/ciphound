@@ -6,15 +6,16 @@
 use crate::clean;
 use crate::fix;
 use crate::judge::TERRAPIN;
+use crate::look::mail;
 use crate::model::{
-    Answer, Fix, Judged, Kind, NotRead, Origin, Report, Risk, Role, Seen, Service, Standing, State,
-    Steps, Subject, When,
+    Answer, Event, Fix, Judged, Kind, NotRead, Origin, Report, Risk, Role, Seen, Service, Standing,
+    State, Steps, Subject, When,
 };
 use crate::report::{whippet, words};
 use crate::rules::{ProductKind, Rules};
 
-const BOLD: &str = "1";
-const FAINT: &str = "2";
+pub(super) const BOLD: &str = "1";
+pub(super) const FAINT: &str = "2";
 const RED: &str = "31";
 const GREEN: &str = "32";
 const YELLOW: &str = "33";
@@ -30,7 +31,7 @@ const USE: usize = 18;
 const TITLE: usize = 5;
 const STEP: usize = 14;
 
-fn state_styles(state: State) -> &'static [&'static str] {
+pub(super) fn state_styles(state: State) -> &'static [&'static str] {
     match state {
         State::Weak => &[BOLD, RED],
         State::Stops => &[BOLD, YELLOW],
@@ -49,7 +50,7 @@ fn risk_colour(risk: Risk) -> &'static str {
     }
 }
 
-fn len(text: &str) -> usize {
+pub(super) fn len(text: &str) -> usize {
     text.chars().count()
 }
 
@@ -66,19 +67,32 @@ pub struct Screen {
 
 impl Screen {
     /// The last column used: the same margin of 2 on both sides.
-    fn right(&self) -> usize {
+    pub(super) fn right(&self) -> usize {
         self.width.clamp(60, 100) - 2
     }
 
-    fn paint(&self, text: &str, styles: &[&str]) -> String {
+    pub(super) fn paint(&self, text: &str, styles: &[&str]) -> String {
         if !self.color || text.is_empty() || styles.is_empty() {
             return text.to_owned();
         }
         format!("\x1b[{}m{text}\x1b[0m", styles.join(";"))
     }
 
+    /// The first line: what was asked, and in a few words whether there is something to do.
+    pub(super) fn headline(&self, target: &str, status: &str, styles: &[&str]) -> Vec<String> {
+        let room = self.right().saturating_sub(2 + 2 + len(status));
+        let target = clean::text(target, room);
+        let gap = self.right().saturating_sub(2 + len(&target) + len(status));
+        vec![format!(
+            "  {}{}{}",
+            self.paint(&target, &[BOLD]),
+            " ".repeat(gap),
+            self.paint(status, styles)
+        )]
+    }
+
     /// Text that starts at a column, on as many lines as it needs.
-    fn block(&self, text: &str, column: usize, styles: &[&str]) -> Vec<String> {
+    pub(super) fn block(&self, text: &str, column: usize, styles: &[&str]) -> Vec<String> {
         let lines = wrap(text, self.right().saturating_sub(column)).into_iter();
         lines
             .map(|line| format!("{}{}", " ".repeat(column), self.paint(&line, styles)))
@@ -102,7 +116,13 @@ impl Screen {
     }
 
     /// "weak today: TLS 1.0 is still accepted", with the colour of the state.
-    fn titled(&self, state: State, words: &str, title: &str, room: usize) -> Vec<String> {
+    pub(super) fn titled(
+        &self,
+        state: State,
+        words: &str,
+        title: &str,
+        room: usize,
+    ) -> Vec<String> {
         let mut lines = wrap(&format!("{words}: {title}"), room).into_iter();
         let first = lines.next().unwrap_or_default();
         let first = match first.strip_prefix(words) {
@@ -116,7 +136,7 @@ impl Screen {
 }
 
 /// Break between words. A word longer than the line stays whole: a link has to be copied.
-fn wrap(text: &str, room: usize) -> Vec<String> {
+pub(super) fn wrap(text: &str, room: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split(' ') {
         match lines.last_mut() {
@@ -175,7 +195,7 @@ fn beside_whippet(text: &[String], screen: Screen) -> Vec<String> {
 }
 
 /// The same text for terminals that cannot print UTF-8.
-fn to_ascii(text: &str) -> String {
+pub(super) fn to_ascii(text: &str) -> String {
     text.replace('…', "...")
         .chars()
         .map(|c| if c.is_ascii() { c } else { '?' })
@@ -183,7 +203,7 @@ fn to_ascii(text: &str) -> String {
 }
 
 /// Blocks with an empty line between them.
-fn join(blocks: &[Vec<String>]) -> String {
+pub(super) fn join(blocks: &[Vec<String>]) -> String {
     let blocks = blocks.iter().filter(|block| !block.is_empty());
     let blocks: Vec<String> = blocks.map(|block| block.join("\n")).collect();
     format!("\n{}\n", blocks.join("\n\n"))
@@ -199,6 +219,8 @@ struct View<'a> {
     /// The doubts that can hide something to change, and the others.
     doubts: Vec<&'a NotRead>,
     others: usize,
+    /// The lines that name a certificate that is somewhere else.
+    named: Vec<String>,
 }
 
 impl<'a> View<'a> {
@@ -207,6 +229,8 @@ impl<'a> View<'a> {
         let not_read = report.ports.iter().flat_map(|port| &port.seen.not_read);
         let (doubts, others): (Vec<_>, Vec<_>) =
             not_read.partition(|doubt| fix::matters(doubt.what));
+        let (named, others): (Vec<_>, Vec<_>) =
+            others.into_iter().partition(|it| it.what == Subject::Named);
         Self {
             report,
             rules,
@@ -215,6 +239,7 @@ impl<'a> View<'a> {
             waits,
             doubts,
             others: others.len(),
+            named: named.iter().map(|it| it.place.to_string()).collect(),
         }
     }
 
@@ -227,7 +252,8 @@ impl<'a> View<'a> {
         let full = (least..=most)
             .rev()
             .map(|fixes| self.screen_of(fixes, true));
-        // A screen that is still too long gives its doubts to the footer, and its later dates.
+        // A screen that is still too long gives its doubts to the footer, and the dates that refuse
+        // nothing.
         full.chain(std::iter::once_with(|| self.screen_of(least, false)))
             .find(fits)
             .unwrap_or_else(|| self.screen_of(least, false))
@@ -238,15 +264,39 @@ impl<'a> View<'a> {
         let shown = self.mine.iter().take(fixes).enumerate();
         blocks.extend(shown.map(|(at, fix)| self.fix(at + 1, fix)));
         blocks.push(self.waiting());
-        blocks.push(self.facts(if is_full { usize::MAX } else { 1 }));
+        let dates = self.dates(is_full);
+        blocks.push(self.facts(&dates));
         if is_full {
             blocks.push(self.cant_tell());
         }
         // The first line counts the doubts next to the changes.
         let is_told = is_full || !self.mine.is_empty();
         let not_read = self.others + if is_told { 0 } else { self.doubts.len() };
-        blocks.push(self.footer(self.mine.len() - fixes, not_read));
+        let later = self.report.events.len() - dates.len();
+        blocks.push(self.footer(self.mine.len() - fixes, later, not_read));
         join(&blocks)
+    }
+
+    /// The days to show: the next ones, or only those when something is refused. Always one.
+    fn dates(&self, is_full: bool) -> Vec<&'a Event> {
+        // A folder can hold the certificates of a hundred sites.
+        const MOST: usize = 5;
+        let mut left = match (self.screen.everything, is_full) {
+            (true, _) => usize::MAX,
+            (_, true) => MOST,
+            (_, false) => 0,
+        };
+        let mut is_shown = |event: &&Event| {
+            let is_shown = event.is_refusal || left > 0;
+            left = left.saturating_sub(usize::from(!event.is_refusal));
+            is_shown
+        };
+        let events = self.report.events.iter();
+        let mut shown: Vec<&Event> = events.filter(&mut is_shown).collect();
+        if shown.is_empty() {
+            shown.extend(self.report.events.first());
+        }
+        shown
     }
 
     fn everything(&self) -> String {
@@ -254,10 +304,10 @@ impl<'a> View<'a> {
         let fixes = self.mine.iter().enumerate();
         blocks.extend(fixes.map(|(at, fix)| self.fix(at + 1, fix)));
         blocks.push(self.waiting());
-        blocks.push(self.facts(usize::MAX));
+        blocks.push(self.facts(&self.dates(true)));
         blocks.extend(self.report.ports.iter().map(|port| self.every_use(port)));
         blocks.push(self.not_read());
-        blocks.push(self.footer(0, 0));
+        blocks.push(self.footer(0, 0, 0));
         join(&blocks)
     }
 
@@ -270,24 +320,15 @@ impl<'a> View<'a> {
             None => &[BOLD][..],
         };
         let screen = self.screen;
-        let room = screen.right().saturating_sub(2 + 2 + len(&status));
-        let target = clean::text(&self.report.title, room);
-        let gap = screen
-            .right()
-            .saturating_sub(2 + len(&target) + len(&status));
         if screen.whippet && state == Some(State::Fine) {
+            let room = screen.right().saturating_sub(2 + 2 + len(&status));
             let lines = [
-                screen.paint(&target, &[BOLD]),
+                screen.paint(&clean::text(&self.report.title, room), &[BOLD]),
                 screen.paint(&status, styles),
             ];
             return beside_whippet(&lines, screen);
         }
-        vec![format!(
-            "  {}{}{}",
-            screen.paint(&target, &[BOLD]),
-            " ".repeat(gap),
-            screen.paint(&status, styles)
-        )]
+        screen.headline(&self.report.title, &status, styles)
     }
 
     fn state(&self, fix: &Fix) -> String {
@@ -479,7 +520,7 @@ impl<'a> View<'a> {
 
     // --- what is used, and the days --------------------------------------------------------------
 
-    fn facts(&self, events: usize) -> Vec<String> {
+    fn facts(&self, events: &[&Event]) -> Vec<String> {
         let screen = self.screen;
         let mut lines = Vec::new();
         // For this machine, the notes say what listens.
@@ -498,7 +539,14 @@ impl<'a> View<'a> {
             let label = if at == 0 { "Found" } else { "" };
             lines.extend(screen.labelled(2, label, text, FACT));
         }
-        for event in self.report.events.iter().take(events) {
+        if !self.named.is_empty() && !screen.everything {
+            let text = format!(
+                "the certificate that {} names. Ask its site: ciphound example.com",
+                words::a_few(&self.named, 2)
+            );
+            lines.extend(screen.labelled(2, "Not read", &text, FACT));
+        }
+        for event in events {
             let text = match event.more.as_str() {
                 "" => event.what.clone(),
                 more => format!("{}. {more}", event.what),
@@ -536,24 +584,38 @@ impl<'a> View<'a> {
     /// this line". A few, and the others are in --all.
     fn cant_tell(&self) -> Vec<String> {
         const MOST: usize = 3;
-        let mut groups: Vec<(&NotRead, Vec<String>)> = Vec::new();
+        let mut groups: Vec<(&NotRead, &str, Vec<String>)> = Vec::new();
         for doubt in &self.doubts {
             let what = words::doubt(doubt, false);
             // The one about post-quantum is a whole sentence: it is not in a list of names.
             let is_sentence = |it: &NotRead| it.what == Subject::PostQuantum;
-            match groups.iter_mut().find(|(first, _)| {
-                first.reason == doubt.reason && is_sentence(first) == is_sentence(doubt)
+            match groups.iter_mut().find(|(first, _, _)| {
+                first.short() == doubt.short() && is_sentence(first) == is_sentence(doubt)
             }) {
-                Some((_, subjects)) if subjects.contains(&what) => {}
-                Some((_, subjects)) => subjects.push(what),
-                None => groups.push((doubt, vec![what])),
+                Some((first, reason, subjects)) => {
+                    // Their details are not the same: --all has them.
+                    if first.reason != doubt.reason {
+                        *reason = first.short();
+                    }
+                    if !subjects.contains(&what) {
+                        subjects.push(what);
+                    }
+                }
+                None => groups.push((doubt, &doubt.reason, vec![what])),
             }
         }
         let shown = groups.iter().take(MOST).enumerate();
         let mut lines: Vec<String> = shown
-            .flat_map(|(at, (first, subjects))| {
+            .flat_map(|(at, (_, reason, subjects))| {
                 let label = if at == 0 { "Can't tell" } else { "" };
-                let text = format!("{}: {}", words::a_few(subjects, 3), first.reason);
+                // What is about the whole folder does not name it again.
+                let text = match subjects.as_slice() {
+                    [one] if *one == self.report.title && reason.starts_with("ciphound") => {
+                        (*reason).to_owned()
+                    }
+                    [one] if *one == self.report.title => words::sentence(reason),
+                    _ => format!("{}: {reason}", words::a_few(subjects, 3)),
+                };
                 self.screen.labelled(2, label, &text, FACT)
             })
             .collect();
@@ -567,10 +629,13 @@ impl<'a> View<'a> {
         lines
     }
 
-    fn footer(&self, hidden: usize, not_read: usize) -> Vec<String> {
+    fn footer(&self, hidden: usize, later: usize, not_read: usize) -> Vec<String> {
         let mut parts = Vec::new();
         if hidden > 0 {
             parts.push(format!("+{}", words::plural(hidden, "more change")));
+        }
+        if later > 0 {
+            parts.push(format!("+{}", words::plural(later, "more date")));
         }
         if not_read > 0 {
             let more = match self.mine.is_empty() || self.doubts.is_empty() {
@@ -670,12 +735,13 @@ fn continued(line: &str, room: usize) -> Vec<String> {
 
 /// "TLS 1.3 with X25519MLKEM768. This is Cloudflare's answer, not your server's". One line for
 /// each address, when they do not answer the same.
-fn used(port: &Judged, rules: &Rules) -> Vec<String> {
+pub(super) fn used(port: &Judged, rules: &Rules) -> Vec<String> {
     // The others say it in the notes of their report.
     if port.seen.origin != Origin::Server || port.seen.service == Service::Other {
         return Vec::new();
     }
     let addresses = fix::addresses(port);
+    let is_mail = port.seen.is_mail();
     let mut lines: Vec<String> = Vec::new();
     for address in &addresses {
         let answers = port.answers.iter();
@@ -715,19 +781,28 @@ fn used(port: &Judged, rules: &Rules) -> Vec<String> {
         if port.seen.cuts_browsers.contains(address) {
             text += ", but only after a small first message";
         }
+        if is_mail && mail::starts_in_clear(port.seen.place.port) {
+            text += ", after STARTTLS";
+        }
         if let Some(address) = address.filter(|_| addresses.len() > 1) {
             text += &format!(", at {address}");
         }
         lines.push(text);
         match fix::site(&answers) {
             Some(site) if site.is_root && !site.public => {
-                lines.push("A certificate that signs itself: browsers do not trust it".to_owned());
+                let who = if is_mail {
+                    "nobody can check it"
+                } else {
+                    "browsers do not trust it"
+                };
+                lines.push(format!("A certificate that signs itself: {who}"));
             }
             Some(site) if site.has_wrong_name => {
                 let name = &site.name;
-                lines.push(format!(
-                    "The certificate is for {name}: browsers refuse it here"
-                ));
+                lines.push(match is_mail {
+                    true => format!("The certificate is for {name}, and not for this name"),
+                    false => format!("The certificate is for {name}: browsers refuse it here"),
+                });
             }
             _ => {}
         }

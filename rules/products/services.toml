@@ -52,3 +52,18 @@ topics = ["ssh stops"]
 say = "Until then, use HTTPS"
 source = "https://docs.aws.amazon.com/codecommit/latest/userguide/regions.html"
 read = 2026-12-29
+
+# Servers of mail that only their owner can change.
+[[product]]
+name = "Microsoft"
+kind = "service"
+hosts = ["outlook.office365.com", "smtp.office365.com", "*.mail.protection.outlook.com"]
+source = "https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/pop3-and-imap4/pop3-and-imap4"
+read = 2026-12-30
+
+[[product]]
+name = "Google"
+kind = "service"
+hosts = ["imap.gmail.com", "pop.gmail.com", "smtp.gmail.com", "smtp.google.com"]
+source = "https://developers.google.com/workspace/gmail/imap/imap-smtp"
+read = 2026-12-30

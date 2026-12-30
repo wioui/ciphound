@@ -24,7 +24,8 @@ read = 2026-12-29
 
 [[product.fix]]
 topics = ["ciphers"]
-where = "in the http block of nginx.conf, instead of each ssl_ciphers line"
+# nginx does not start with a prime that is too short, also when no cipher uses it.
+where = "in the http block of nginx.conf, instead of each ssl_ciphers line and each ssl_dhparam line"
 lines = ["ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"]
 then = ["nginx -t", "nginx -s reload"]
 source = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers"
@@ -54,7 +55,7 @@ read = 2026-12-29
 
 [[product.fix]]
 topics = ["ciphers"]
-where = "in the settings of mod_ssl, instead of each SSLCipherSuite line"
+where = "in the settings of mod_ssl, instead of each SSLCipherSuite line and each DHParameters line"
 lines = ["SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20"]
 then = ["apachectl configtest", "apachectl -k graceful"]
 source = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslciphersuite"

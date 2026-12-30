@@ -3,7 +3,9 @@
 use jiff::civil::date;
 
 use crate::look::names;
-use crate::model::{Answer, Fix, Judged, Kind, Place, Risk, Role, Source, Standing, State, Steps};
+use crate::model::{
+    Answer, Fix, Judged, Kind, Place, Risk, Role, Source, Standing, State, Steps, When,
+};
 use crate::report::words;
 use crate::rules::Rules;
 
@@ -103,6 +105,23 @@ fn fix(
             format!("{} {are} still accepted", words::a_few(&shown, 3))
         }
     };
+    // Nothing else is left on this line: see `judge::concerns`.
+    let is_stopped = |it: &&&Answer| it.state == State::Stops;
+    let mut when = None;
+    if title.is_empty()
+        && let Some(stopped) = answers.iter().find(is_stopped)
+    {
+        let first = stopped.changes.iter().min_by_key(|change| change.when)?;
+        for answer in answers {
+            add(&mut names, ssh_name(answer));
+        }
+        topic = "stops";
+        (state, source, when) = (State::Stops, stopped.source.clone(), Some(first.when));
+        title = match first.when {
+            When::Day(_) => format!("{} refuses all that this line allows", first.who),
+            When::NextRelease => "it refuses all that this line allows".to_owned(),
+        };
+    }
     if title.is_empty() {
         let is_later = |it: &&&Answer| it.state == State::ReadableLater;
         if let Some(later) = answers.iter().find(is_later) {
@@ -145,7 +164,7 @@ fn fix(
     Some(Fix {
         kind: Kind::ChangeLine,
         state,
-        when: None,
+        when,
         risk: Risk::Test,
         title,
         repairs: names,
@@ -198,6 +217,10 @@ fn steps(
         "nginx" | "Apache" | "HAProxy" => {
             let mut found = crate::fix::recipe(rules, program, topic, names).unwrap_or_default();
             here.clone_into(&mut found.say);
+            // Nothing uses the prime any more, and nginx does not start when it is too short.
+            if topic == "ciphers" && program == "nginx" {
+                found.say += ", and of ssl_dhparam if there is one";
+            }
             found
         }
         "Caddy" => match topic {
@@ -342,11 +365,10 @@ fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
             .or_else(|| names::ssh_mac(word))
             .is_some()
     };
-    let left: Vec<&str> = list
-        .iter()
-        .filter(|word| !names.iter().any(|name| name == *word))
-        .copied()
-        .collect();
+    // Post-quantum goes first in a list that is only old: its names stay for the old servers.
+    let is_out = |word: &&&str| topic != "stops" && names.iter().any(|name| name == *word);
+    let left: Vec<&str> = list.iter().filter(|word| !is_out(word)).copied().collect();
+    let is_first = ["groups", "stops"].contains(&topic);
     let can_write = is_whole && left.iter().all(is_known);
     // Weak names are taken out. Without one, the line only lacks post-quantum.
     let removes = left.len() < list.len();
@@ -360,7 +382,7 @@ fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
             &format!("take {} out of this line", words::a_few(names, 3)),
             "",
         ),
-        Some("KexAlgorithms") if topic == "groups" && can_write && !list.is_empty() => {
+        Some("KexAlgorithms") if is_first && can_write && !list.is_empty() => {
             let modern = "mlkem768x25519-sha256";
             let others: Vec<&str> = list
                 .iter()
@@ -372,12 +394,11 @@ fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
                 &format!("KexAlgorithms {modern},{}", others.join(",")),
             )
         }
-        Some("KexAlgorithms") if topic == "groups" => {
-            of("put mlkem768x25519-sha256 first in this list", "")
-        }
+        Some("KexAlgorithms") if is_first => of("put mlkem768x25519-sha256 first in this list", ""),
+        _ if topic == "stops" => of(defaults, ""),
         _ => of("take the old names out of this line", ""),
     };
-    if !path.ends_with("ssh_config") {
+    if names::is_sshd(path) {
         change.then = vec![
             "sshd -t".to_owned(),
             "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '".to_owned(),

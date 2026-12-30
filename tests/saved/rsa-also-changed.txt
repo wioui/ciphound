@@ -3,7 +3,7 @@ $ ciphound rsa-also-changed.example
   rsa-also-changed.example                                   nothing to change
 
   Uses          TLS 1.3 with X25519MLKEM768
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of rsa-also-changed.example ends
 
   Everything: --all. Rules of 29 December 2026
 

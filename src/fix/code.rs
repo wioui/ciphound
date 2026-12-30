@@ -153,9 +153,18 @@ fn draft(answer: &Answer, language: &str) -> Draft {
                 }
             }
         }
-        (Role::Encryption, _) => {
+        (Role::Encryption, _) if is_list(&found.written) => {
             draft.title = format!("{name} is still accepted");
             draft.say = "keep only suites with ECDHE, and AES-GCM or ChaCha20";
+        }
+        (Role::Encryption, _) => {
+            draft.say = "encrypt with AES-256-GCM or ChaCha20-Poly1305. What is already encrypted \
+                         needs the old one once more, to be read";
+            draft.risk = Risk::Ask;
+        }
+        (Role::Hash, _) => {
+            draft.say = "use SHA-256. What is already stored with the old one has to be made again";
+            draft.risk = Risk::Ask;
         }
         (Role::KeyExchange, _) if found.written.starts_with("TLS_RSA_") => {
             draft.title = "the key exchange RSA is still accepted".to_owned();
@@ -173,6 +182,20 @@ fn draft(answer: &Answer, language: &str) -> Draft {
         }
     }
     draft
+}
+
+/// A list of ciphers of TLS, and not the call that encrypts something.
+fn is_list(written: &str) -> bool {
+    written.starts_with("TLS_")
+        || [
+            "set_ciphers(",
+            "ciphers:",
+            "ciphers =",
+            "ciphers'",
+            "ciphers\"",
+        ]
+        .iter()
+        .any(|word| written.contains(word))
 }
 
 fn is_test(path: &str) -> bool {
@@ -244,5 +267,33 @@ mod tests {
         let found = fixes(&crate::judge::judge(seen, &rules), &rules);
         let short: Vec<_> = found.iter().map(|f| (f.place.line, f.risk)).collect();
         assert_eq!(short, [(1, Risk::Test), (3, Risk::Ask)]);
+    }
+
+    #[test]
+    fn a_cipher_of_a_list_and_one_that_encrypts() {
+        let rules = Rules::load().expect("rules");
+        for (name, text, title) in [
+            (
+                "a.py",
+                "ctx.set_ciphers('RC4-SHA')\n",
+                "RC4 is still accepted",
+            ),
+            ("a.py", "from Crypto.Cipher import ARC4\n", "RC4 is used"),
+            (
+                "a.js",
+                "x({ ciphers: 'RC4-SHA' })\n",
+                "RC4 is still accepted",
+            ),
+            (
+                "a.js",
+                "crypto.createCipheriv('rc4', k, '')\n",
+                "RC4 is used",
+            ),
+            ("a.go", "package a\nimport \"crypto/rc4\"\n", "RC4 is used"),
+        ] {
+            let seen = crate::look::code::read(name, text).expect("seen");
+            let found = fixes(&crate::judge::judge(seen, &rules), &rules);
+            assert_eq!(found[0].title, title, "{text}");
+        }
     }
 }

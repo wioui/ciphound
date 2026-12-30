@@ -238,17 +238,14 @@ mod tests {
         let mut report = Report {
             target: "a".to_owned(),
             title: "a".to_owned(),
-            notes: Vec::new(),
             day: date(2026, 12, 29),
             rules: date(2026, 12, 29),
             ports: vec![Judged {
                 seen,
                 answers: answers.collect(),
             }],
-            fixes: Vec::new(),
-            events: Vec::new(),
             profile: Some(profile.to_owned()),
-            mismatches: Vec::new(),
+            ..Report::default()
         };
         report.mismatches = check(&report, profile).expect("a profile");
         report

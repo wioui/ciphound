@@ -4,7 +4,7 @@ $ ciphound www.example
 
   Uses          TLS 1.3 with X25519MLKEM768
                 SSH with mlkem768x25519-sha256
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of good.example ends
 
   1 not read: --all. Rules of 29 December 2026
 

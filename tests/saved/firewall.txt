@@ -3,13 +3,13 @@ $ ciphound firewall.example
   firewall.example                                                    1 change
 
   1  weak today: something cuts the first message of a browser         test it
-     Change   Update the firewall or the load balancer in front of the site:
+     Change   Update the firewall or the load balancer in front of the server:
               it reads only the start of a message larger than 1500 bytes
      Undo     Go back to the old version
      Check    ciphound firewall.example
 
   Uses          TLS 1.3 with X25519, but only after a small first message
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of good.example ends
 
   Everything: --all. Rules of 29 December 2026
 

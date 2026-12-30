@@ -4,7 +4,8 @@
 use jiff::civil::Date;
 
 use crate::fix;
-use crate::look::names::STRICT;
+use crate::look::mail;
+use crate::look::names::{self, STRICT};
 use crate::model::{
     Answer, Change, Judged, Origin, Report, Role, Seen, Service, Source, Standing, State, Use,
 };
@@ -20,6 +21,10 @@ const READABLE_LATER: &str = "What is recorded today can be read with a large qu
 const OWN_KEY: &str =
     "Each connection has its own key, so the key of the server does not open the past.";
 const NO_BROWSER: &str = "A browser of today does not use it here.";
+const NO_CLIENT: &str = "A client of today does not use it here.";
+const ANONYMOUS: &str = "anonymous";
+/// The name of the reason in the rules.
+const NOT_CHECKED: &str = "mail between servers";
 /// The old Diffie-Hellman with a key for each connection. The one without, `TLS_DH_*`, is static or
 /// anonymous.
 const EPHEMERAL: &str = "TLS_DHE_";
@@ -37,8 +42,7 @@ pub fn report(target: &str, seen: Vec<Seen>, rules: &Rules, day: Date) -> Report
         fixes: fix::fixes(&ports, rules, day),
         events: fix::events(&ports, rules, day),
         ports,
-        profile: None,
-        mismatches: Vec::new(),
+        ..Report::default()
     }
 }
 
@@ -106,19 +110,47 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
         return is(State::CantTell, UNKNOWN, None);
     };
     let is_about = |claim: &&Claim| {
+        let signer = found
+            .certificate
+            .as_ref()
+            .map(|it| it.issuer_owner.as_str());
+        let is_signer = |owner: &String| signer.is_some_and(|signer| signer.starts_with(owner));
         claim.role == found.role
             && claim.service.is_none_or(|service| service == seen.service)
+            && claim.signer.as_ref().is_none_or(is_signer)
             && claim.is_about(known, size, &found.written)
     };
+    // It is weak because nobody can check who the server is. There, nobody has to.
+    if found.algorithm == ANONYMOUS
+        && found.place.mail_port() == Some(mail::BETWEEN_SERVERS)
+        && let Some(flaw) = rules.flaw(NOT_CHECKED)
+    {
+        return is(State::Fine, &flaw.why, Some(&flaw.source));
+    }
+    let stops = rules
+        .stops
+        .iter()
+        .filter(|stop| concerns(stop, &found, seen, rules));
+    let mut changes: Vec<Change> = stops.map(|stop| stop.change.clone()).collect();
+    // The proof is the one of the nearest day.
+    changes.sort_by_key(|change| change.when);
     if let Some(claim) = rules.weak.iter().find(is_about) {
         if is_for_old_clients(&found, size, seen) {
-            let why = match found.written.starts_with(EPHEMERAL) {
-                true => format!("{} {OWN_KEY} {READABLE_LATER} {NO_BROWSER}", claim.why),
-                false => format!("{} {NO_BROWSER}", claim.why),
+            let nobody = if seen.is_mail() {
+                NO_CLIENT
+            } else {
+                NO_BROWSER
+            };
+            let why = match !found.written.starts_with("TLS_RSA_") {
+                true => format!("{} {OWN_KEY} {READABLE_LATER} {nobody}", claim.why),
+                false => format!("{} {nobody}", claim.why),
             };
             return is(State::ReadableLater, &why, Some(&claim.source));
         }
-        return is(State::Weak, &claim.why, Some(&claim.source));
+        return Answer {
+            changes,
+            ..is(State::Weak, &claim.why, Some(&claim.source))
+        };
     }
     if is_open_to_terrapin(&found, seen)
         && let Some(flaw) = rules.flaw(TERRAPIN)
@@ -128,11 +160,6 @@ fn answer(found: Use, seen: &Seen, rules: &Rules) -> Answer {
             ..is(State::Weak, &flaw.why, Some(&flaw.source))
         };
     }
-    let stops = rules
-        .stops
-        .iter()
-        .filter(|stop| concerns(stop, &found, seen, &rules.client));
-    let changes: Vec<Change> = stops.map(|stop| stop.change.clone()).collect();
     if let Some(first) = changes.first() {
         return Answer {
             source: Some(first.source.clone()),
@@ -166,9 +193,12 @@ fn is_for_old_clients(found: &Use, size: Option<usize>, seen: &Seen) -> bool {
     let address = found.place.address;
     // An export suite of RSA makes a small key of its own, and its name is not here. For
     // Diffie-Hellman, the size is the one of the prime that the server sent.
+    // Between servers of mail, nobody has to check who the other one is.
+    let is_between = found.place.mail_port() == Some(mail::BETWEEN_SERVERS);
     let is_old = ["TLS_RSA_WITH_", EPHEMERAL]
         .iter()
-        .any(|start| found.written.starts_with(start));
+        .any(|start| found.written.starts_with(start))
+        || is_between && found.written.starts_with("TLS_DH_anon_WITH_");
     let is_long = size.is_some_and(|size| size >= 2048);
     let is_better = |other: &Use| {
         other.role == Role::KeyExchange
@@ -200,34 +230,100 @@ fn is_open_to_terrapin(found: &Use, seen: &Seen) -> bool {
 }
 
 /// Is this use one of those that somebody will refuse?
-fn concerns(stop: &Stop, found: &Use, seen: &Seen, client: &Client) -> bool {
-    let is_named = stop
-        .algorithm
-        .as_ref()
-        .is_none_or(|name| *name == found.algorithm)
-        && stop
-            .written
-            .as_ref()
-            .is_none_or(|pattern| matches(pattern, &found.written));
-    if !is_named || stop.role != found.role {
+fn concerns(stop: &Stop, found: &Use, seen: &Seen, rules: &Rules) -> bool {
+    let is_refused = |stop: &Stop, name: &str| {
+        stop.written.is_empty() || stop.written.iter().any(|pattern| matches(pattern, name))
+    };
+    let mut algorithm = stop.algorithm.iter();
+    if stop.role != found.role
+        || !algorithm.all(|name| *name == found.algorithm)
+        || !is_refused(stop, names::first_word(&found.written))
+    {
         return false;
     }
     let certificate = found.certificate.as_ref();
-    match stop.only {
+    // No browser opens a server of mail. Its programs do, and not on the port between servers.
+    let is_of_web = matches!(stop.only, Only::Public | Only::PublicRoot);
+    if is_of_web
+        && let Some(port) = found.place.mail_port()
+        && !(stop.mail && port != mail::BETWEEN_SERVERS)
+    {
+        return false;
+    }
+    // Something that is refused hurts only when nothing else is left.
+    match &stop.only {
         Only::Public => certificate.is_some_and(|it| it.public),
         Only::PublicRoot => certificate.is_some_and(|it| it.public && it.is_root),
-        // Something that is refused hurts only when nothing else is left.
         Only::SshClient => {
-            let offered = offered(seen, Role::KeyExchange);
-            let both = |name: &&String| offered.contains(&name.as_str());
-            let mut today = client.key_exchanges.iter().filter(both);
-            let is_lost = |name: &String| {
-                let pattern = stop.written.as_deref().unwrap_or("*");
-                matches(pattern, name)
+            let client = &rules.client.key_exchanges;
+            let server = whole_list(found, seen, true);
+            let both = |name: &&String| server.contains(&name.as_str());
+            let mut today = client.iter().filter(both);
+            // Without the list of a server, nothing is left to compare with: that is no refusal.
+            !server.is_empty()
+                && client
+                    .iter()
+                    .any(|name| name == names::first_word(&found.written))
+                && today.all(|name| is_refused(stop, name))
+        }
+        Only::SshServer => {
+            let client = whole_list(found, seen, false);
+            !client.is_empty() && client.iter().all(|name| is_refused(stop, name))
+        }
+        Only::Host(host) => {
+            // It can refuse several names, each with its rule.
+            let is_lost = |name: &&str| {
+                let mut same = rules.stops.iter();
+                same.any(|other| {
+                    other.only == stop.only && other.role == stop.role && is_refused(other, name)
+                })
             };
-            client.key_exchanges.contains(&found.written) && today.all(is_lost)
+            let client = whole_list(found, seen, false);
+            is_for(&found.place.visits, host) && !client.is_empty() && client.iter().all(is_lost)
         }
     }
+}
+
+/// The names of the same list as this one: what a server or a client says that it has, or a line of
+/// its settings. Empty when the rest is not known: a line with "+" or "^" keeps the default list.
+fn whole_list<'a>(found: &Use, seen: &'a Seen, is_server: bool) -> Vec<&'a str> {
+    if seen.service != Service::Ssh {
+        return Vec::new();
+    }
+    let is_of = |other: &&Use| match seen.origin {
+        Origin::Server => is_server,
+        Origin::Tool => !is_server && other.standing != Standing::Written,
+        Origin::File => {
+            let line = other.written.split_once(" in: ").map(|(_, line)| line);
+            let value = line.and_then(|line| line.split([' ', '\t', '=']).nth(1));
+            names::is_sshd(&seen.place.host) == is_server
+                && other.place == found.place
+                && value.is_some_and(|value| !value.starts_with(['+', '^']))
+        }
+        Origin::Bom => false,
+    };
+    let is_of = |other: &&Use| other.role == found.role && is_of(other);
+    // The use itself can be a line that a tool does not follow.
+    if !is_of(&found) {
+        return Vec::new();
+    }
+    let uses = seen.uses.iter().filter(is_of);
+    uses.map(|other| names::first_word(&other.written))
+        .collect()
+}
+
+/// Is a line of the settings of a client for this server? "Host *" and no "Host" are for all.
+pub fn is_for(visits: &str, host: &str) -> bool {
+    let mut is_named = visits.is_empty();
+    for pattern in visits.split_whitespace() {
+        match pattern.strip_prefix('!') {
+            Some(pattern) if matches(pattern, host) => return false,
+            Some(_) => {}
+            // "ssh.github.com" is the other door of GitHub.
+            None => is_named |= matches(pattern, host) || pattern.ends_with(&format!(".{host}")),
+        }
+    }
+    is_named
 }
 
 #[cfg(test)]
@@ -241,8 +337,7 @@ mod tests {
         let place = Place {
             host: "a.example".to_owned(),
             port: 22,
-            address: None,
-            line: 0,
+            ..Place::default()
         };
         let uses = uses.iter().map(|(algorithm, role, written)| Use {
             algorithm: (*algorithm).to_owned(),
@@ -263,6 +358,58 @@ mod tests {
             cuts_browsers: Vec::new(),
             prefers_old: Vec::new(),
             not_read: Vec::new(),
+        }
+    }
+
+    /// "The next ssh turns it off" is only for who has nothing else.
+    #[test]
+    fn a_client_stops_only_when_nothing_else_is_left() {
+        let rules = Rules::load().expect("rules");
+        let offers = |names: &[&str], visits: &str, origin: Origin| {
+            let uses = names.iter().map(|name| ("", Role::KeyExchange, *name));
+            let uses: Vec<(&str, Role, &str)> = uses.collect();
+            let mut found = seen(Service::Ssh, &uses);
+            found.origin = origin;
+            found.place = Place::file(".ssh/config", 0);
+            for one in &mut found.uses {
+                let parts = names::ssh_key_exchange(&one.written).expect("a name");
+                one.algorithm.clone_from(&parts[0].0);
+                one.place = Place {
+                    visits: visits.to_owned(),
+                    ..Place::file(".ssh/config", 3)
+                };
+                if origin == Origin::File {
+                    one.written += &format!(" in: KexAlgorithms {}", names.join(","));
+                }
+            }
+            let answers = judge(found, &rules).answers;
+            let mut changes = answers.iter().flat_map(|answer| &answer.changes);
+            let first = changes.clone().map(|change| change.when).min();
+            changes
+                .find(|it| Some(it.when) == first)
+                .map(|it| it.who.clone())
+        };
+        let exchange = "diffie-hellman-group-exchange-sha256";
+        let modern = "mlkem768x25519-sha256";
+        let curve = "curve25519-sha256";
+        let strong = "ecdh-sha2-nistp384";
+        for (names, visits, expected) in [
+            // The defaults of Debian 13 and of Red Hat 10 hold old names, after good ones.
+            (&[modern, curve, exchange][..], "", None),
+            (&[strong, curve, exchange], "", None),
+            (&[curve, exchange], "", Some("OpenSSH")),
+            (&[exchange], "github.com", Some("GitHub")),
+            (&[exchange], "ssh.github.com", Some("GitHub")),
+            (&[exchange], "*", Some("GitHub")),
+            (&[exchange], "gitlab.example", Some("OpenSSH")),
+            (&[exchange], "* !github.com", Some("OpenSSH")),
+            (&[exchange, curve], "github.com", Some("OpenSSH")),
+            (&[exchange, modern], "github.com", None),
+        ] {
+            for origin in [Origin::Tool, Origin::File] {
+                let who = offers(names, visits, origin);
+                assert_eq!(who.as_deref(), expected, "{names:?} for {visits:?}");
+            }
         }
     }
 
@@ -419,12 +566,9 @@ mod tests {
             let mut seen = seen(Service::Tls, &[("P-256", Role::Authority, "prime256v1")]);
             seen.uses[0].certificate = Some(Certificate {
                 name: "WE1".to_owned(),
-                owner: String::new(),
-                begins: None,
-                ends: None,
                 public,
                 is_root,
-                has_wrong_name: false,
+                ..Certificate::default()
             });
             let answer = judge(seen, &rules).answers.remove(0);
             let names = answer.changes.into_iter().map(|change| change.who);
@@ -437,6 +581,28 @@ mod tests {
             (State::Stops, format!("Windows {browsers}"))
         );
         assert_eq!(names(false, true), (State::Plan, String::new()));
+    }
+
+    /// What one authority announced is not said of the certificates of the others.
+    #[test]
+    fn the_date_of_an_authority_is_for_its_own_certificates() {
+        let rules = Rules::load().expect("rules");
+        let says = |signer: &str, key: &str, written: &str| {
+            let mut seen = seen(Service::Tls, &[(key, Role::Signature, written)]);
+            seen.uses[0].certificate = Some(Certificate {
+                issuer_owner: signer.to_owned(),
+                public: true,
+                ..Certificate::default()
+            });
+            let answer = judge(seen, &rules).answers.remove(0);
+            assert_eq!(answer.state, State::Plan, "{signer}, {key}");
+            answer.why.contains("AWS")
+        };
+        assert!(says("Amazon", "P-256", "prime256v1"));
+        for signer in ["Let's Encrypt", "Google Trust Services", ""] {
+            assert!(!says(signer, "P-256", "prime256v1"), "{signer}");
+        }
+        assert!(!says("Amazon", "RSA-2048", "RSA"));
     }
 
     #[test]

@@ -10,6 +10,7 @@ use rustls::pki_types::{ServerName, TrustAnchor};
 use crate::clean;
 use crate::errors::{CiphoundError, Result};
 use crate::look::certificate::{self, Chain, Link, Named};
+use crate::look::mail;
 use crate::look::names::{self, Agreement};
 use crate::look::ssh;
 use crate::look::tls::{self, Hello, Question};
@@ -98,6 +99,10 @@ pub fn look(target: &Target, network: &Network) -> Result<Vec<Seen>> {
             "Check the name, and the connection of this machine.",
         ));
     }
+    let network = &match target.port {
+        Some(port) if mail::is_mail(port) => network.for_mail(),
+        _ => network.clone(),
+    };
     let end = Instant::now() + network.total;
     let (site, ssh) = match target.port {
         Some(SSH) => (None, Some(ask_ssh(host, SSH, addresses, network, end))),
@@ -141,6 +146,14 @@ pub fn look(target: &Target, network: &Network) -> Result<Vec<Seen>> {
 fn nothing(target: &Target, silent: &[(Place, Why)]) -> CiphoundError {
     let host = &target.host;
     match silent {
+        [(place, Why::Failed(why @ (Failure::NoStartTls | Failure::NotMail)))] => {
+            let next = match why {
+                Failure::NoStartTls => "Give it a certificate, and turn TLS on in its settings.",
+                _ => "Check the port. It can also refuse the address of this machine.",
+            };
+            let message = format!("{place} answers, but {}", reason(*why));
+            CiphoundError::new("no_answer", message, next)
+        }
         [(place, why)] if !matches!(why, Why::Failed(_)) => CiphoundError::new(
             "no_answer",
             format!(
@@ -212,6 +225,8 @@ pub fn reason(failure: Failure) -> &'static str {
         Failure::Cut => "the server cut the connection",
         Failure::Silence => "no answer in time",
         Failure::Endless => "its answer never ends",
+        Failure::NoStartTls => "it does not offer STARTTLS, so what it gets is not encrypted",
+        Failure::NotMail => "it does not answer as a server of mail",
     }
 }
 
@@ -220,7 +235,7 @@ fn place(host: &str, address: SocketAddr) -> Place {
         host: host.to_owned(),
         port: address.port(),
         address: Some(address.ip()),
-        line: 0,
+        ..Place::default()
     }
 }
 
@@ -251,8 +266,7 @@ fn ask_ssh(
         let place = Place {
             host: host.to_owned(),
             port,
-            address: None,
-            line: 0,
+            ..Place::default()
         };
         Port::Nothing(place, Why::Failed(Failure::Unreachable))
     })
@@ -519,6 +533,17 @@ fn ask_tls(
         told.answers.insert(Question::NoFiniteField, answer);
     }
 
+    for (address, told) in &mut told {
+        for (question, unsigned) in [
+            (Question::Tls11, Question::Tls11Unsigned),
+            (Question::Tls10, Question::Tls10Unsigned),
+        ] {
+            if let Some(tls::Answer::Stopped(_)) = told.answers.get(&question) {
+                told.answers.insert(question, ask(*address, unsigned));
+            }
+        }
+    }
+
     let mut port = read_tls(place(host, told[0].0), &told[0].1, &network.roots);
     if let Port::Seen(seen) = &mut port
         && let Some((other, answers)) = told.get(1)
@@ -628,6 +653,7 @@ fn no_answer(answer: &tls::Answer) -> String {
     match answer {
         A::Failed(why) | A::NotOpen(why) => reason(*why).to_owned(),
         A::Alert(alert) => format!("the server refused with the alert {alert}"),
+        A::Stopped(alert) => format!("the server began, then stopped with the alert {alert}"),
         A::Other(sent) => format!("the server sent {sent}"),
         _ => "the answer says nothing about it".to_owned(),
     }
@@ -682,7 +708,7 @@ fn read_tls(place: Place, told: &Told, roots: &[TrustAnchor<'_>]) -> Port {
     if reading.uses.is_empty() {
         let first = [Some(&told.visit), answers.get(&Q::Tls12)];
         let why = first.into_iter().flatten().find_map(|answer| match answer {
-            A::Alert(alert) => Some(Why::Refused(*alert)),
+            A::Alert(alert) | A::Stopped(alert) => Some(Why::Refused(*alert)),
             A::Other(said) => Some(Why::Sent(said.clone())),
             A::Failed(why) | A::NotOpen(why) => Some(Why::Failed(*why)),
             _ => None,
@@ -771,7 +797,9 @@ fn next(what: Subject) -> &'static str {
         Subject::Certificate | Subject::RsaSize | Subject::Ipv6 | Subject::Port => {
             "Run it again, from another place too."
         }
-        Subject::Tool | Subject::Others | Subject::File | Subject::Entry => "Run it again.",
+        Subject::Tool | Subject::Others | Subject::File | Subject::Named | Subject::Entry => {
+            "Run it again."
+        }
     }
 }
 

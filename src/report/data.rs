@@ -32,6 +32,7 @@
 //!   }],
 //!   "waits": [fix, ...],             without a rank
 //!   "dates": [{"day", "what", "more", "sources": [link]}],
+//!   "tests": {"files": 2, "ports": [port, ...]},  the files of tests: in no count, no fix, no date
 //!   "ports": [{
 //!     "where": "example.com:443", "service": "TLS", "greeting": null,
 //!     "answers_for": "Cloudflare",   who stands in front of the server
@@ -44,7 +45,8 @@
 //!       "state": "readable_later", "why": "...", "flaw": null,
 //!       "changes": [{"who", "when", "source", "read"}],
 //!       "source": "https://...", "read": "2026-12-29",
-//!       "certificate": {"name", "owner", "begins", "ends", "public", "root"}
+//!       "certificate": {"name", "owner", "issuer", "issuer_owner", "begins", "ends", "public",
+//!                       "root"}
 //!     }],
 //!     "not_read": [{"what", "where", "address", "reason", "next"}]
 //!   }]
@@ -118,6 +120,10 @@ pub fn to_dict(report: &Report, rules: &Rules) -> Value {
         "notes": notes.collect::<Vec<Value>>(),
         "profile": report.profile,
         "mismatches": mismatches.collect::<Vec<Value>>(),
+        "tests": {
+            "files": report.test_files,
+            "ports": report.tests.iter().map(|port| port_dict(port, rules)).collect::<Vec<Value>>(),
+        },
         "ports": report.ports.iter().map(|port| port_dict(port, rules)).collect::<Vec<Value>>(),
     })
 }
@@ -233,6 +239,8 @@ fn use_dict(answer: &Answer, rules: &Rules) -> Value {
         json!({
             "name": certificate.name,
             "owner": certificate.owner,
+            "issuer": certificate.issuer,
+            "issuer_owner": certificate.issuer_owner,
             "begins": certificate.begins.map(|day| day.to_string()),
             "ends": certificate.ends.map(|day| day.to_string()),
             "public": certificate.public,

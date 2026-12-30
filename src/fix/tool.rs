@@ -3,7 +3,7 @@
 use jiff::civil::date;
 
 use crate::model::{
-    Answer, Fix, Judged, Kind, Risk, Role, Service, Source, Standing, State, Steps,
+    Answer, Fix, Judged, Kind, Risk, Role, Service, Source, Standing, State, Steps, When,
 };
 use crate::report::words;
 use crate::rules::{Rules, software};
@@ -91,15 +91,28 @@ pub fn fixes(port: &Judged, rules: &Rules) -> Vec<Fix> {
     let first = port.answers.iter().find(|answer| {
         answer.found.role == Role::KeyExchange
             && answer.found.standing == Standing::Chosen
-            && answer.state == State::ReadableLater
+            && matches!(answer.state, State::ReadableLater | State::Stops)
     });
     let Some(first) = first else {
         return Vec::new();
     };
-    vec![match port.seen.service {
+    let mut fixed = match port.seen.service {
         Service::Ssh => ssh(port, first, rules),
         _ => tls(port, first),
-    }]
+    };
+    // All that it offers is refused from a day: that says more than what comes first.
+    if let Some(change) = first.changes.iter().min_by_key(|change| change.when) {
+        (fixed.state, fixed.when) = (State::Stops, Some(change.when));
+        fixed.source = Some(change.source.clone());
+        fixed.title = match change.when {
+            When::Day(_) => format!(
+                "{} refuses all that {} offers",
+                change.who, fixed.place.host
+            ),
+            When::NextRelease => format!("it refuses all that {} offers", fixed.place.host),
+        };
+    }
+    vec![fixed]
 }
 
 fn source(url: &str) -> Option<Source> {

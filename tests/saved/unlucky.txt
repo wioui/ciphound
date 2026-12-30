@@ -11,7 +11,7 @@ $ ciphound unlucky.example
      Check    ciphound unlucky.example
 
   Uses          TLS 1.3 with X25519MLKEM768
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of versions.example ends
 
   Everything: --all. Rules of 29 December 2026
 

@@ -118,6 +118,12 @@ fn component(bom_ref: &str, answers: &[&Answer], rules: &Rules, version: &str) -
     let mut property = |name: &str, value: &str| {
         properties.push(json!({"name": format!("ciphound:{name}"), "value": value}));
     };
+    // The names that `look::bom` reads again: the same certificate has the same answer.
+    if let Some(certificate) = certificate {
+        property("role", found.role.word());
+        property("public", &certificate.public.to_string());
+        property("root", &certificate.is_root.to_string());
+    }
     property("state", worst.state.key());
     property("standing", found.standing.word());
     if !worst.why.is_empty() {
@@ -152,9 +158,13 @@ fn component(bom_ref: &str, answers: &[&Answer], rules: &Rules, version: &str) -
             let mut put = |key: &str, value: String| {
                 details.insert(key.to_owned(), json!(value));
             };
-            put("subjectName", certificate.name.clone());
-            if !certificate.owner.is_empty() {
-                put("issuerName", certificate.owner.clone());
+            put(
+                "subjectName",
+                full_name(&certificate.name, &certificate.owner),
+            );
+            if !certificate.issuer.is_empty() {
+                let issuer = full_name(&certificate.issuer, &certificate.issuer_owner);
+                put("issuerName", issuer);
             }
             if let Some(day) = certificate.begins {
                 put("notValidBefore", format!("{day}T00:00:00Z"));
@@ -195,6 +205,15 @@ fn component(bom_ref: &str, answers: &[&Answer], rules: &Rules, version: &str) -
     component.insert("evidence".to_owned(), evidence);
     component.insert("properties".to_owned(), json!(properties));
     Some(Value::Object(component))
+}
+
+/// "CN=WE1, O=Google Trust Services". A comma would start another part.
+fn full_name(name: &str, owner: &str) -> String {
+    let plain = |text: &str| text.replace([',', '/', '='], " ");
+    match owner {
+        "" => format!("CN={}", plain(name)),
+        owner => format!("CN={}, O={}", plain(name), plain(owner)),
+    }
 }
 
 fn protocol(name: &str) -> Value {
@@ -302,12 +321,10 @@ pub mod tests {
         };
         let certificate = Certificate {
             name: "example.com".to_owned(),
-            owner: "Test CA".to_owned(),
+            issuer: "Test CA".to_owned(),
             begins: Some(day),
             ends: Some(jiff::civil::date(2027, 3, 1)),
-            public: false,
-            is_root: false,
-            has_wrong_name: false,
+            ..Certificate::default()
         };
         let answer = |algorithm: &str, role, certificate| Answer {
             found: Use {
@@ -344,14 +361,10 @@ pub mod tests {
         Report {
             target: "example.com".to_owned(),
             title: "example.com".to_owned(),
-            notes: Vec::new(),
             day,
             rules: day,
             ports: vec![Judged { seen, answers }],
-            fixes: Vec::new(),
-            events: Vec::new(),
-            profile: None,
-            mismatches: Vec::new(),
+            ..Report::default()
         }
     }
 

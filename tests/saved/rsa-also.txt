@@ -6,14 +6,14 @@ $ ciphound rsa-also.example
      RSA-2048
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
+              ssl_ciphers line and each ssl_dhparam line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
      Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound rsa-also.example
 
   Uses          TLS 1.3 with X25519MLKEM768
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of rsa-also.example ends
 
   Everything: --all. Rules of 29 December 2026
 

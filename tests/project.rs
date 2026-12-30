@@ -140,6 +140,15 @@ fn the_lock_fails_for_a_new_use_and_not_for_a_moved_line() {
     let report = report_of(PROJECT, &rules);
     let text = lock::write(&report, "");
     assert_eq!(check("project.lock", &text), None);
+    assert_eq!(lock::write(&report, &text), text);
+    // What could not be read fails until a person says why it is accepted, and until when.
+    let doubts = lock::check(&report, &text, TODAY);
+    assert_eq!(doubts.len(), 1, "{doubts:?}");
+    assert!(doubts[0].contains("app/tokens.py:6"), "{doubts:?}");
+    let text = text.replace(
+        "file = \"app/tokens.py\"\naccepted = \"\"\n",
+        "file = \"app/tokens.py\"\naccepted = \"It is SHA-256\"\nuntil = 2027-12-31\n",
+    );
     assert_eq!(lock::check(&report, &text, TODAY), [] as [String; 0]);
     // Written again, it is the same text, and what a person added stays.
     let accepted = text.replacen(

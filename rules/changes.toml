@@ -5,7 +5,15 @@
 # "only" says who is concerned:
 #   public        a chain that leads to an authority of the public web
 #   public root   only the last one of such a chain
-#   ssh client    what the "ssh" of OpenSSH offers by default
+#   ssh client    the "ssh" of OpenSSH refuses it: a server that has nothing else
+#   ssh server    the "sshd" of OpenSSH refuses it: a client that has nothing else
+#   github.com    this server refuses it: a client that has nothing else for it
+#
+# "mail" is for who reads mail with the same list of authorities. The others are browsers, and no browser
+# opens a server of mail. Apple says "applications (such as Safari and Mail) use a common store", and "for
+# every Trust Purpose".
+#
+# "written" is about the names of the protocol: one, or a list.
 
 [[change]]
 who = "Windows"
@@ -38,7 +46,7 @@ read = 2026-12-29
 [[change]]
 who = "Apple"
 when = 2027-03-15
-stops = { algorithm = "P-256", role = "authority", only = "public" }
+stops = { algorithm = "P-256", role = "authority", only = "public", mail = true }
 source = "https://github.com/apple/apple-root-program/blob/main/policy.md"
 read = 2026-12-29
 
@@ -47,7 +55,39 @@ who = "OpenSSH"
 when = "next release"
 stops = { written = "diffie-hellman-*", role = "key exchange", only = "ssh client" }
 source = "https://www.openssh.org/releasenotes.html"
-read = 2026-12-29
+read = 2026-12-30
+
+# "disable by default elliptic curve Diffie-Hellman for prime fields <384 bits in the server". The old
+# Diffie-Hellman is already off there.
+[[change]]
+who = "OpenSSH"
+when = "next release"
+stops = { written = ["curve25519-*", "ecdh-sha2-nistp256", "diffie-hellman-*"], role = "key exchange", only = "ssh server" }
+source = "https://www.openssh.org/txt/release-10.7"
+read = 2026-12-30
+
+[[change]]
+who = "GitHub"
+when = 2027-01-13
+stops = { written = "diffie-hellman-group-exchange-sha256", role = "key exchange", only = "github.com" }
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-30
+
+[[change]]
+who = "GitHub"
+when = 2027-01-13
+stops = { written = ["ssh-rsa", "ssh-rsa-cert-v01@openssh.com"], role = "signature", only = "github.com" }
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-30
+
+# The day from which no authority signs a new certificate with a key. The one that a site has goes on
+# until its refusal, but its renewal does not.
+[[signing]]
+who = "Apple"
+from = 2027-01-15
+algorithm = "P-256"
+source = "https://github.com/apple/apple-root-program/blob/main/policy.md#171-ecdsa-p-256-keys-in-ca-certificates"
+read = 2026-12-30
 
 # How long a new certificate of the public web can last, for the ones that are signed from this day.
 # Ballot SC-081v3 of the CA/Browser Forum decided it. Its page does not write the days: the rules do.

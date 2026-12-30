@@ -1,0 +1,23 @@
+$ ciphound good.example old.example nothing.example p256-short.example cuts-new.example p256.example git.cloud.example
+
+  7 places                                    5 to change, 1 without an answer
+
+  old.example         weak today: TLS 1.0 and TLS 1.1 are still accepted
+                      +4 more changes, 1 not read
+  p256-short.example  stops on 15 March 2027
+                      15 Mar 2027: Chrome, Edge, Firefox and Apple refuse a
+                      site with a P-256 authority
+  p256.example        stops on 15 March 2027: Chrome, Edge, Firefox and Apple
+                      refuse the P-256 key of its authority IT1
+  git.cloud.example   stops with the next OpenSSH: SSH only has the old
+                      Diffie-Hellman, and the next ssh turns it off
+                      waits for Microsoft
+  cuts-new.example    readable later: TLS uses X25519, and not post-quantum
+                      1 not read
+  nothing.example     nothing.example does not answer. port 443: nothing
+                      listens there, port 22: nothing listens there
+  good.example        nothing to change
+                      26 Feb 2027: The certificate of good.example ends
+
+  More: ciphound old.example. Rules of 29 December 2026
+

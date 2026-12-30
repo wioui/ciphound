@@ -4,6 +4,7 @@
 
 mod go;
 mod javascript;
+mod libraries;
 mod python;
 mod words;
 
@@ -27,17 +28,21 @@ pub fn is_code(path: &Path) -> bool {
     let ending = path.extension().and_then(|ending| ending.to_str());
     matches!(
         ending,
-        Some("py" | "js" | "mjs" | "cjs" | "jsx" | "ts" | "tsx" | "go")
+        Some("py" | "pyw" | "js" | "mjs" | "cjs" | "jsx" | "ts" | "mts" | "cts" | "tsx" | "go")
     )
 }
 
 /// What a file of code uses, or None when it shows nothing. `name` is its path, as it is shown.
 pub fn read(name: &str, text: &str) -> Option<Seen> {
-    let ending = Path::new(name).extension()?.to_str()?;
+    read_as(name, Path::new(name).extension()?.to_str()?, text)
+}
+
+/// The same, for a script whose name does not say its language.
+pub fn read_as(name: &str, ending: &str, text: &str) -> Option<Seen> {
     let (program, language) = match ending {
-        "py" => ("python", SupportLang::Python),
+        "py" | "pyw" => ("python", SupportLang::Python),
         "js" | "mjs" | "cjs" | "jsx" => ("javascript", SupportLang::JavaScript),
-        "ts" => ("typescript", SupportLang::TypeScript),
+        "ts" | "mts" | "cts" => ("typescript", SupportLang::TypeScript),
         "tsx" => ("typescript", SupportLang::Tsx),
         "go" => ("go", SupportLang::Go),
         _ => return None,
@@ -46,6 +51,7 @@ pub fn read(name: &str, text: &str) -> Option<Seen> {
         name,
         uses: Vec::new(),
         not_read: Vec::new(),
+        imports: Vec::new(),
         // A word such as "minVersion" is about TLS only in a file that talks of it.
         is_about_tls: ["tls", "https", "ssl"]
             .iter()
@@ -71,6 +77,7 @@ pub fn read(name: &str, text: &str) -> Option<Seen> {
             }
         }
     }
+    file.tell_imports();
     if file.uses.is_empty() && file.not_read.is_empty() {
         return None;
     }
@@ -93,6 +100,8 @@ struct File<'a> {
     name: &'a str,
     uses: Vec<Use>,
     not_read: Vec<NotRead>,
+    /// What is imported: told at the end, when no call shows it.
+    imports: Vec<Use>,
     is_about_tls: bool,
 }
 
@@ -126,8 +135,49 @@ impl File<'_> {
         });
     }
 
+    /// The import of something weak: `import "crypto/rc4"`, `from Crypto.Cipher import ARC4`.
+    fn import(&mut self, node: &Node, (algorithm, role): (&'static str, Role), written: &str) {
+        if self.imports.len() < MOST {
+            self.imports.push(Use {
+                algorithm: algorithm.to_owned(),
+                written: crate::clean::text(written, 120),
+                role,
+                place: Place::file(self.name, line(node)),
+                standing: Standing::Written,
+                certificate: None,
+            });
+        }
+    }
+
+    fn tell_imports(&mut self) {
+        for import in std::mem::take(&mut self.imports) {
+            // "crypto/des" of Go is for DES and for 3DES.
+            let is_shown = |old: &Use| {
+                old.role == import.role
+                    && (old.algorithm == import.algorithm
+                        || old.algorithm == "3DES" && import.algorithm == "DES")
+            };
+            if !self.uses.iter().any(is_shown) {
+                self.uses.push(import);
+            }
+        }
+        self.uses.sort_by_key(|found| found.place.line);
+    }
+
     /// A doubt is never shown as fine.
     fn doubt(&mut self, node: &Node) {
+        let next = "Read this line: ciphound cannot follow a variable.";
+        self.doubt_of(node, "the value is not on this line".to_owned(), next);
+    }
+
+    /// An old version, or a check that is off, that a list, a table, a variable or another function
+    /// holds: nothing here shows what is done with it.
+    fn named(&mut self, node: &Node, what: &str) {
+        let reason = format!("{what} is named there, and nothing shows if it is used");
+        self.doubt_of(node, reason, "Look for what gets this value.");
+    }
+
+    fn doubt_of(&mut self, node: &Node, reason: String, next: &str) {
         let place = Place::file(self.name, line(node));
         if self.not_read.iter().any(|old| old.place == place) {
             return;
@@ -135,9 +185,30 @@ impl File<'_> {
         self.not_read.push(NotRead {
             place,
             what: Subject::File,
-            reason: "the value is not on this line".to_owned(),
-            next: "Read this line: ciphound cannot follow a variable.".to_owned(),
+            reason,
+            next: next.to_owned(),
         });
+    }
+
+    /// A hash by its name: "md5" in `hashlib.new("md5")` and in `createHash('md5')`.
+    fn hash(&mut self, node: &Node, name: &str, written: &str) {
+        let lower = name.to_ascii_lowercase();
+        let is_fine = [
+            "sha2", "sha3", "sha5", "sha-2", "sha-3", "sha-5", "blake", "shake",
+        ]
+        .iter()
+        .any(|start| lower.starts_with(start));
+        match libraries::weak(name.trim_start_matches("RSA-")) {
+            Some((algorithm, role)) => self.add(node, algorithm, role, written),
+            None if is_fine => {}
+            None => self.unknown(node, name),
+        }
+    }
+
+    fn unknown(&mut self, node: &Node, name: &str) {
+        let name = crate::clean::text(name, 40);
+        let reason = format!("ciphound does not know the name \"{name}\"");
+        self.doubt_of(node, reason, "Look for what it does.");
     }
 
     /// The first post-quantum group is what a visitor who can do everything gets.
@@ -217,6 +288,29 @@ fn number(node: &Node) -> Option<u32> {
     node.text().replace('_', "").parse().ok()
 }
 
+/// A function that only shows or compares what it gets: `assertEqual`, `log.Printf`.
+fn only_shows(function: &str) -> bool {
+    let name = last(function).to_ascii_lowercase();
+    let starts = [
+        "assert", "print", "log", "debug", "info", "warn", "error", "format", "sprint",
+    ];
+    let is_of_test = [
+        "assert.", "require.", "t.", "log.", "slog.", "logger.", "logging.", "fmt.",
+    ];
+    starts.iter().any(|start| name.starts_with(start))
+        || is_of_test.iter().any(|start| function.starts_with(start))
+        || [
+            "str",
+            "repr",
+            "int",
+            "isinstance",
+            "getattr",
+            "hasattr",
+            "expect",
+        ]
+        .contains(&&*name)
+}
+
 /// "ssl.TLSVersion.TLSv1" gives "TLSv1".
 fn last(text: &str) -> &str {
     text.rsplit('.').next().unwrap_or(text)
@@ -259,6 +353,225 @@ mod tests {
         }
     }
 
+    /// The algorithms that are weak, and how many lines are in doubt.
+    fn told(name: &str, text: &str) -> (Vec<String>, usize) {
+        let doubts = read(name, text).map_or(0, |seen| seen.not_read.len());
+        let weak = states(name, text).into_iter();
+        let weak = weak.filter(|(_, state)| *state == State::Weak);
+        (weak.map(|(name, _)| name).collect(), doubts)
+    }
+
+    /// The same setting, as people write it. None of them is silent.
+    #[test]
+    fn an_old_version_is_told_wherever_it_is_written() {
+        for (name, text, weak, doubts) in [
+            (
+                "a.py",
+                "import ssl\nc = ssl.SSLContext(ssl.PROTOCOL_TLSv1)\n",
+                1,
+                0,
+            ),
+            (
+                "a.py",
+                "import ssl\nc = ssl.SSLContext(\n  ssl.PROTOCOL_TLSv1)\n",
+                1,
+                0,
+            ),
+            ("a.py", "import ssl\nV = ssl.PROTOCOL_TLSv1\n", 1, 0),
+            (
+                "a.py",
+                "from ssl import PROTOCOL_TLSv1\nf(v=PROTOCOL_TLSv1)\n",
+                1,
+                0,
+            ),
+            (
+                "a.py",
+                "import ssl\ndef f(v=ssl.PROTOCOL_TLSv1):\n  pass\n",
+                1,
+                0,
+            ),
+            (
+                "a.py",
+                "import ssl\ndef f(v: int = ssl.PROTOCOL_TLSv1):\n  pass\n",
+                1,
+                0,
+            ),
+            ("a.py", "import ssl\nO = {'v': ssl.PROTOCOL_TLSv1}\n", 0, 1),
+            ("a.py", "import ssl\nO = [ssl.TLSVersion.TLSv1]\n", 0, 1),
+            (
+                "a.py",
+                "import ssl\ndef f():\n  return ssl.PROTOCOL_TLSv1\n",
+                0,
+                1,
+            ),
+            (
+                "a.py",
+                "import ssl\nv = ssl.PROTOCOL_TLSv1 if old else ssl.PROTOCOL_TLS\n",
+                0,
+                1,
+            ),
+            ("a.py", "import ssl\nmake(ssl.PROTOCOL_TLSv1)\n", 0, 1),
+            ("a.py", "import ssl\nc.options &= ~ssl.OP_NO_TLSv1\n", 0, 1),
+            ("a.py", "import ssl\nc.options |= ssl.OP_NO_TLSv1\n", 0, 0),
+            (
+                "a.py",
+                "import ssl\nif v == ssl.PROTOCOL_TLSv1:\n  pass\n",
+                0,
+                0,
+            ),
+            ("a.py", "import ssl\nprint(ssl.PROTOCOL_TLSv1)\n", 0, 0),
+            (
+                "a.py",
+                "import ssl\nN = {ssl.PROTOCOL_TLSv1: 'old'}\n",
+                0,
+                0,
+            ),
+            ("a.js", "tls.connect({ minVersion: 'TLSv1' });\n", 1, 0),
+            ("a.js", "tls.DEFAULT_MIN_VERSION = 'TLSv1';\n", 1, 0),
+            (
+                "a.js",
+                "tls.connect({ secureProtocol: 'TLSv1_client_method' });\n",
+                1,
+                0,
+            ),
+            (
+                "a.js",
+                "tls.connect({ secureProtocol: 'TLS_method' });\n",
+                0,
+                0,
+            ),
+            ("a.js", "tls.connect({ minVersion: 'TLS1' });\n", 0, 1),
+            ("a.js", "tls.connect({ minVersion: OLD });\n", 0, 1),
+            ("a.js", "const app = { minVersion: '4.2' };\n", 0, 0),
+            (
+                "a.go",
+                "package a\nvar c = tls.Config{MinVersion: tls.VersionTLS10}\n",
+                1,
+                0,
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() { c.MinVersion = tls.VersionTLS10 }\n",
+                1,
+                0,
+            ),
+            ("a.go", "package a\nvar v uint16 = tls.VersionTLS10\n", 0, 1),
+            ("a.go", "package a\nconst v = tls.VersionTLS10\n", 0, 1),
+            (
+                "a.go",
+                "package a\nfunc f() { v := tls.VersionTLS10; g(v) }\n",
+                0,
+                1,
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() uint16 { return tls.VersionTLS10 }\n",
+                0,
+                1,
+            ),
+            (
+                "a.go",
+                "package a\nvar t = map[string]uint16{\"1.0\": tls.VersionTLS10}\n",
+                0,
+                1,
+            ),
+            (
+                "a.go",
+                "package a\nvar t = []uint16{tls.VersionTLS10}\n",
+                0,
+                1,
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() { set(tls.VersionTLS10) }\n",
+                0,
+                1,
+            ),
+            (
+                "a.go",
+                "package a\nvar t = map[uint16]string{tls.VersionTLS10: \"1.0\"}\n",
+                0,
+                0,
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() bool { return v < tls.VersionTLS10 }\n",
+                0,
+                0,
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() { switch v { case tls.VersionTLS10: g() } }\n",
+                0,
+                0,
+            ),
+            (
+                "a.go",
+                "package a\nfunc f() { fmt.Println(tls.VersionTLS10) }\n",
+                0,
+                0,
+            ),
+        ] {
+            let (found, unsure) = told(name, text);
+            let expected = vec!["TLS 1.0".to_owned(); weak];
+            assert_eq!((found, unsure), (expected, doubts), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_check_that_is_off_is_told_wherever_it_is_written() {
+        for (name, text, weak, doubts) in [
+            ("a.py", "requests.get(u, verify=False)\n", 1, 0),
+            ("a.py", "requests.get(u, verify=V)\n", 0, 1),
+            ("a.py", "requests.get(u, verify=not DEV)\n", 0, 1),
+            ("a.py", "requests.get(u, verify=config['check'])\n", 0, 1),
+            ("a.py", "requests.get(u, verify='/etc/ca.pem')\n", 0, 0),
+            ("a.py", "requests.get(u, verify=certifi.where())\n", 0, 0),
+            ("a.py", "requests.get(u, verify=True)\n", 0, 0),
+            ("a.py", "Elasticsearch(u, verify_certs=False)\n", 1, 0),
+            ("a.py", "aiohttp.TCPConnector(verify_ssl=False)\n", 1, 0),
+            ("a.py", "aiohttp.TCPConnector(ssl=False)\n", 1, 0),
+            ("a.py", "connect(ssl=False)\n", 0, 0),
+            ("a.py", "urllib3.PoolManager(cert_reqs='CERT_NONE')\n", 1, 0),
+            ("a.py", "O = {'cert_reqs': ssl.CERT_NONE}\n", 0, 1),
+            ("a.py", "ssl.x()\nc.check_hostname = STRICT\n", 0, 1),
+            (
+                "a.js",
+                "https.request({ rejectUnauthorized: false });\n",
+                1,
+                0,
+            ),
+            (
+                "a.js",
+                "https.request({ rejectUnauthorized: !isDev });\n",
+                0,
+                1,
+            ),
+            (
+                "a.js",
+                "https.request({ rejectUnauthorized: true });\n",
+                0,
+                0,
+            ),
+            ("a.js", "request({ strictSSL: false });\n", 1, 0),
+            (
+                "a.go",
+                "package a\nvar c = tls.Config{InsecureSkipVerify: true}\n",
+                1,
+                0,
+            ),
+            (
+                "a.go",
+                "package a\nvar c = tls.Config{InsecureSkipVerify: dev}\n",
+                0,
+                1,
+            ),
+        ] {
+            let (found, unsure) = told(name, text);
+            assert_eq!((found.len(), unsure), (weak, doubts), "{text}");
+        }
+    }
+
     #[test]
     fn a_hash_is_listed_and_a_check_that_is_off_is_weak() {
         let found = states("a.py", "hashlib.md5(key)\nrequests.get(u, verify=False)\n");
@@ -266,6 +579,102 @@ mod tests {
         assert_eq!(found[0].0, "MD5");
         assert_ne!(found[0].1, State::Weak);
         assert_eq!(found[1], ("anonymous".to_owned(), State::Weak));
+    }
+
+    #[test]
+    fn an_import_is_a_use() {
+        use State::{CantTell, Weak};
+        for (name, text, expected) in [
+            // The import of the review, and other ways to write the same.
+            (
+                "a.go",
+                "package a\nimport \"crypto/rc4\"\n",
+                vec![("RC4", Weak)],
+            ),
+            (
+                "a.go",
+                "package a\nimport (\n\"fmt\"\nd \"crypto/des\"\n_ \"golang.org/x/crypto/md4\"\n)\n",
+                vec![("DES", Weak), ("MD4", Weak)],
+            ),
+            (
+                "a.go",
+                "package a\nimport \"crypto/des\"\nfunc f() { des.NewTripleDESCipher(k) }\n",
+                vec![("3DES", Weak)],
+            ),
+            (
+                "a.go",
+                "package a\nimport \"crypto/sha1\"\nfunc f() { hmac.New(sha1.New, k) }\n",
+                vec![("SHA-1", CantTell)],
+            ),
+            (
+                "a.py",
+                "from Crypto.Cipher import ARC4, DES3 as D\n",
+                vec![("RC4", Weak), ("3DES", Weak)],
+            ),
+            (
+                "a.py",
+                "from Crypto.Cipher import ARC4\nc = ARC4.new(k)\n",
+                vec![("RC4", Weak)],
+            ),
+            (
+                "a.py",
+                "import Cryptodome.Cipher.DES\nfrom hashlib import md5\n",
+                vec![("DES", Weak), ("MD5", CantTell)],
+            ),
+            (
+                "a.py",
+                "from cryptography.hazmat.primitives.ciphers import algorithms, Cipher\n\
+                 c = Cipher(algorithms.TripleDES(k), None)\nh = hashes.SHA1()\n",
+                vec![("3DES", Weak), ("SHA-1", CantTell)],
+            ),
+            (
+                "a.js",
+                "const md5 = require('md5');\nimport { RC4 } from 'crypto-js';\n",
+                vec![("MD5", CantTell), ("RC4", Weak)],
+            ),
+            (
+                "a.ts",
+                "import CryptoJS from 'crypto-js';\nCryptoJS.TripleDES.encrypt(m, k);\n",
+                vec![("3DES", Weak)],
+            ),
+            (
+                "a.js",
+                "crypto.createCipheriv('bf-cbc', k, iv)\n",
+                vec![("Blowfish", Weak)],
+            ),
+        ] {
+            let expected: Vec<(String, State)> = expected
+                .into_iter()
+                .map(|(name, state)| (name.to_owned(), state))
+                .collect();
+            assert_eq!(states(name, text), expected, "{text}");
+        }
+        for (name, text) in [
+            ("a.go", "package a\nimport \"crypto/sha256\"\n"),
+            (
+                "a.go",
+                "package a\nimport \"example.com/us/des\"\nvar a = des.Us\n",
+            ),
+            ("a.py", "from .models import DES, MD5\nimport design\n"),
+            (
+                "a.js",
+                "import md5 from './md5';\nimport { sha256 } from 'crypto-js';\n",
+            ),
+        ] {
+            assert_eq!(states(name, text), [], "{text}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_nobody_knows_is_a_doubt() {
+        for (name, text) in [
+            ("a.js", "crypto.createCipheriv('gost89', k, iv)\n"),
+            ("a.js", "crypto.createHash('whirlpool')\n"),
+            ("a.py", "hashlib.new('whirlpool')\n"),
+        ] {
+            let seen = read(name, text).expect("seen");
+            assert!(seen.not_read[0].reason.contains("does not know"), "{text}");
+        }
     }
 
     #[test]

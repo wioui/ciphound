@@ -6,6 +6,7 @@ pub mod certificate;
 pub mod code;
 pub mod files;
 pub mod machine;
+pub mod mail;
 pub mod names;
 pub mod server;
 pub mod ssh;
@@ -29,7 +30,7 @@ pub fn look(word: Option<&str>, network: &Network) -> Result<Found> {
     };
     let path = Path::new(word);
     if path.is_dir() {
-        return files::look(path);
+        return files::look(path, &network.roots);
     }
     if path.is_file() {
         let size = path.metadata().map_or(0, |found| found.len());
@@ -40,7 +41,7 @@ pub fn look(word: Option<&str>, network: &Network) -> Result<Found> {
         let text = std::fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
         return match text {
             Ok(text) if bom::is_bom(&text) => bom::read(word, &text),
-            _ => files::look(path),
+            _ => files::look(path, &network.roots),
         };
     }
     let target = Target::parse(word)?;
@@ -48,6 +49,6 @@ pub fn look(word: Option<&str>, network: &Network) -> Result<Found> {
     Ok(Found {
         title: target.to_string(),
         seen,
-        notes: Vec::new(),
+        ..Found::default()
     })
 }

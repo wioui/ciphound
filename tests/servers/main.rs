@@ -5,10 +5,12 @@
 mod damaged;
 mod fixes;
 mod lab;
+mod mail;
 mod play;
 mod products;
 mod questions;
 mod record;
+mod same;
 mod saved;
 
 use std::sync::LazyLock;

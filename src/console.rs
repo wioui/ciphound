@@ -31,10 +31,11 @@ impl Console {
         }
     }
 
+    /// The log of a job and a file have no end of the screen: nothing has to be left out there.
     pub fn height(&self) -> usize {
         match self.live {
             true => size("LINES", 0).unwrap_or(24),
-            false => 24,
+            false => usize::MAX,
         }
     }
 

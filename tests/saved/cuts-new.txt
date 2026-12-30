@@ -11,7 +11,7 @@ $ ciphound cuts-new.example
      Check    ciphound cuts-new.example
 
   Uses          TLS 1.3 with X25519
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of classic.example ends
 
   Can't tell    if it accepts post-quantum when nothing else is offered: the
                 server cut the connection
@@ -40,14 +40,14 @@ $ ciphound cuts-new.example --all
      Why      https://www.rfc-editor.org/rfc/rfc10024.html#section-6
 
   Uses          TLS 1.3 with X25519
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of classic.example ends
 
   cuts-new.example:443, TLS
   readable later  key exchange: X25519 (chosen)
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         signature: RSA-2048 of classic.example
+  change one day  signature: RSA-2048 of classic.example
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
                   authority: RSA-2048 of IT1, RSA-4096 of Invented Root R1

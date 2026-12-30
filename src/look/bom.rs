@@ -27,6 +27,17 @@ pub fn is_bom(text: &str) -> bool {
         && text.contains("CycloneDX")
 }
 
+/// True for the CBOM that ciphound wrote about the folder that it is in: `ciphound . --cbom`.
+pub fn is_of_folder(text: &str) -> bool {
+    let Ok(document) = serde_json::from_str::<Value>(text) else {
+        return false;
+    };
+    let about = &document["metadata"];
+    let tool = &about["tools"]["components"][0]["name"];
+    let name = about["component"]["name"].as_str().unwrap_or_default();
+    tool == "ciphound" && [".", "./"].contains(&name)
+}
+
 /// Each entry becomes a use, or a doubt. `name` is the path of the file, as it is shown.
 pub fn read(name: &str, text: &str) -> Result<Found> {
     let not_read = |why: &str| {
@@ -66,6 +77,15 @@ pub fn read(name: &str, text: &str) -> Result<Found> {
             doubts.push(doubt(reason, "Look at this entry of the CBOM."));
         } else {
             named += 1;
+            if has_unknown_authority(&found, entry) {
+                let called = clean::text(entry["name"].as_str().unwrap_or(""), 60);
+                let reason =
+                    format!("the CBOM does not say if a public authority signed \"{called}\"");
+                doubts.push(doubt(
+                    reason,
+                    "Ask the site, or give the file of its chain.",
+                ));
+            }
             uses.extend(found);
         }
     }
@@ -100,6 +120,7 @@ pub fn read(name: &str, text: &str) -> Result<Found> {
             not_read: doubts,
         }],
         notes: vec![("Read".to_owned(), read)],
+        ..Found::default()
     })
 }
 
@@ -193,22 +214,29 @@ fn read_entry(rules: &Rules, file: &str, entry: &Value, refs: &BTreeMap<&str, &V
             });
             let text = |key: &str| clean::text(details[key].as_str().unwrap_or(""), 120);
             let day = |key: &str| details[key].as_str()?.get(..10)?.parse::<Date>().ok();
+            let (subject, issuer) = (text("subjectName"), text("issuerName"));
             let certificate = Certificate {
-                name: Some(text("subjectName"))
+                name: Some(part_of(&subject, "CN"))
                     .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| written.clone()),
-                owner: text("issuerName"),
+                owner: part_of(&subject, "O"),
+                issuer: part_of(&issuer, "CN"),
+                issuer_owner: part_of(&issuer, "O"),
                 begins: day("notValidBefore"),
                 ends: day("notValidAfter"),
-                public: false,
-                is_root: false,
+                public: said(entry, PUBLIC).as_deref() == Some("true"),
+                is_root: said(entry, ROOT).as_deref() == Some("true"),
                 has_wrong_name: false,
+            };
+            let role = match said(entry, ROLE).as_deref() {
+                Some("authority") => Role::Authority,
+                _ => Role::Signature,
             };
             found
                 .into_iter()
                 .map(|(algorithm, _)| Use {
                     certificate: Some(certificate.clone()),
-                    ..make(algorithm, &written, Role::Signature)
+                    ..make(algorithm, &written, role)
                 })
                 .collect()
         }
@@ -236,6 +264,42 @@ fn read_entry(rules: &Rules, file: &str, entry: &Value, refs: &BTreeMap<&str, &V
         }
         _ => Vec::new(),
     }
+}
+
+/// What only a CBOM of ciphound says of a certificate. The standard has no field for it.
+pub const ROLE: &str = "ciphound:role";
+pub const PUBLIC: &str = "ciphound:public";
+pub const ROOT: &str = "ciphound:root";
+
+fn said(entry: &Value, name: &str) -> Option<String> {
+    let mut properties = entry["properties"].as_array()?.iter();
+    let property = properties.find(|property| property["name"] == name)?;
+    property["value"].as_str().map(str::to_owned)
+}
+
+/// "WE1" for CN in "CN=WE1, O=Google Trust Services, C=US". A name without parts is the whole name.
+fn part_of(name: &str, part: &str) -> String {
+    let start = format!("{part}=");
+    let mut parts = name.split([',', '/']).map(str::trim);
+    let found = parts.find_map(|it| it.strip_prefix(&start));
+    match found {
+        Some(found) => found.trim_matches('"').to_owned(),
+        None if part == "CN" && !name.contains('=') => name.to_owned(),
+        None => String::new(),
+    }
+}
+
+/// A certificate that somebody signed with an elliptic curve, and nothing says whose: browsers refuse
+/// the public authorities with a P-256 key from a day.
+fn has_unknown_authority(uses: &[Use], entry: &Value) -> bool {
+    entry["cryptoProperties"]["assetType"] == "certificate"
+        && said(entry, PUBLIC).is_none()
+        && uses.iter().any(|found| {
+            ["EC", "P-256"]
+                .iter()
+                .any(|name| found.algorithm.starts_with(name))
+                || found.written.to_ascii_uppercase().contains("ECDSA")
+        })
 }
 
 /// The component that a reference leads to: the old field, or the list of 1.7.
@@ -331,6 +395,31 @@ mod tests {
             found.notes[0].1,
             "3 entries of a CBOM: 2 uses, 1 can't tell"
         );
+    }
+
+    /// The CBOM of another tool does not say if browsers know the authority: P-256 there can stop.
+    #[test]
+    fn the_authority_of_an_elliptic_curve_can_be_in_doubt() {
+        let doubts = |key: &str, signature: &str, more: &str| {
+            let text = r#"{"bomFormat":"CycloneDX","components":[
+                {"type":"cryptographic-asset","name":"KEY","bom-ref":"key","cryptoProperties":
+                    {"assetType":"algorithm","algorithmProperties":{"primitive":"signature"}}},
+                {"type":"cryptographic-asset","name":"SIGNATURE","bom-ref":"by","cryptoProperties":
+                    {"assetType":"algorithm","algorithmProperties":{"primitive":"signature"}}},
+                {"type":"cryptographic-asset","name":"a.example",MORE"cryptoProperties":
+                    {"assetType":"certificate","certificateProperties":{
+                        "subjectName":"CN=a.example","subjectPublicKeyRef":"key",
+                        "signatureAlgorithmRef":"by"}}}
+            ]}"#;
+            let text = text.replace("KEY", key).replace("SIGNATURE", signature);
+            let found = read("a.json", &text.replace("MORE", more)).expect("a CBOM");
+            found.seen[0].not_read.len()
+        };
+        let ours = r#""properties":[{"name":"ciphound:public","value":"true"}],"#;
+        assert_eq!(doubts("RSA-2048", "SHA256withECDSA", ""), 1);
+        assert_eq!(doubts("RSA-2048", "ECDSA-secp256r1-SHA-256", ""), 1);
+        assert_eq!(doubts("RSA-2048", "SHA256withECDSA", ours), 0);
+        assert_eq!(doubts("RSA-2048", "SHA256withRSA", ""), 0);
     }
 
     #[test]

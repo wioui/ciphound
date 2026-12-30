@@ -7,6 +7,8 @@ use std::net::IpAddr;
 
 use jiff::civil::Date;
 
+use crate::look::mail;
+
 /// One use of cryptography, as it was seen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Use {
@@ -89,9 +91,20 @@ pub struct Place {
     pub address: Option<IpAddr>,
     /// The line of the file, from 1. 0 when it is about the whole file, or not a file.
     pub line: usize,
+    /// In the settings of a client, the servers that the line is for: "github.com". Empty for all.
+    pub visits: String,
 }
 
 impl Place {
+    /// The port, when a server of mail is there. A CBOM writes it in the name: "mail.example:993".
+    pub fn mail_port(&self) -> Option<u16> {
+        let port = match self.port {
+            0 => self.host.rsplit_once(':')?.1.parse().ok()?,
+            port => port,
+        };
+        mail::is_mail(port).then_some(port)
+    }
+
     /// A tool, a file, or a line of a file.
     pub fn file(path: &str, line: usize) -> Self {
         Self {
@@ -119,12 +132,15 @@ impl fmt::Display for Place {
 }
 
 /// What a person needs to know about a certificate.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Certificate {
     /// "WE1", "www.example.com".
     pub name: String,
     /// "Google Trust Services", or nothing.
     pub owner: String,
+    /// The name of the authority that signed it, and its owner: "WE1", "Google Trust Services".
+    pub issuer: String,
+    pub issuer_owner: String,
     pub begins: Option<Date>,
     pub ends: Option<Date>,
     /// It leads to an authority of the public web, in the list of Mozilla.
@@ -143,6 +159,14 @@ pub struct NotRead {
     /// "the server cut the connection".
     pub reason: String,
     pub next: String,
+}
+
+impl NotRead {
+    /// The reason without its details, between brackets at its end: "ciphound does not read Java" for
+    /// "ciphound does not read Java (3 files, such as A.java)". It is the same when a file is added.
+    pub fn short(&self) -> &str {
+        self.reason.split(" (").next().unwrap_or(&self.reason)
+    }
 }
 
 /// What ciphound wanted to know.
@@ -174,6 +198,8 @@ pub enum Subject {
     Others,
     /// A file, or a line of it.
     File,
+    /// A certificate that a file of settings names, and that is somewhere else.
+    Named,
     /// An entry of a CBOM.
     Entry,
 }
@@ -196,6 +222,7 @@ impl Subject {
             Self::Tool => "this tool",
             Self::Others => "the programs of other users",
             Self::File => "this file",
+            Self::Named => "a certificate that it names",
             Self::Entry => "this entry",
         }
     }
@@ -266,6 +293,21 @@ pub struct Seen {
     pub not_read: Vec<NotRead>,
 }
 
+impl Seen {
+    /// A server of mail: no browser reads it.
+    pub fn is_mail(&self) -> bool {
+        self.service == Service::Tls && self.place.mail_port().is_some()
+    }
+}
+
+/// The files of tests. Their weak settings are there on purpose: they are read, said, and never
+/// counted with the others.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Tests {
+    pub files: usize,
+    pub seen: Vec<Seen>,
+}
+
 /// What a look gives: what was seen, and short facts for the first screen.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Found {
@@ -274,6 +316,9 @@ pub struct Found {
     pub seen: Vec<Seen>,
     /// With their label: ("Read", "214 files").
     pub notes: Vec<(String, String)>,
+    /// How many files ciphound knew how to read, also when they show nothing.
+    pub read: usize,
+    pub tests: Tests,
 }
 
 /// From the worst to the best.
@@ -315,7 +360,7 @@ impl State {
             Self::Weak => "weak today",
             Self::Stops => "stops",
             Self::ReadableLater => "readable later",
-            Self::Plan => "to plan",
+            Self::Plan => "change one day",
             Self::CantTell => "can't tell",
             Self::Fine => "fine",
         }
@@ -449,6 +494,8 @@ pub struct Event {
     pub day: Date,
     pub what: String,
     pub more: String,
+    /// Something that works today is refused from this day: a small screen never hides it.
+    pub is_refusal: bool,
     pub sources: Vec<Source>,
 }
 
@@ -466,7 +513,7 @@ pub struct Mismatch {
 }
 
 /// Everything that ciphound says about a server, this machine, a folder or a CBOM.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Report {
     /// What was asked, as somebody named it: "example.com", "example.com:22", "./code". Empty for
     /// this machine. `ciphound TARGET` looks again.
@@ -484,4 +531,9 @@ pub struct Report {
     /// The rules that somebody asked to compare with: "nist".
     pub profile: Option<String>,
     pub mismatches: Vec<Mismatch>,
+    /// How many files were read. 0 for what is not a folder.
+    pub read: usize,
+    /// The files of tests, that no change, no date and no count is about.
+    pub test_files: usize,
+    pub tests: Vec<Judged>,
 }

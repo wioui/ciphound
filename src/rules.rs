@@ -13,8 +13,9 @@ use crate::model::{Change, Kind, Risk, Role, Service, Source, When};
 
 const ALGORITHMS: &str = include_str!("../rules/algorithms.toml");
 const CHANGES: &str = include_str!("../rules/changes.toml");
-const PRODUCTS: [&str; 7] = [
+const PRODUCTS: [&str; 8] = [
     include_str!("../rules/products/acme.toml"),
+    include_str!("../rules/products/mail.toml"),
     include_str!("../rules/products/openssh.toml"),
     include_str!("../rules/products/openssl.toml"),
     include_str!("../rules/products/providers.toml"),
@@ -33,6 +34,7 @@ pub struct Rules {
     pub flaws: Vec<Flaw>,
     pub stops: Vec<Stop>,
     pub lifetimes: Vec<Lifetime>,
+    pub signings: Vec<Signing>,
     pub products: Vec<Product>,
     /// The visitor of an SSH server, when nobody says which one.
     pub client: Client,
@@ -62,6 +64,8 @@ pub struct Claim {
     pub written: Option<String>,
     /// Only where it was seen in this: SSH, or a file of code.
     pub service: Option<Service>,
+    /// Only for a certificate that this owner signed: "Amazon".
+    pub signer: Option<String>,
     pub why: String,
     pub source: Source,
 }
@@ -78,9 +82,22 @@ pub struct Flaw {
 pub struct Stop {
     pub change: Change,
     pub algorithm: Option<String>,
-    pub written: Option<String>,
+    /// The names in the protocol. Empty for all.
+    pub written: Vec<String>,
     pub role: Role,
     pub only: Only,
+    /// It counts for its mail program too, and not only for its browser.
+    pub mail: bool,
+}
+
+/// A day from which no authority signs a new certificate with a key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signing {
+    pub who: String,
+    pub from: Date,
+    /// The key of the authority.
+    pub algorithm: String,
+    pub source: Source,
 }
 
 /// The longest life of a new certificate of the public web, from a day.
@@ -91,14 +108,18 @@ pub struct Lifetime {
     pub source: Source,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Only {
     /// A chain that leads to an authority of the public web.
     Public,
     /// The last authority of such a chain.
     PublicRoot,
-    /// What the `ssh` of OpenSSH offers by default.
+    /// The `ssh` of OpenSSH refuses it: a server that has nothing else is concerned.
     SshClient,
+    /// The `sshd` of OpenSSH refuses it: a client that has nothing else is concerned.
+    SshServer,
+    /// This server refuses it: a client that has nothing else for it is concerned.
+    Host(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +128,10 @@ pub enum ProductKind {
     Library,
     /// A server of web sites. Nothing shows which one answers.
     Web,
+    /// A server that receives mail: SMTP. Nothing shows which one answers.
+    Smtp,
+    /// A server where people read their mail: IMAP and POP3.
+    Imap,
     /// What asks an authority for certificates. Nothing shows which one it was.
     Acme,
     /// It stands in front of a site, and its settings belong to the owner of the site.
@@ -316,6 +341,7 @@ impl Rules {
             flaws: each(&algorithms, "flaw", flaw)?,
             stops: each(&changes, "change", stop)?,
             lifetimes: each(&changes, "lifetime", lifetime)?,
+            signings: each(&changes, "signing", signing)?,
             products: Vec::new(),
             read: client.source.read,
             client,
@@ -333,11 +359,13 @@ impl Rules {
         let claims = claims.map(|claim| &claim.source);
         let stops = self.stops.iter().map(|stop| &stop.change.source);
         let lifetimes = self.lifetimes.iter().map(|lifetime| &lifetime.source);
+        let signings = self.signings.iter().map(|signing| &signing.source);
         let recipes = self.products.iter().flat_map(|product| &product.recipes);
         algorithms
             .chain(claims)
             .chain(stops)
             .chain(lifetimes)
+            .chain(signings)
             .chain(recipes.map(|recipe| &recipe.source))
             .map(|source| source.read)
     }
@@ -481,6 +509,7 @@ fn claim(entry: &Table) -> Read<Claim> {
             }
             None => None,
         },
+        signer: maybe(entry, "signer").map(str::to_owned),
         why: text(entry, "why")?,
         source: source(entry)?,
     })
@@ -509,14 +538,32 @@ fn stop(entry: &Table) -> Read<Stop> {
             source: source(entry)?,
         },
         algorithm: maybe(stops, "algorithm").map(str::to_owned),
-        written: maybe(stops, "written").map(str::to_owned),
+        written: match maybe(stops, "written") {
+            Some(one) => vec![one.to_owned()],
+            None => list(stops, "written"),
+        },
         role: role(stops)?,
         only: match text(stops, "only")?.as_str() {
             "public" => Only::Public,
             "public root" => Only::PublicRoot,
             "ssh client" => Only::SshClient,
+            "ssh server" => Only::SshServer,
+            host if host.contains('.') => Only::Host(host.to_owned()),
             other => return Err(format!("only for \"{other}\"?")),
         },
+        mail: stops
+            .get("mail")
+            .and_then(Value::as_bool)
+            .unwrap_or_default(),
+    })
+}
+
+fn signing(entry: &Table) -> Read<Signing> {
+    Ok(Signing {
+        who: text(entry, "who")?,
+        from: day(entry.get("from")).ok_or_else(|| format!("no from in {entry}"))?,
+        algorithm: text(entry, "algorithm")?,
+        source: source(entry)?,
     })
 }
 
@@ -538,6 +585,8 @@ fn product(entry: &Table) -> Read<Product> {
         kind: match text(entry, "kind")?.as_str() {
             "library" => ProductKind::Library,
             "web" => ProductKind::Web,
+            "smtp" => ProductKind::Smtp,
+            "imap" => ProductKind::Imap,
             "acme" => ProductKind::Acme,
             "provider" => ProductKind::Provider,
             "service" => ProductKind::Service,
@@ -699,7 +748,7 @@ mod tests {
         }
         for stop in &rules.stops {
             let algorithm = stop.algorithm.iter();
-            assert!(stop.algorithm.is_some() != stop.written.is_some());
+            assert!(stop.algorithm.is_some() == stop.written.is_empty());
             for name in algorithm {
                 assert!(rules.algorithm(name).is_some(), "{name}");
             }

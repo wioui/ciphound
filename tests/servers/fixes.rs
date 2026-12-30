@@ -1,10 +1,12 @@
 //! Each change repairs what it says: it is found before, and not after.
 
 use ciphound::fix::TOPICS;
+use ciphound::judge;
 use ciphound::judge::NO_FINITE_FIELD;
+use ciphound::look::server::{self, Target};
 use ciphound::model::{Fix, Risk, State};
 
-use crate::{RULES, report};
+use crate::{RULES, SERVERS, TODAY, play, report};
 
 /// What it is for, the server before, and the same server after the lines that ciphound gives.
 /// `record.rs` reads these lines in the rules.
@@ -172,5 +174,42 @@ fn the_worst_is_first() {
         // A certificate that ends comes before what is only weak.
         let rest = &fixes[usize::from(host == "ended")..];
         assert!(rest.is_sorted_by_key(|fix| (fix.state, fix.when)));
+    }
+}
+
+/// The lines for an SSH on another port do not go in the file of port 22: that could close the door that
+/// somebody uses to repair the other one.
+#[test]
+fn an_ssh_on_another_port_has_its_own_file() {
+    let mut servers = SERVERS.iter();
+    let server = servers.find(|server| server.host == "ssh-weak.example");
+    let mut server = server.expect("a server").clone();
+    for port in &mut server.ports {
+        port.number = 2222;
+    }
+    let (network, _) = play::network(&server);
+    let target = Target::parse("ssh-weak.example:2222").expect("a place");
+    let seen = server::look(&target, &network).expect("an answer");
+    let found = judge::report("ssh-weak.example:2222", seen, &RULES, TODAY).fixes;
+    assert!(!found.is_empty());
+    for fix in &found {
+        let all = std::iter::once(&fix.change).chain(fix.others.iter().map(|(_, steps)| steps));
+        for steps in all.filter(|steps| !steps.lines.is_empty()) {
+            assert!(steps.say.contains("on port 2222"), "{}", steps.say);
+            assert!(steps.say.contains("ps ax | grep sshd"), "{}", steps.say);
+            assert!(!steps.say.contains('{'), "{}", steps.say);
+            let then = steps.then.join("\n");
+            assert!(then.contains("sshd -t -f FILE"), "{then}");
+            assert!(!then.contains("systemctl reload"), "{then}");
+        }
+    }
+    // Port 22 has the usual file.
+    for fix in fixes("ssh-weak") {
+        assert!(
+            fix.change.say.contains("/etc/ssh/sshd_config"),
+            "{}",
+            fix.change.say
+        );
+        assert!(!fix.change.then.join("").contains('{'));
     }
 }

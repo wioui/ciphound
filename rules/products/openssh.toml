@@ -6,6 +6,9 @@
 #   ssh stops          only the old Diffie-Hellman
 #   ssh post-quantum   no post-quantum
 #
+# {file} is /etc/ssh/sshd_config, and {f} is empty. An SSH on another port than 22 can have another file:
+# src/fix.rs then says how to find it, and {f} is " -f FILE".
+#
 # "from" and "before" are the versions it is for, and {version} is the one of the server. "system" is
 # for the systems that need another way. "for" is about the names that the server offers: a line is
 # only printed when it takes one of them out.
@@ -44,15 +47,15 @@ read = 2026-12-29
 topics = ["ssh lists"]
 from = "8.9"
 kind = "change a line"
-where = "at the top of /etc/ssh/sshd_config, instead of the lines with the same first word"
+where = "at the top of {file}, instead of the lines with the same first word"
 lines = [
     { for = "*-sha1", line = "KexAlgorithms -*-sha1" },
     { for = "ssh-*", line = "HostKeyAlgorithms -ssh-rsa*,ssh-dss*" },
     { for = "3des-cbc", line = "Ciphers -3des-cbc" },
 ]
 then = [
-    "sshd -t",
-    "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
+    "sshd -t{f}",
+    "sshd -T{f} | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
     "systemctl reload ssh || systemctl reload sshd",
 ]
 undo = "put the old lines back. Keep a session open until the check"
@@ -64,11 +67,11 @@ topics = ["ssh stops", "ssh post-quantum"]
 from = "8.9"
 before = "9.9"
 kind = "change a line"
-where = "at the top of /etc/ssh/sshd_config, instead of its KexAlgorithms line"
+where = "at the top of {file}, instead of its KexAlgorithms line"
 lines = ["KexAlgorithms ^sntrup761x25519-sha512@openssh.com"]
 then = [
-    "sshd -t",
-    "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
+    "sshd -t{f}",
+    "sshd -T{f} | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
     "systemctl reload ssh || systemctl reload sshd",
 ]
 undo = "put the old line back. Keep a session open until the check"
@@ -79,11 +82,11 @@ read = 2026-12-29
 topics = ["ssh stops", "ssh post-quantum"]
 from = "9.9"
 kind = "change a line"
-where = "at the top of /etc/ssh/sshd_config, instead of its KexAlgorithms line"
+where = "at the top of {file}, instead of its KexAlgorithms line"
 lines = ["KexAlgorithms ^mlkem768x25519-sha256"]
 then = [
-    "sshd -t",
-    "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
+    "sshd -t{f}",
+    "sshd -T{f} | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
     "systemctl reload ssh || systemctl reload sshd",
 ]
 undo = "put the old line back. Keep a session open until the check"

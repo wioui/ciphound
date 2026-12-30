@@ -62,6 +62,16 @@ impl Network {
             .unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into()))
     }
 
+    /// A server of mail makes an unknown visitor wait before it says anything: six seconds in Postfix.
+    #[must_use]
+    pub fn for_mail(&self) -> Self {
+        Self {
+            patience: self.patience * 2,
+            total: self.total * 3,
+            ..self.clone()
+        }
+    }
+
     pub fn open(&self, address: SocketAddr, until: Instant) -> io::Result<Connection> {
         let stream = (self.connector)(&address, left(until)?)?;
         // Each message is whole: waiting to send more only makes the answer late.
@@ -130,6 +140,10 @@ pub enum Failure {
     Silence,
     /// The answer never ends.
     Endless,
+    /// A server of mail that speaks in clear, and has no STARTTLS.
+    NoStartTls,
+    /// Something else answers on a port of mail.
+    NotMail,
 }
 
 impl From<&io::Error> for Failure {
@@ -144,6 +158,9 @@ impl From<&io::Error> for Failure {
             | Kind::AddrNotAvailable
             | Kind::PermissionDenied => Self::Unreachable,
             Kind::FileTooLarge => Self::Endless,
+            // See `look::mail`.
+            Kind::Unsupported => Self::NoStartTls,
+            Kind::InvalidInput => Self::NotMail,
             _ => Self::Cut,
         }
     }

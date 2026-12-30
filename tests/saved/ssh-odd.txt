@@ -30,7 +30,7 @@ $ ciphound ssh-odd.example --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://csrc.nist.gov/pubs/ir/8547/final
-  to plan         signature: ssh-ed25519 (chosen)
+  change one day  signature: ssh-ed25519 (chosen)
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
   can't tell      key exchange: frodo976-sha512@invented.example, $(touch

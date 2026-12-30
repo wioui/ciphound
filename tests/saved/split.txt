@@ -14,8 +14,8 @@ $ ciphound split.example
 
   Uses          TLS 1.3 with X25519MLKEM768, at 198.51.100.12
                 TLS 1.0 with RSA-1024, at 2001:db8::12
-  26 Feb 2027   The certificate at 198.51.100.12 ends
-  1 Jan 2030    The certificate at 2001:db8::12 ends
+  26 Feb 2027   The certificate of good.example at 198.51.100.12 ends
+  1 Jan 2030    The certificate of tls10.example at 2001:db8::12 ends
 
   +2 more changes, 1 not read: --all. Rules of 29 December 2026
 
@@ -64,13 +64,14 @@ $ ciphound split.example --all
      Where    only at 2001:db8::12
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
+              ssl_ciphers line and each ssl_dhparam line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
               Then:
                 nginx -t
                 nginx -s reload
               https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers
-     Apache   In the settings of mod_ssl, instead of each SSLCipherSuite line:
+     Apache   In the settings of mod_ssl, instead of each SSLCipherSuite line
+              and each DHParameters line:
                 SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20
               Then:
                 apachectl configtest
@@ -89,8 +90,8 @@ $ ciphound split.example --all
 
   Uses          TLS 1.3 with X25519MLKEM768, at 198.51.100.12
                 TLS 1.0 with RSA-1024, at 2001:db8::12
-  26 Feb 2027   The certificate at 198.51.100.12 ends
-  1 Jan 2030    The certificate at 2001:db8::12 ends
+  26 Feb 2027   The certificate of good.example at 198.51.100.12 ends
+  1 Jan 2030    The certificate of tls10.example at 2001:db8::12 ends
 
   split.example:443, TLS
   weak today      protocol: TLS 1.0
@@ -110,10 +111,9 @@ $ ciphound split.example --all
                   NIST does not allow it since 2024, and Chrome and Firefox
                   removed it in 2021.
                   https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
-  to plan         signature: P-256 of good.example
-                  A large quantum computer breaks it. From 6 January 2027, AWS
-                  refuses to sign a new certificate with this key over ACME.
-                  https://bugzilla.mozilla.org/show_bug.cgi?id=2104139
+  change one day  signature: P-256 of good.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
                   authority: P-384 of IT1, P-384 of Invented Root R1
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final

@@ -17,8 +17,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::errors::Result;
-use crate::look::names;
 use crate::look::ssh::{self, Offer};
+use crate::look::{files, names};
 use crate::model::{Found, NotRead, Origin, Place, Role, Seen, Service, Standing, Subject, Use};
 use crate::net::{Network, a_few_at_once};
 use crate::{VERSION, clean};
@@ -64,6 +64,14 @@ fn home_of(uid: u32) -> Option<PathBuf> {
     Some(PathBuf::from(std::ffi::OsStr::from_bytes(home.to_bytes())))
 }
 
+/// The blocks of the settings of `ssh` that name a server.
+fn of_some_servers(path: &Path) -> Option<Seen> {
+    let mut text = String::new();
+    let file = std::fs::File::open(path).ok()?;
+    file.take(256 * 1024).read_to_string(&mut text).ok()?;
+    files::of_some_servers(&clean::text(&path.to_string_lossy(), 300), &text)
+}
+
 struct Tool {
     name: &'static str,
     path: PathBuf,
@@ -88,6 +96,12 @@ pub fn look(network: &Network) -> Result<Found> {
     let mut notes = system::notes(&tools, &services);
     notes.truncate(4);
     tools.extend(services);
+    let settings = home_of(uid).map(|home| home.join(".ssh/config"));
+    tools.extend(
+        settings
+            .filter(|_| uid != 0)
+            .and_then(|file| of_some_servers(&file)),
+    );
     let other = if uid == 0 {
         let reason = "ciphound does not start a tool as root";
         Some((Subject::Tool, reason, "Run it as yourself"))
@@ -116,6 +130,7 @@ pub fn look(network: &Network) -> Result<Found> {
         title: system::title().to_owned(),
         seen: tools,
         notes,
+        ..Found::default()
     })
 }
 

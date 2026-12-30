@@ -59,6 +59,10 @@ $ ciphound git.cloud.example --json
   "notes": [],
   "profile": null,
   "mismatches": [],
+  "tests": {
+    "files": 0,
+    "ports": []
+  },
   "ports": [
     {
       "where": "git.cloud.example:22",
@@ -100,11 +104,11 @@ $ ciphound git.cloud.example --json
               "who": "OpenSSH",
               "when": "next release",
               "source": "https://www.openssh.org/releasenotes.html",
-              "read": "2026-12-29"
+              "read": "2026-12-30"
             }
           ],
           "source": "https://www.openssh.org/releasenotes.html",
-          "read": "2026-12-29",
+          "read": "2026-12-30",
           "certificate": null
         },
         {
@@ -123,11 +127,11 @@ $ ciphound git.cloud.example --json
               "who": "OpenSSH",
               "when": "next release",
               "source": "https://www.openssh.org/releasenotes.html",
-              "read": "2026-12-29"
+              "read": "2026-12-30"
             }
           ],
           "source": "https://www.openssh.org/releasenotes.html",
-          "read": "2026-12-29",
+          "read": "2026-12-30",
           "certificate": null
         },
         {

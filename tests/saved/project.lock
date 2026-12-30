@@ -442,7 +442,7 @@ role = "protocol"
 file = "infra/main.tf"
 
 [[use]]
-algorithm = "RSA"
+algorithm = "RSA-2048"
 role = "signature"
 file = "keys/deploy.pub"
 
@@ -475,3 +475,12 @@ file = "web/session.ts"
 algorithm = "RSA"
 role = "signature"
 file = "web/session.ts"
+
+# What ciphound could not read. `lock --check` fails for each one, until somebody looks at it, then
+# writes why it is accepted, and until which day: until = 2027-12-31.
+# In `file` and in `reason`, "*" is for any text: one entry can be for a whole folder.
+
+[[doubt]]
+reason = "the value is not on this line"
+file = "app/tokens.py"
+accepted = ""

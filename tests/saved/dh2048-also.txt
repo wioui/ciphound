@@ -6,14 +6,14 @@ $ ciphound dh2048-also.example
      DH-2048
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
+              ssl_ciphers line and each ssl_dhparam line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
      Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound dh2048-also.example
 
   Uses          TLS 1.3 with X25519MLKEM768
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of dh2048-also.example ends
 
   Everything: --all. Rules of 29 December 2026
 
@@ -25,13 +25,14 @@ $ ciphound dh2048-also.example --all
      DH-2048
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
+              ssl_ciphers line and each ssl_dhparam line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
               Then:
                 nginx -t
                 nginx -s reload
               https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ciphers
-     Apache   In the settings of mod_ssl, instead of each SSLCipherSuite line:
+     Apache   In the settings of mod_ssl, instead of each SSLCipherSuite line
+              and each DHParameters line:
                 SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20
               Then:
                 apachectl configtest
@@ -49,7 +50,7 @@ $ ciphound dh2048-also.example --all
      Why      https://www.rfc-editor.org/rfc/rfc10015.html#section-3
 
   Uses          TLS 1.3 with X25519MLKEM768
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of dh2048-also.example ends
 
   dh2048-also.example:443, TLS
   readable later  key exchange: DH-2048
@@ -59,7 +60,7 @@ $ ciphound dh2048-also.example --all
                   large quantum computer. A browser of today does not use it
                   here.
                   https://www.rfc-editor.org/rfc/rfc10015.html#section-3
-  to plan         signature: RSA-2048 of dh2048-also.example
+  change one day  signature: RSA-2048 of dh2048-also.example
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
                   authority: RSA-2048 of IT1, RSA-4096 of Invented Root R1

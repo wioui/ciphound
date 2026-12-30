@@ -9,7 +9,8 @@
 # Each entry has the link that proves it, and the day somebody read it. A rule without them does not
 # build. "sizes" is for a name that is followed by a size: RSA-2048. "below" is about this size.
 # "written" is about the name where it was seen: TLS_DHE_RSA_WITH_AES_128_CBC_SHA. "service" is about
-# where it was seen: "TLS", "SSH", or "other" for a file of code or a CBOM.
+# where it was seen: "TLS", "SSH", or "other" for a file of code or a CBOM. "signer" is the owner of
+# the authority that signed the certificate.
 
 # --- public keys: a large quantum computer breaks them -------------------------------------------
 
@@ -369,6 +370,11 @@ source = "https://www.rfc-editor.org/rfc/rfc6149.html"
 read = 2026-12-29
 
 [[algorithm]]
+name = "MD4"
+source = "https://www.rfc-editor.org/rfc/rfc6150.html"
+read = 2026-12-30
+
+[[algorithm]]
 name = "SHA-224"
 also = ["sha224"]
 source = "https://csrc.nist.gov/pubs/ir/8547/final"
@@ -571,6 +577,20 @@ source = "https://www.rfc-editor.org/rfc/rfc6149.html"
 read = 2026-12-29
 
 [[weak]]
+algorithms = ["MD4"]
+role = "hash"
+why = "Its standard is historic: two texts with the same MD4 are easy to find."
+source = "https://www.rfc-editor.org/rfc/rfc6150.html#section-6"
+read = 2026-12-30
+
+[[weak]]
+algorithms = ["MD2"]
+role = "hash"
+why = "Its standard is historic: it is not a one-way function."
+source = "https://www.rfc-editor.org/rfc/rfc6149.html#section-6"
+read = 2026-12-30
+
+[[weak]]
 algorithms = ["SHA-1"]
 role = "key exchange"
 why = "It is no longer strong enough for SSH, says its standard. OpenSSH stopped offering it."
@@ -661,6 +681,14 @@ why = "Someone on the way can remove the first messages of a connection. OpenSSH
 source = "https://terrapin-attack.com/"
 read = 2026-12-29
 
+# On port 25, a sender does not have to check who the server is: a connection without a certificate is
+# worth the same as one with a certificate that nobody checks.
+[[flaw]]
+name = "mail between servers"
+why = "A sender on port 25 does not have to check the certificate: without one, nothing changes."
+source = "https://www.postfix.org/TLS_README.html#server_cipher"
+read = 2026-12-30
+
 # Who cannot open a site that has only the old Diffie-Hellman. A browser is named only with its own
 # source: nothing that we read says it of Safari, nor of Edge.
 [[flaw]]
@@ -675,7 +703,7 @@ why = "Firefox 78 turned it off by default."
 source = "https://www.firefox.com/en-US/firefox/78.0/releasenotes/"
 read = 2026-12-29
 
-# --- to plan -------------------------------------------------------------------------------------
+# --- change one day -------------------------------------------------------------------------------------
 
 [[old]]
 algorithms = ["TLS 1.2"]
@@ -690,6 +718,16 @@ role = "key exchange"
 service = "SSH"
 written = "diffie-hellman-group-exchange-sha256*"
 why = "A large quantum computer breaks it. GitHub refuses it from 13 January 2027."
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-30
+
+# Only a key in a file shows its size.
+[[old]]
+algorithms = ["RSA"]
+role = "signature"
+service = "SSH"
+below = 3072
+why = "A large quantum computer breaks it. GitHub refuses a new key of less than 3072 bits since 14 October 2026."
 source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
 read = 2026-12-30
 
@@ -708,6 +746,7 @@ read = 2026-12-30
 algorithms = ["P-256"]
 role = "signature"
 written = "prime256v1"
+signer = "Amazon"
 why = "A large quantum computer breaks it. From 6 January 2027, AWS refuses to sign a new certificate with this key over ACME."
 source = "https://bugzilla.mozilla.org/show_bug.cgi?id=2104139"
 read = 2026-12-30

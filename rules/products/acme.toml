@@ -29,7 +29,12 @@ read = 2026-12-30
 
 [[product.fix]]
 topics = ["authority"]
-where = "ask for an RSA key, with the other options of the first time, then install it again with --install-cert"
-lines = [{ for = "P-256", line = "acme.sh --issue -d NAME --keylength 2048" }]
+# acme.sh keeps an RSA and an elliptic curve certificate of one name apart, and renews both: the old
+# one would install itself again. "--ecc" is the old one.
+where = "ask for an RSA key, with the other options of the first time, then install it again with --install-cert. The last line stops the renewal of the old one, that would come back"
+lines = [
+    { for = "P-256", line = "acme.sh --issue -d NAME --keylength 2048" },
+    { for = "P-256", line = "acme.sh --remove -d NAME --ecc" },
+]
 source = "https://github.com/acmesh-official/acme.sh/blob/master/acme.sh"
 read = 2026-12-30

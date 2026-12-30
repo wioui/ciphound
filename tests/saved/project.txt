@@ -11,7 +11,8 @@ $ ciphound tests/project
 
   Read          18 files: 5 of code, 1 certificate, 1 of Caddy and 11 of other
                 kinds
-  26 Dec 2036   The certificate ends
+  26 Dec 2036   The certificate of shop.example ends. It is in
+                certs/shop.example.crt:1
 
   Can't tell    app/tokens.py:6: the value is not on this line
 
@@ -167,7 +168,7 @@ $ ciphound tests/project --all
 
   18 weak today: the key exchange RSA is still accepted                test it
      Where    deploy/nginx.conf:12
-     Change   Instead of this line:
+     Change   Instead of this line, and of ssl_dhparam if there is one:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
               Then:
                 nginx -t
@@ -374,7 +375,8 @@ $ ciphound tests/project --all
 
   Read          18 files: 5 of code, 1 certificate, 1 of Caddy and 11 of other
                 kinds
-  26 Dec 2036   The certificate ends
+  26 Dec 2036   The certificate of shop.example ends. It is in
+                certs/shop.example.crt:1
 
   app/client.py
   weak today      protocol: TLS 1.0, line 9
@@ -393,11 +395,6 @@ $ ciphound tests/project --all
                   The key is too short: public certificates need 2048 bits.
                   https://github.com/cabforum/servercert/blob/main/docs/BR.md
   fine            hash: SHA-256, line 14
-
-  certs/shop.example.crt
-  to plan         signature: RSA-2048 of shop.example
-                  A large quantum computer breaks it. Nothing refuses it yet.
-                  https://csrc.nist.gov/pubs/ir/8547/final
 
   cmd/proxy/main.go
   weak today      protocol: TLS 1.0, line 12
@@ -418,7 +415,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         key exchange: P-256, line 14
+  change one day  key exchange: P-256, line 14
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
   can't tell      hash: MD5, line 21
@@ -431,7 +428,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         protocol: TLS 1.2, line 3
+  change one day  protocol: TLS 1.2, line 3
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   key exchange: P-256, line 4
@@ -451,7 +448,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         protocol: TLS 1.2, line 5
+  change one day  protocol: TLS 1.2, line 5
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   key exchange: ECDH, line 6, P-256, line 7
@@ -471,7 +468,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://csrc.nist.gov/pubs/ir/8547/final
-  to plan         protocol: TLS 1.2, line 10
+  change one day  protocol: TLS 1.2, line 10
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   key exchange: ECDH, line 11
@@ -496,7 +493,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         key exchange: ECDH, line 2, P-256, line 4
+  change one day  key exchange: ECDH, line 2, P-256, line 4
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
                   protocol: TLS 1.2, line 7
@@ -521,7 +518,7 @@ $ ciphound tests/project --all
                   signature: RSA-1024, line 16
                   The key is too short: public certificates need 2048 bits.
                   https://github.com/cabforum/servercert/blob/main/docs/BR.md
-  to plan         protocol: TLS 1.2, line 6
+  change one day  protocol: TLS 1.2, line 6
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   key exchange: ECDH, line 7
@@ -541,7 +538,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         protocol: TLS 1.2, line 11
+  change one day  protocol: TLS 1.2, line 11
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   key exchange: ECDH, line 12, P-256, line 13
@@ -557,7 +554,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         protocol: TLS 1.2, line 10
+  change one day  protocol: TLS 1.2, line 10
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   key exchange: ECDH, line 11, P-256, line 12
@@ -582,7 +579,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
-  to plan         signature: ssh-ed25519, line 5
+  change one day  signature: ssh-ed25519, line 5
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
   fine            encryption: aes256-ctr, line 4
@@ -600,7 +597,7 @@ $ ciphound tests/project --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://csrc.nist.gov/pubs/ir/8547/final
-  to plan         protocol: TLS 1.2, line 4
+  change one day  protocol: TLS 1.2, line 4
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
                   encryption: AES-128-CBC, line 5
@@ -617,15 +614,16 @@ $ ciphound tests/project --all
                   16, TLS 1.1, line 16
                   The standard forbids it since 2021.
                   https://www.rfc-editor.org/rfc/rfc8996.html
-  to plan         protocol: TLS 1.2, line 1, TLS 1.2, line 16
+  change one day  protocol: TLS 1.2, line 1, TLS 1.2, line 16
                   Post-quantum only exists in TLS 1.3.
                   https://www.rfc-editor.org/rfc/rfc9851.html#section-2
   fine            protocol: TLS 1.3, line 16
 
-  keys/deploy.pub
-  to plan         signature: RSA, line 1
-                  A large quantum computer breaks it. Nothing refuses it yet.
-                  https://csrc.nist.gov/pubs/ir/8547/final
+  keys/deploy.pub, SSH
+  change one day  signature: ssh-rsa, line 1
+                  A large quantum computer breaks it. GitHub refuses a new key
+                  of less than 3072 bits since 14 October 2026.
+                  https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/
 
   web/server.js
   weak today      protocol: TLS 1.0, line 8
@@ -644,13 +642,18 @@ $ ciphound tests/project --all
                   https://csrc.nist.gov/pubs/ir/8547/final
 
   web/session.ts
-  to plan         signature: RSA, line 5
+  change one day  signature: RSA, line 5
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
   can't tell      hash: SHA-1, line 9
                   NIST forbids it for a new signature, and accepts it where
                   nothing is signed. Nothing here says which.
                   https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+
+  certs/shop.example.crt:1
+  change one day  signature: RSA-2048 of shop.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
 
   Not read      app/tokens.py:6: the value is not on this line
                 Read this line: ciphound cannot follow a variable.
@@ -673,12 +676,13 @@ $ ciphound tests/project --profile nist
   NIST          Does not match NIST SP 800-131A: SHA-1, RSA-1024 and 3DES, in
                 5 places. https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
                 Does not match NIST IR 8547 (deprecated) after 31 December
-                2030: RSA-1024, RSA-2048, X25519, P-256 and 3 others, in 23
-                places. https://csrc.nist.gov/pubs/ir/8547/final
+                2030: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
+                https://csrc.nist.gov/pubs/ir/8547/final
                 Does not match NIST IR 8547 (disallowed) after 31 December
-                2035: RSA-1024, RSA-2048, X25519, P-256 and 3 others, in 23
-                places. https://csrc.nist.gov/pubs/ir/8547/final
-  26 Dec 2036   The certificate ends
+                2035: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
+                https://csrc.nist.gov/pubs/ir/8547/final
+  26 Dec 2036   The certificate of shop.example ends. It is in
+                certs/shop.example.crt:1
 
   +37 more changes: --all. Rules of 29 December 2026
 
@@ -699,7 +703,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
     "plan": 3,
     "cant_tell": 0,
     "fine": 0,
-    "not_read": 0
+    "not_read": 1
   },
   "fixes": [
     {
@@ -746,7 +750,7 @@ $ ciphound tests/project/deploy/nginx.conf --json
       ],
       "waits_for": null,
       "change": {
-        "say": "Instead of this line",
+        "say": "Instead of this line, and of ssl_dhparam if there is one",
         "lines": [
           "ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"
         ],
@@ -802,6 +806,10 @@ $ ciphound tests/project/deploy/nginx.conf --json
   ],
   "profile": null,
   "mismatches": [],
+  "tests": {
+    "files": 0,
+    "ports": []
+  },
   "ports": [
     {
       "where": "tests/project/deploy/nginx.conf",
@@ -925,6 +933,24 @@ $ ciphound tests/project/deploy/nginx.conf --json
         }
       ],
       "not_read": []
+    },
+    {
+      "where": "tests/project/deploy/nginx.conf",
+      "origin": "file",
+      "program": null,
+      "service": "other",
+      "greeting": null,
+      "answers_for": null,
+      "uses": [],
+      "not_read": [
+        {
+          "what": "a certificate that it names",
+          "where": "tests/project/deploy/nginx.conf:8",
+          "address": null,
+          "reason": "it names the certificate /etc/nginx/certs/shop.example.crt, that ciphound did not read",
+          "next": "Ask the site that uses it: ciphound example.com"
+        }
+      ]
     }
   ]
 }

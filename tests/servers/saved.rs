@@ -10,7 +10,9 @@ use std::{env, fs};
 
 use ciphound::model::{Report, Subject};
 use ciphound::report::terminal::{self, Screen};
-use ciphound::report::{data, html};
+use ciphound::report::{data, html, many, words};
+
+use serde_json::json;
 
 use crate::{RULES, SERVERS, ask, report};
 
@@ -56,6 +58,31 @@ fn every_server_prints_what_was_saved() {
     assert!(changed.is_empty(), "{}", changed.join("\n"));
 }
 
+/// A profile says more, and a small terminal shows less: neither hides the day of a refusal.
+#[test]
+fn the_day_of_a_refusal_is_always_on_the_screen() {
+    let reports = SERVERS.iter().filter_map(|server| ask(&server.host).ok());
+    let mut count = 0;
+    for mut report in reports {
+        let refusals = report.events.iter().filter(|event| event.is_refusal);
+        let days: Vec<String> = refusals.map(|event| words::short_day(event.day)).collect();
+        for profile in [None, Some("eu"), Some("nist"), Some("cnsa2")] {
+            if let Some(name) = profile {
+                report.mismatches = ciphound::profile::check(&report, name).expect("a profile");
+                report.profile = Some(name.to_owned());
+            }
+            for height in [1, 24, 40, usize::MAX] {
+                let text = render(&report, Screen { height, ..PLAIN });
+                for day in &days {
+                    assert!(text.contains(day), "{day}, {profile:?}, {height}:\n{text}");
+                    count += 1;
+                }
+            }
+        }
+    }
+    assert!(count > 0);
+}
+
 fn printed(host: &str) -> String {
     let mut text = String::new();
     let mut add = |options: &str, printed: String| {
@@ -88,6 +115,47 @@ fn printed(host: &str) -> String {
         add(" --json", data::to_json(&json));
     }
     text
+}
+
+/// Many places in one run: the worst comes first, and one that does not answer hides no other.
+#[test]
+fn many_places_have_one_answer_each() {
+    let hosts = [
+        "good.example",
+        "old.example",
+        "nothing.example",
+        "p256-short.example",
+        "cuts-new.example",
+        "p256.example",
+        "git.cloud.example",
+    ];
+    let asked: Vec<many::Asked<'_>> = hosts.iter().map(|host| (*host, ask(host))).collect();
+    let text = many::to_terminal(&asked, &RULES, PLAIN);
+    assert!(
+        text.lines().all(|line| line.chars().count() <= 80),
+        "{text}"
+    );
+    let changed = check("many", &format!("$ ciphound {}\n{text}\n", hosts.join(" ")));
+    assert!(changed.is_none(), "{changed:?}");
+
+    // With --all, each one also has its whole screen.
+    let everything = Screen {
+        everything: true,
+        ..PLAIN
+    };
+    let all = many::to_terminal(&asked, &RULES, everything);
+    assert!(all.contains(&render(&report("old.example"), everything)));
+
+    let json = many::to_json(&asked, &RULES);
+    let summary = json!({"places": 7, "to_change": 5, "no_answer": 1, "cant_tell": 0});
+    assert_eq!(json["summary"], summary);
+    // The document of one place is the same, alone or with others.
+    assert_eq!(
+        json["places"][1],
+        data::to_dict(&report("old.example"), &RULES)
+    );
+    assert_eq!(json["places"][2]["error"]["code"], "no_answer");
+    assert_eq!(json["places"][2]["target"], "nothing.example");
 }
 
 /// "TLS uses X25519, and not post-quantum" says what a connection got. The doubt next to it is about

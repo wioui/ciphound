@@ -45,7 +45,7 @@ $ ciphound ssh-policy.example --all
                   What is recorded today can be read with a large quantum
                   computer.
                   https://csrc.nist.gov/pubs/ir/8547/final
-  to plan         key exchange: curve25519-sha256,
+  change one day  key exchange: curve25519-sha256,
                   curve25519-sha256@libssh.org
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6

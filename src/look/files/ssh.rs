@@ -3,6 +3,7 @@
 use std::sync::LazyLock;
 
 use super::{Reading, code_of, is_template};
+use crate::clean;
 use crate::look::names::{self, Parts};
 use crate::model::{Role, Seen, Service, Standing};
 use crate::rules::Rules;
@@ -23,10 +24,37 @@ static CLIENT_ORDER: LazyLock<Vec<String>> = LazyLock::new(|| {
     rules.map_or_else(|_| Vec::new(), |rules| rules.client.key_exchanges)
 });
 
-fn is_of_server(path: &str) -> bool {
-    let mut parts = path.rsplit('/');
-    let file = parts.next().unwrap_or("");
-    file == "sshd_config" || parts.next() == Some("sshd_config.d")
+/// The servers that each block of a client is for, from its line: "Host github.com". A block that
+/// names the real host, with `HostName`, is for this one.
+fn blocks(text: &str) -> Vec<(usize, String)> {
+    let mut blocks: Vec<(usize, String)> = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let code = code_of(line);
+        let Some((key, value)) = code.split_once([' ', '\t', '=']) else {
+            continue;
+        };
+        let value = value.trim_matches([' ', '\t', '=']).replace('"', "");
+        match key.to_ascii_lowercase().as_str() {
+            "host" if value.split_whitespace().any(|name| name == "*") && !value.contains('!') => {
+                blocks.push((index + 1, String::new()));
+            }
+            "host" => blocks.push((index + 1, clean::text(&value, 200))),
+            // "Match host github.com user me". Another condition can be for every server.
+            "match" => {
+                let mut words = value.split_whitespace();
+                let host = words.find(|word| ["host", "originalhost"].contains(word));
+                let names = host.and_then(|_| words.next()).unwrap_or_default();
+                blocks.push((index + 1, clean::text(&names.replace(',', " "), 200)));
+            }
+            "hostname" if !value.contains('%') => {
+                if let Some((_, visits)) = blocks.last_mut().filter(|(_, it)| !it.is_empty()) {
+                    *visits = clean::text(&value, 200);
+                }
+            }
+            _ => {}
+        }
+    }
+    blocks
 }
 
 fn parts_of(key: &str) -> Option<fn(&str) -> Option<Parts>> {
@@ -44,11 +72,18 @@ fn parts_of(key: &str) -> Option<fn(&str) -> Option<Parts>> {
 
 pub(super) fn read(name: &str, text: &str) -> Option<Seen> {
     let mut reading = Reading::new(name);
+    let is_server = names::is_sshd(name);
+    let blocks = match is_server {
+        true => Vec::new(),
+        false => blocks(text),
+    };
     for (at, line) in text.lines().enumerate() {
         let (at, code) = (at + 1, code_of(line));
         let Some((key, value)) = code.split_once([' ', '\t', '=']) else {
             continue;
         };
+        let block = blocks.iter().rev().find(|(start, _)| *start < at);
+        reading.visits = block.map_or(String::new(), |(_, visits)| visits.clone());
         let Some(parts) = parts_of(&key.to_ascii_lowercase()) else {
             continue;
         };
@@ -71,7 +106,7 @@ pub(super) fn read(name: &str, text: &str) -> Option<Seen> {
             let place = |wanted: &String| names.iter().position(|word| word == wanted);
             CLIENT_ORDER.iter().find_map(place)
         };
-        let chosen = match (is_of_server(name), mark) {
+        let chosen = match (is_server, mark) {
             // In SSH the client decides: the first name of its own list that this server has.
             (true, None) => Some(in_client_order().unwrap_or(0)),
             // The list of the program stays, and a client of today finds its first name there.

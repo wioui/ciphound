@@ -13,9 +13,11 @@ $ ciphound p256.example
      Check    ciphound p256.example
 
   Uses          TLS 1.3 with X25519MLKEM768
-  15 Mar 2027   New certificates last 100 days at most. This one lasts 192
-                days. Make its renewal automatic
-  20 Jun 2027   The certificate ends
+  15 Jan 2027   Apple forbids new certificates signed by a P-256 authority.
+                IT1 is one: a renewal needs another
+  15 Mar 2027   New certificates last 100 days at most. The one of
+                p256.example lasts 192 days. Make its renewal automatic
+  20 Jun 2027   The certificate of p256.example ends
 
   Everything: --all. Rules of 29 December 2026
 
@@ -31,8 +33,10 @@ $ ciphound p256.example --all
                 certbot renew --cert-name NAME --key-type rsa --force-renewal
               https://eff-certbot.readthedocs.io/en/stable/using.html#changing-a-certificate-s-key-type
      acme.sh  Ask for an RSA key, with the other options of the first time,
-              then install it again with --install-cert:
+              then install it again with --install-cert. The last line stops
+              the renewal of the old one, that would come back:
                 acme.sh --issue -d NAME --keylength 2048
+                acme.sh --remove -d NAME --ecc
               https://github.com/acmesh-official/acme.sh/blob/master/acme.sh
      Caddy    In the global options of the Caddyfile, for the next certificate
               that it asks for:
@@ -43,9 +47,11 @@ $ ciphound p256.example --all
      Why      https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
 
   Uses          TLS 1.3 with X25519MLKEM768
-  15 Mar 2027   New certificates last 100 days at most. This one lasts 192
-                days. Make its renewal automatic
-  20 Jun 2027   The certificate ends
+  15 Jan 2027   Apple forbids new certificates signed by a P-256 authority.
+                IT1 is one: a renewal needs another
+  15 Mar 2027   New certificates last 100 days at most. The one of
+                p256.example lasts 192 days. Make its renewal automatic
+  20 Jun 2027   The certificate of p256.example ends
 
   p256.example:443, TLS
   stops           authority: P-256 of IT1
@@ -57,10 +63,9 @@ $ ciphound p256.example --all
                   https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c
                   Apple, 15 March 2027:
                   https://github.com/apple/apple-root-program/blob/main/policy.md
-  to plan         signature: P-256 of p256.example
-                  A large quantum computer breaks it. From 6 January 2027, AWS
-                  refuses to sign a new certificate with this key over ACME.
-                  https://bugzilla.mozilla.org/show_bug.cgi?id=2104139
+  change one day  signature: P-256 of p256.example
+                  A large quantum computer breaks it. Nothing refuses it yet.
+                  https://csrc.nist.gov/pubs/ir/8547/final
                   authority: P-384 of Invented Root R1
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final

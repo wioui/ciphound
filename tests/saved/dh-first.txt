@@ -6,14 +6,14 @@ $ ciphound dh-first.example
      accepted
      Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
+              ssl_ciphers line and each ssl_dhparam line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
      Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound dh-first.example
 
   Uses          TLS 1.2 with X25519
-  26 Feb 2027   The certificate ends
+  26 Feb 2027   The certificate of dh-first.example ends
 
   +1 more change: --all. Rules of 29 December 2026
 

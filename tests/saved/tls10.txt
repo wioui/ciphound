@@ -12,7 +12,7 @@ $ ciphound tls10.example
      Check    ciphound tls10.example
 
   Uses          TLS 1.0 with RSA-1024
-  1 Jan 2030    The certificate ends
+  1 Jan 2030    The certificate of tls10.example ends
 
   +2 more changes, 1 not read: --all. Rules of 29 December 2026
 

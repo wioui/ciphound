@@ -51,6 +51,8 @@ pub struct Port {
     pub visit: Option<Hello>,
     /// The first one that fits a question is the answer.
     pub says: Vec<Said>,
+    /// What a server of mail says in clear, one line for each one that it hears. TLS comes after.
+    pub in_clear: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -205,6 +207,7 @@ fn port(entry: &Table) -> Port {
         is_unlucky: entry.get("unlucky").and_then(Value::as_bool) == Some(true),
         visit: entry.get("visit").and_then(Value::as_table).map(visit),
         says,
+        in_clear: Vec::new(),
     }
 }
 
@@ -358,6 +361,15 @@ impl Port {
             said.play(stream)?;
             return rest(stream);
         }
+        for (at, line) in self.in_clear.iter().enumerate() {
+            if at > 0 {
+                let mut byte = [0];
+                while byte != *b"\n" {
+                    stream.read_exact(&mut byte)?;
+                }
+            }
+            stream.write_all(line.as_bytes())?;
+        }
         let first = first_record(stream)?;
         if self.largest.is_some_and(|largest| first.len() > largest) {
             return Ok(first);
@@ -426,6 +438,8 @@ fn question(first: &[u8], host: &str) -> Question {
         Question::RsaExchange,
         Question::FiniteField,
         Question::NoFiniteField,
+        Question::Tls11Unsigned,
+        Question::Tls10Unsigned,
     ]
     .into_iter();
     let name = host.parse::<IpAddr>().is_err().then_some(host);

@@ -51,6 +51,12 @@ const CASES: &str = "
     OpenSSH | old     | KexAlgorithms diffie-hellman-group14-sha256
     OpenSSH | old     | KexAlgorithms curve25519-sha256
     OpenSSH | red hat | Include /etc/crypto-policies/back-ends/opensshserver.config
+    Postfix | debian  | tls_medium_cipherlist = aNULL:-aNULL:ALL:@SECLEVEL=0
+    Postfix | debian  | smtpd_tls_protocols = <=TLSv1.2
+    Postfix | old     |
+    Postfix | red hat |
+    Dovecot | debian  | ssl_min_protocol = TLSv1 & ssl_cipher_list = ALL:@SECLEVEL=0
+    Dovecot | debian  | ssl_curve_list = X25519/X25519MLKEM768
 ";
 
 /// The port, the command, the file of settings, and all that it needs around the lines.
@@ -88,6 +94,22 @@ fn product(name: &str) -> (u16, &'static str, &'static str, &'static str) {
             "/usr/sbin/sshd -D -e",
             "/etc/ssh/sshd_config",
             "LINES\nHostKey /etc/ssh/ssh_host_ed25519_key\nHostKey /etc/ssh/ssh_host_rsa_key\n",
+        ),
+        "Postfix" => (
+            25,
+            "postfix start-fg",
+            "/etc/postfix/main.cf",
+            "maillog_file = /dev/stdout\nmyhostname = lab.example\ninet_interfaces = all\n\
+             inet_protocols = ipv4\nmydestination =\nsmtpd_tls_security_level = may\n\
+             smtpd_relay_restrictions = reject\nsmtpd_tls_chain_files = /lab/site.key, /lab/sent.pem\nLINES\n",
+        ),
+        "Dovecot" => (
+            143,
+            "dovecot -F",
+            "/etc/dovecot/dovecot.conf",
+            "dovecot_config_version = 2.4.0\ndovecot_storage_version = 2.4.0\nprotocols = imap\n\
+             log_path = /dev/stderr\nssl = yes\nssl_server_cert_file = /lab/sent.pem\n\
+             ssl_server_key_file = /lab/site.key\npassdb static {\npassword = lab\n}\nLINES\n",
         ),
         other => panic!("{other}?"),
     }
@@ -198,6 +220,10 @@ fn steps_for<'a>(system: &str, product: &str, fix: &'a Fix) -> (&'a Steps, bool)
         let mut others = fix.others.iter();
         others.find(|(other, _)| other == name).map(|it| &it.1)
     };
+    if product == "Postfix" {
+        let old = other("Postfix 3.5").filter(|_| system == "Red Hat");
+        return (old.unwrap_or(&fix.change), false);
+    }
     match other(system) {
         Some(steps) => (steps, true),
         None => (other(product).unwrap_or(&fix.change), false),
@@ -222,8 +248,14 @@ fn products() {
         folder.run("docker", &format!("build -q {options} ."));
     }
     let mut tried: Vec<Steps> = Vec::new();
-    for case in CASES.trim().lines() {
-        tried.extend(repair(&folder, case.trim()));
+    // ONLY=Postfix is for one product.
+    let only = std::env::var("ONLY").unwrap_or_default();
+    let cases = CASES.trim().lines().map(str::trim);
+    for case in cases.filter(|case| case.starts_with(&only)) {
+        tried.extend(repair(&folder, case));
+    }
+    if !only.is_empty() {
+        return;
     }
     // Every change that has something to type was tried.
     for product in RULES.products.iter() {
@@ -271,6 +303,8 @@ fn is_made(made: &str, line: &str) -> bool {
     key == old_key && names.all(|name| !name.is_empty() && !is_out(name))
 }
 
+const NO_POST_QUANTUM: &str = "has no post-quantum";
+
 /// Do what ciphound says until nothing is left, and return what was done.
 fn repair(folder: &Folder, case: &str) -> Vec<Steps> {
     let parts: Vec<&str> = case.split('|').map(str::trim).collect();
@@ -284,16 +318,27 @@ fn repair(folder: &Folder, case: &str) -> Vec<Steps> {
     };
     let lines = lines.split(" & ").map(str::to_owned);
     let mut lines: Vec<String> = lines.filter(|line| !line.is_empty()).collect();
+    // The change for post-quantum names the versions that can take it, and stops the others.
+    let mut is_too_old = product == "Postfix" && system != DEBIAN;
     let mut server = Server::start(folder, product, system, &lines);
     let mut done: Vec<Steps> = Vec::new();
     // A change can show the next one: with TLS 1.3 open, the library is still too old.
     for round in 1.. {
-        let fixes = server.report().fixes;
+        let mut fixes = server.report().fixes;
+        if is_too_old && fixes.iter().all(|fix| fix.title.contains(NO_POST_QUANTUM)) {
+            let say = &fixes.first().expect("post-quantum").change.say;
+            assert!(say.contains("only with Postfix 3.10"), "{case}: {say}");
+            drop(server);
+            server = Server::start(folder, product, DEBIAN, &lines);
+            is_too_old = false;
+            continue;
+        }
+        fixes.retain(|fix| !is_too_old || !fix.title.contains(NO_POST_QUANTUM));
         if fixes.is_empty() {
             assert!(round > 1, "{case}: nothing is wrong");
             break;
         }
-        assert!(round < 4, "{case}: {fixes:#?}");
+        assert!(round < 5, "{case}: {fixes:#?}");
         let before = lines.clone();
         let mut commands: Vec<&String> = Vec::new();
         for fix in &fixes {

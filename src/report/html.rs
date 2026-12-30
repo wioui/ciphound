@@ -9,11 +9,11 @@ use jiff::civil::Date;
 
 use crate::fix;
 use crate::model::{
-    Answer, Fix, Judged, Kind, NotRead, Origin, Report, Role, Service, Source, Standing, State,
-    Steps, When,
+    Answer, Fix, Kind, NotRead, Report, Role, Service, Source, Standing, State, Steps, When,
 };
+use crate::report::terminal::used;
 use crate::report::words;
-use crate::rules::{ProductKind, Rules};
+use crate::rules::Rules;
 use crate::{VERSION, clean};
 
 /// The changes on the first page.
@@ -149,7 +149,11 @@ fn headline(report: &Report) -> String {
 fn to_change(page: &mut String, report: &Report, mine: &[&Fix]) {
     *page += "<h2>What to change</h2>\n";
     if mine.is_empty() {
-        *page += "<p>Nothing that you can change was found. See what was not read, below.</p>\n";
+        let more = match doubts(report).next() {
+            Some(_) => " See what was not read, below.",
+            None => "",
+        };
+        let _ = writeln!(page, "<p>Nothing that you can change was found.{more}</p>");
     }
     for fix in mine.iter().take(FIXES) {
         card(page, report, fix);
@@ -255,75 +259,6 @@ fn exposed(page: &mut String, report: &Report, rules: &Rules, waits: &[&Fix]) {
     } else if waits.is_empty() {
         *page += "<p>See every use, below.</p>\n";
     }
-}
-
-/// The same sentences as in the terminal: what a visitor gets, at each address.
-fn used(port: &Judged, rules: &Rules) -> Vec<String> {
-    if port.seen.origin != Origin::Server || port.seen.service == Service::Other {
-        return Vec::new();
-    }
-    let addresses = fix::addresses(port);
-    let mut lines: Vec<String> = Vec::new();
-    for address in &addresses {
-        let answers = port.answers.iter();
-        let answers: Vec<&Answer> = answers
-            .filter(|answer| answer.found.place.address == *address)
-            .collect();
-        let chosen = |role: Role| {
-            let mut answers = answers.iter();
-            answers.find(|it| it.found.role == role && it.found.standing == Standing::Chosen)
-        };
-        let mut text = match (port.seen.service, chosen(Role::KeyExchange)) {
-            (Service::Tls, Some(exchange)) => {
-                let version = chosen(Role::Protocol).map_or("TLS", |it| &it.found.algorithm);
-                let text = format!("{version} with {}", exchange.found.algorithm);
-                match fix::refused(port, *address) {
-                    Some(who) => format!("{text}, but {who} refuse it"),
-                    None => text,
-                }
-            }
-            (Service::Tls, None) => {
-                let mut answers = answers.iter();
-                let version = answers.find(|it| it.found.role == Role::Protocol);
-                let version = version.map_or("TLS", |it| &it.found.algorithm);
-                match fix::refused(port, *address) {
-                    Some(_) => format!("{version}, but it refuses a browser of today"),
-                    None => version.to_owned(),
-                }
-            }
-            (Service::Ssh, Some(exchange)) => format!("SSH with {}", exchange.found.written),
-            (Service::Ssh, None) => format!(
-                "SSH, and {} {} cannot connect: they have nothing in common",
-                rules.client.name, rules.client.version
-            ),
-            (Service::Other, _) => String::new(),
-        };
-        if port.seen.cuts_browsers.contains(address) {
-            text += ", but only after a small first message";
-        }
-        if let Some(address) = address.filter(|_| addresses.len() > 1) {
-            text += &format!(", at {address}");
-        }
-        lines.push(text);
-        match fix::site(&answers) {
-            Some(site) if site.is_root && !site.public => {
-                lines.push("A certificate that signs itself: browsers do not trust it".to_owned());
-            }
-            Some(site) if site.has_wrong_name => {
-                let name = &site.name;
-                lines.push(format!(
-                    "The certificate is for {name}: browsers refuse it here"
-                ));
-            }
-            _ => {}
-        }
-    }
-    let product = fix::product(&port.seen, rules);
-    let provider = product.filter(|product| product.kind == ProductKind::Provider);
-    if let (Some(provider), Some(last)) = (provider, lines.last_mut()) {
-        *last += &format!(". This is {}'s answer, not your server's", provider.name);
-    }
-    lines
 }
 
 fn not_read(page: &mut String, report: &Report) {
@@ -552,6 +487,7 @@ fn profile(page: &mut String, report: &Report) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Judged, Origin};
     use jiff::civil::date;
 
     #[test]
@@ -576,7 +512,6 @@ mod tests {
         let report = Report {
             target: "a.example".to_owned(),
             title: "<script>".to_owned(),
-            notes: Vec::new(),
             day: date(2026, 12, 29),
             rules: date(2026, 12, 29),
             ports: vec![Judged {
@@ -599,10 +534,7 @@ mod tests {
                 },
                 answers: Vec::new(),
             }],
-            fixes: Vec::new(),
-            events: Vec::new(),
-            profile: None,
-            mismatches: Vec::new(),
+            ..Report::default()
         };
         let page = render(&report, &Rules::load().expect("rules"));
         assert!(!page.contains("<script") && !page.contains(" src=") && !page.contains("<link"));

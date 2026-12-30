@@ -97,10 +97,42 @@ struct Asked<'a> {
     network: Option<&'a Network>,
 }
 
+/// The curves, and the names that say no curve.
+const CURVES: [&str; 9] = [
+    "P-256",
+    "P-384",
+    "P-521",
+    "secp256k1",
+    "brainpoolP256r1",
+    "brainpoolP384r1",
+    "brainpoolP512r1",
+    "X25519",
+    "X448",
+];
+
+/// Is `name` one of the algorithms that `family` names? ECDSA is a signature with any of these curves,
+/// and ECDH a key exchange with one.
+fn is_of_family(family: &str, name: &str, role: Role) -> bool {
+    let is_curve = CURVES.contains(&name);
+    let is_exchange = role == Role::KeyExchange;
+    match family {
+        "ECDSA" => (is_curve || name == "EC") && !is_exchange,
+        "ECDH" => (is_curve || ["EC", "static ECDH"].contains(&name)) && is_exchange,
+        "EC" => is_curve || ["ECDSA", "ECDH", "static ECDH", "Ed25519", "Ed448"].contains(&name),
+        "DH" => name == "static DH",
+        "AES" => name.starts_with("AES-"),
+        _ => false,
+    }
+}
+
 impl Asked<'_> {
-    fn hit(&self, found: &str) -> Hit {
-        if found == self.name {
+    fn hit(&self, found: &str, role: Role) -> Hit {
+        if found == self.name || is_of_family(self.name, found, role) {
             return Hit::Yes;
+        }
+        // "ECDSA" in a file can be P-256: nothing there says so.
+        if is_of_family(found, self.name, role) {
+            return Hit::Maybe;
         }
         match (self.rules.algorithm(self.name), self.rules.algorithm(found)) {
             (Some((asked, None)), Some((known, Some(_)))) if asked.name == known.name => Hit::Yes,
@@ -113,7 +145,8 @@ impl Asked<'_> {
     fn groups(&self) -> Vec<u16> {
         all_groups()
             .filter(|number| {
-                names::group(*number).is_some_and(|(name, _)| self.hit(name) == Hit::Yes)
+                names::group(*number)
+                    .is_some_and(|(name, _)| self.hit(name, Role::KeyExchange) == Hit::Yes)
             })
             .collect()
     }
@@ -124,6 +157,8 @@ impl Asked<'_> {
             "P-256" => vec![0x0403],
             "P-384" => vec![0x0503],
             "P-521" => vec![0x0603],
+            "ECDSA" => vec![0x0403, 0x0503, 0x0603],
+            "EC" => vec![0x0403, 0x0503, 0x0603, 0x0807, 0x0808],
             "Ed25519" => vec![0x0807],
             "Ed448" => vec![0x0808],
             name if name == "RSA" || name.starts_with("RSA-") => {
@@ -135,8 +170,9 @@ impl Asked<'_> {
 
     /// Can a certificate hold it, as a key or as the hash of its signature?
     fn can_be_in_certificate(&self) -> bool {
-        const STARTS: [&str; 10] = [
+        const STARTS: [&str; 11] = [
             "RSA",
+            "EC",
             "P-",
             "Ed",
             "DSA",
@@ -167,7 +203,7 @@ struct Name<'a> {
 fn names_of<'a>(asked: &Asked<'_>, uses: impl Iterator<Item = &'a Use>) -> Vec<Name<'a>> {
     let mut found: Vec<Name<'a>> = Vec::new();
     for new in uses {
-        let hit = asked.hit(&new.algorithm);
+        let hit = asked.hit(&new.algorithm, new.role);
         match found.iter_mut().find(|name| name.written == new.written) {
             Some(name) => {
                 name.hit = name.hit.max(hit);
@@ -347,7 +383,10 @@ fn file_lines(asked: &Asked<'_>, uses: &[&Use]) -> Vec<Line> {
         let part = if !others.is_empty() {
             works_with(&words::a_few(&others, 4))
         } else if names.iter().any(|name| name.hit == Hit::Maybe) {
-            cant_tell("the size is not written there")
+            cant_tell(match asked.name.starts_with(['R', 'D', 'A']) {
+                true => "the size is not written there",
+                false => "the curve is not written there",
+            })
         } else {
             stops("it names nothing else".to_owned())
         };
@@ -420,7 +459,7 @@ fn ssh_parts(asked: &Asked<'_>, seen: &Seen) -> Vec<Part> {
             None => cant_tell("the ssh of today takes none of its other names"),
         });
     }
-    let is_there = |found: &Use| asked.hit(&found.algorithm) != Hit::No;
+    let is_there = |found: &Use| asked.hit(&found.algorithm, found.role) != Hit::No;
     if parts.is_empty() && seen.uses.iter().any(is_there) {
         parts.push(cant_tell("ciphound cannot try this one on SSH"));
     }
@@ -475,7 +514,7 @@ fn tls_parts(
 /// The keys and the signatures of the certificates.
 fn chain_part(asked: &Asked<'_>, seen: &Seen) -> Option<Part> {
     let chain = || seen.uses.iter().filter(|found| found.certificate.is_some());
-    let found = chain().find(|found| asked.hit(&found.algorithm) == Hit::Yes);
+    let found = chain().find(|found| asked.hit(&found.algorithm, found.role) == Hit::Yes);
     if let Some(found) = found {
         let certificate = found.certificate.as_ref()?;
         let is_authority = chain().any(|other| {
@@ -513,17 +552,13 @@ fn chain_part(asked: &Asked<'_>, seen: &Seen) -> Option<Part> {
         return Some(stops(if is_hash {
             format!("{whose} is signed with {name}")
         } else {
-            let a = match name.starts_with(['R', 'E', 'M', 'S', 'X']) {
-                true => "an",
-                false => "a",
-            };
-            format!("{whose} has {a} {name} key")
+            format!("{whose} has {} {name} key", words::a_or_an(&name))
         }));
     }
     if !asked.can_be_in_certificate() {
         return None;
     }
-    if chain().any(|found| asked.hit(&found.algorithm) == Hit::Maybe) {
+    if chain().any(|found| asked.hit(&found.algorithm, found.role) == Hit::Maybe) {
         return Some(cant_tell("the size of a key in its chain is not known"));
     }
     let is_missing = seen.not_read.iter().any(|doubt| {
@@ -615,7 +650,9 @@ fn read_exchange(
     use tls::Answer as A;
     let why = |answer: &A| match answer {
         A::Failed(failure) | A::NotOpen(failure) => server::reason(*failure).to_owned(),
-        A::Alert(alert) => format!("the server refused with the alert {alert}"),
+        A::Alert(alert) | A::Stopped(alert) => {
+            format!("the server refused with the alert {alert}")
+        }
         A::Other(said) => format!("the server sent {}", clean::text(said, 80)),
         _ => "the answer says nothing about it".to_owned(),
     };
@@ -860,7 +897,7 @@ mod tests {
                 rules: &rules,
                 network: None,
             }
-            .hit(found)
+            .hit(found, Role::Signature)
         };
         assert_eq!(rules.meant("diffie-hellman").as_deref(), Some("DH"));
         for found in ["DH", "DH-2048", "DH-4096"] {
@@ -871,6 +908,55 @@ mod tests {
         assert_eq!(hit("RSA-2048", "RSA-4096"), Hit::No);
         assert_eq!(hit("P-256", "SecP256r1MLKEM768"), Hit::No);
         assert_eq!(hit("X25519", "X25519MLKEM768"), Hit::No);
+        // The name of the signature and the name of its curve are the same key.
+        for found in ["P-256", "P-384", "P-521", "secp256k1", "EC"] {
+            assert_eq!(hit("ECDSA", found), Hit::Yes, "{found}");
+            assert_eq!(hit("P-384", "ECDSA"), Hit::Maybe, "{found}");
+        }
+        for found in ["P-256", "Ed25519", "ECDSA", "static ECDH"] {
+            assert_eq!(hit("EC", found), Hit::Yes, "{found}");
+        }
+        assert_eq!(hit("AES", "AES-128-GCM"), Hit::Yes);
+        assert_eq!(hit("ECDSA", "RSA-2048"), Hit::No);
+        assert_eq!(hit("ECDSA", "Ed25519"), Hit::No);
+        let asked = Asked {
+            name: "ECDH",
+            rules: &rules,
+            network: None,
+        };
+        assert_eq!(asked.hit("P-256", Role::KeyExchange), Hit::Yes);
+        assert_eq!(asked.hit("P-256", Role::Signature), Hit::No);
+        assert!(!asked.groups().is_empty());
+    }
+
+    #[test]
+    fn a_certificate_falls_with_the_name_of_its_signature() {
+        let place = Place {
+            host: "a.example".to_owned(),
+            port: 443,
+            ..Place::default()
+        };
+        let key = |algorithm: &str| Use {
+            algorithm: algorithm.to_owned(),
+            written: algorithm.to_owned(),
+            role: Role::Signature,
+            place: place.clone(),
+            standing: Standing::Chosen,
+            certificate: Some(crate::model::Certificate::default()),
+        };
+        for (algorithm, name, expected) in [
+            ("P-256", "ECDSA", STOPS),
+            ("P-384", "EC", STOPS),
+            ("RSA-2048", "ECDSA", WORKS),
+        ] {
+            let mut found = ssh(&[]);
+            found.seen[0].service = Service::Tls;
+            found.seen[0].uses = vec![key(algorithm)];
+            found.seen[0].place = place.clone();
+            // "EC" is also a key exchange, and there is no network to ask here.
+            let line = without(name, &found);
+            assert_eq!(line.state, expected, "{algorithm} without {name}");
+        }
     }
 
     #[test]

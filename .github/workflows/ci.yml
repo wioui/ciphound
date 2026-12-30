@@ -77,7 +77,7 @@ jobs:
           done
           tools/formula.sh 0.0.0 dist | ruby -c
 
-  # Each change of rules/products, made on the real nginx, Apache, HAProxy, Caddy and OpenSSH.
+  # Each change of rules/products, made on the real servers of web, SSH and mail.
   products:
     runs-on: ubuntu-latest
     timeout-minutes: 20

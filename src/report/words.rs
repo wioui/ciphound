@@ -51,7 +51,9 @@ pub fn doubt(doubt: &NotRead, has_place: bool) -> String {
     let place = has_place.then(|| doubt.place.to_string());
     match (doubt.what, place) {
         // A file, an entry or a tool is where its doubt is: "this file of a.py:6" says it twice.
-        (Subject::File | Subject::Entry | Subject::Tool, _) => doubt.place.to_string(),
+        (Subject::File | Subject::Named | Subject::Entry | Subject::Tool, _) => {
+            doubt.place.to_string()
+        }
         (Subject::PostQuantum, place) => format!(
             "if {} accepts post-quantum when nothing else is offered",
             place.as_deref().unwrap_or("it")
@@ -91,6 +93,14 @@ pub fn sentence(text: &str) -> String {
     }
 }
 
+/// "an RSA-1024 key", "a P-256 key": the first letter as it is said.
+pub fn a_or_an(name: &str) -> &'static str {
+    match name.starts_with(['R', 'E', 'M', 'S', 'X']) {
+        true => "an",
+        false => "a",
+    }
+}
+
 /// "1 change", "3 changes"
 pub fn plural(count: usize, noun: &str) -> String {
     let s = if count == 1 { "" } else { "s" };
@@ -107,7 +117,23 @@ pub fn state(state: State, when: Option<When>, today: Date) -> String {
     }
 }
 
-/// The worst use, wherever it was seen: what is only to plan is not one. A change does not always
+/// "3 files, not counted. weak today: TLS 1.0 and RC4", with its label.
+pub fn about_tests(report: &Report) -> Option<(String, String)> {
+    let answers = report.tests.iter().flat_map(|port| &port.answers);
+    let mut names: Vec<&str> = Vec::new();
+    for answer in answers.filter(|answer| answer.state == State::Weak) {
+        if !names.contains(&answer.found.algorithm.as_str()) {
+            names.push(&answer.found.algorithm);
+        }
+    }
+    let mut text = format!("{}, not counted", plural(report.test_files, "file"));
+    if !names.is_empty() {
+        text += &format!(". {}: {}", State::Weak.word(), a_few(&names, 4));
+    }
+    (report.test_files > 0).then(|| ("Tests".to_owned(), text))
+}
+
+/// The worst use, wherever it was seen: what has to change one day is not one. A change does not always
 /// go with it.
 fn worst(report: &Report) -> Option<(State, String)> {
     let answers = report.ports.iter().flat_map(|port| &port.answers);
@@ -118,7 +144,7 @@ fn worst(report: &Report) -> Option<(State, String)> {
 }
 
 /// What the first line says, in every view. "Nothing to change" needs two things: everything that
-/// counts was read, and no use is worse than `to plan`. No state: it is a count, or nothing at all.
+/// counts was read, and no use is worse than `change one day`. No state: it is a count, or nothing at all.
 pub fn verdict(report: &Report) -> (Option<State>, String) {
     let not_read = report.ports.iter().flat_map(|port| &port.seen.not_read);
     let doubts = not_read.filter(|doubt| fix::matters(doubt.what)).count();
@@ -132,7 +158,13 @@ pub fn verdict(report: &Report) -> (Option<State>, String) {
     match (mine.count(), worst) {
         (0, Some((state, words))) => (Some(state), words),
         (0, None) if doubts > 0 => (Some(State::CantTell), State::CantTell.word().to_owned()),
-        (0, None) if report.ports.is_empty() => (None, "nothing read".to_owned()),
+        (0, None) if report.ports.is_empty() => {
+            let words = match report.read {
+                0 => "nothing read",
+                _ => "no cryptography found",
+            };
+            (None, words.to_owned())
+        }
         (0, None) => (Some(State::Fine), "nothing to change".to_owned()),
         (count, _) if doubts > 0 => (
             None,

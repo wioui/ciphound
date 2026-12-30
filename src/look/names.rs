@@ -232,6 +232,18 @@ pub fn is_marker(name: &str) -> bool {
         || name.starts_with("kex-strict-c")
 }
 
+/// The name of SSH in "ssh-rsa in: HostKeyAlgorithms ssh-rsa", as `files::ssh` writes it.
+pub fn first_word(written: &str) -> &str {
+    written.split(' ').next().unwrap_or(written)
+}
+
+/// Is this file for a server of SSH? "/etc/ssh/sshd_config.d/50-us.conf"
+pub fn is_sshd(path: &str) -> bool {
+    let mut parts = path.rsplit('/');
+    let is_it = |part: Option<&str>| part.is_some_and(|part| part.contains("sshd"));
+    is_it(parts.next()) || parts.next() == Some("sshd_config.d")
+}
+
 /// None when ciphound does not know it: the report then says so.
 pub fn ssh_key_exchange(name: &str) -> Option<Parts> {
     use Role::KeyExchange;

@@ -28,5 +28,10 @@ pub fn report(
     let mut report = judge::report(place.unwrap_or(""), found.seen, rules, today);
     report.title = found.title;
     report.notes = found.notes;
+    report.read = found.read;
+    report.test_files = found.tests.files;
+    let tests = found.tests.seen.into_iter();
+    report.tests = tests.map(|seen| judge::judge(seen, rules)).collect();
+    report.notes.extend(report::words::about_tests(&report));
     Ok(report)
 }

@@ -14,17 +14,22 @@ use jiff::civil::Date;
 use crate::console::Console;
 use crate::errors::{CiphoundError, Result};
 use crate::model::{Report, State};
-use crate::net::Network;
+use crate::net::{Network, a_few_at_once};
 use crate::report::terminal::{self, Screen};
-use crate::report::{cyclonedx, data, html, lock};
+use crate::report::words::plural;
+use crate::report::{cyclonedx, data, html, lock, many};
 use crate::rules::Rules;
 use crate::{VERSION, clean, fix, profile, without};
 
 const SLOGAN: &str = "Where do we use it, and how do we fix it?";
-const EXAMPLES: [(&str, &str); 7] = [
+const EXAMPLES: [(&str, &str); 8] = [
     ("ciphound", "the tools and the services of this machine"),
     ("ciphound example.com", "a site and its SSH"),
     ("ciphound example.com:22", "one port only"),
+    (
+        "ciphound a.example b.example",
+        "many places, one answer for each",
+    ),
     ("ciphound ./code", "the files of a project"),
     ("ciphound cbom.json", "the CBOM of another tool"),
     (
@@ -103,15 +108,16 @@ fn run(given: &[String], console: &Console) -> Result<u8> {
         }
         _ => {}
     }
-    let place = one(&words)?;
-    if let Some(word) = place
-        && !Path::new(word).exists()
-        && let Some(name) = rules.meant(word)
-    {
+    let mut names = words.iter().filter(|word| !Path::new(word).exists());
+    if let Some((word, name)) = names.find_map(|word| Some((word, rules.meant(word)?))) {
         let message = format!("{name} is an algorithm, not a place");
         let next = format!("What stops without it: ciphound without {word} example.com");
         return Err(CiphoundError::usage(message, next));
     }
+    if words.len() > 1 {
+        return many_places(&words, &out, &rules, today, screen);
+    }
+    let place = words.first().copied();
     console.say(&match place {
         Some(place) => format!("Looking at {place}"),
         None => "Asking the tools of this machine".to_owned(),
@@ -128,6 +134,64 @@ fn run(given: &[String], console: &Console) -> Result<u8> {
     };
     out.write(&text, is_data)?;
     Ok(u8::from(fails(&report, &options)))
+}
+
+/// Many places, each with its own answer. One that does not answer hides none of the others.
+fn many_places(
+    words: &[&str],
+    out: &Out,
+    rules: &Rules,
+    today: Date,
+    screen: Screen,
+) -> Result<u8> {
+    /// Each server gets a few connections of its own.
+    const AT_ONCE: usize = 8;
+    let options = out.options;
+    if options.get_flag("html") || options.contains_id("cbom") {
+        let next = "For many places, use --json, or run ciphound for each one";
+        return Err(CiphoundError::usage(
+            "--html and --cbom are for one place",
+            next,
+        ));
+    }
+    let mut places: Vec<&str> = Vec::new();
+    for word in words {
+        if !places.contains(word) {
+            places.push(word);
+        }
+    }
+    many::check(&places)?;
+    out.console
+        .say(&format!("Looking at {}", plural(places.len(), "place")));
+    let found = a_few_at_once(&places, AT_ONCE, |place| {
+        // Its own network: the time for a server is not the one for all of them.
+        report(Some(place), rules, &Network::default(), today, options)
+    });
+    let asked: Vec<many::Asked<'_>> = places
+        .iter()
+        .zip(found)
+        .map(|(place, found)| {
+            let broken = || {
+                let message = "ciphound stopped on this one";
+                let next =
+                    "This is a mistake of ciphound: https://github.com/wioui/ciphound/issues";
+                Err(CiphoundError::new("broken", message, next))
+            };
+            (*place, found.unwrap_or_else(broken))
+        })
+        .collect();
+    let is_json = options.get_flag("json");
+    let text = match is_json {
+        true => data::to_json(&many::to_json(&asked, rules)),
+        false => many::to_terminal(&asked, rules, screen),
+    };
+    out.write(&text, is_json)?;
+    // Without the answer of one of them, nobody can say that nothing was found.
+    if asked.iter().any(|(_, found)| found.is_err()) {
+        return Ok(2);
+    }
+    let mut reports = asked.iter().filter_map(|(_, found)| found.as_ref().ok());
+    Ok(u8::from(reports.any(|report| fails(report, options))))
 }
 
 /// Nothing, or one place.
@@ -219,12 +283,6 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
     let file = Path::new(folder).join(lock::NAME);
     let old = read_lock(&file)?;
     let report = crate::report(Some(folder), rules, &Network::default(), today)?;
-    // What could not be read can hold a use that nobody sees: it is said each time, and fails.
-    let not_read = || report.ports.iter().flat_map(|port| &port.seen.not_read);
-    let doubts: Vec<String> = not_read()
-        .map(|doubt| format!("can't tell: {}: {}", doubt.place, doubt.reason))
-        .collect();
-    let unread = not_read().filter(|doubt| fix::matters(doubt.what)).count();
     if out.options.get_flag("check") {
         if old.is_empty() {
             let message = format!("There is no {} in {}", lock::NAME, clean::text(folder, 200));
@@ -234,19 +292,23 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
                 "Write it: ciphound lock",
             ));
         }
+        // What could not be read can hold a use that nobody sees: it fails too, until somebody
+        // accepts it in the file.
         let problems = lock::check(&report, &old, today);
-        let mut lines = match (problems.is_empty(), unread) {
-            (true, 0) => vec![format!("{} says all that ciphound found", lock::NAME)],
-            (true, _) => vec![format!(
-                "{} says all that ciphound found, and something was not read",
+        let mut lines = problems.clone();
+        if problems.is_empty() {
+            let accepted = match lock::accepted(&report, &old) {
+                0 => String::new(),
+                count => format!(", with {}", plural(count, "accepted doubt")),
+            };
+            lines.push(format!(
+                "{} says all that ciphound found{accepted}",
                 lock::NAME
-            )],
-            (false, _) => problems.clone(),
-        };
+            ));
+        }
         lines.extend(lock::gone(&report, &old));
-        lines.extend(doubts);
         out.console.write(&format!("\n  {}\n", lines.join("\n  ")));
-        return Ok(u8::from(!problems.is_empty() || unread > 0));
+        return Ok(u8::from(!problems.is_empty()));
     }
     let text = lock::write(&report, &old);
     std::fs::write(&file, &text).map_err(|error| {
@@ -254,9 +316,22 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
         CiphoundError::new("not_written", message, "Check the rights of the folder.")
     })?;
     let uses = text.matches("[[use]]").count();
-    let count = crate::report::words::plural(uses, "use");
+    let mut count = plural(uses, "use");
+    let doubts = text.matches("[[doubt]]\n").count();
+    if doubts > 0 {
+        count += &format!(" and {}", plural(doubts, "doubt"));
+    }
     let mut lines = vec![format!("{} written: {count}", file.display())];
-    lines.extend(doubts);
+    // The same words as `--check`: what is left to do.
+    let left = lock::check(&report, &text, today);
+    if !left.is_empty() {
+        lines.extend(left);
+        lines.push(format!(
+            "--check fails until this is changed or accepted: write why in accepted, and a day \
+             in until, in {}",
+            lock::NAME
+        ));
+    }
     out.console.write(&format!("\n  {}\n", lines.join("\n  ")));
     Ok(0)
 }
@@ -295,7 +370,7 @@ fn command() -> Command {
         .version(VERSION)
         .disable_version_flag(true)
         .about(SLOGAN)
-        .override_usage("ciphound [PLACE] [options]")
+        .override_usage("ciphound [PLACE ...] [options]")
         .help_template("usage: {usage}\n\n{about}\n\n{all-args}{after-help}")
         .after_help(format!("examples:\n{}", examples.join("\n")))
         .color(ColorChoice::Never)
@@ -426,11 +501,31 @@ mod tests {
                 "ciphound --help",
             ),
             ("a.example --all=1", "usage", "--all", "ciphound --help"),
+            ("lock ./a ./b", "usage", "Give one place", "One place"),
+            // Said before any connection.
             (
-                "a.example b.example",
+                "a.example b.example:0",
                 "usage",
-                "Give one place",
-                "One place",
+                "is not a port",
+                "1 to 65535",
+            ),
+            (
+                "a.example rsa",
+                "usage",
+                "RSA is an algorithm",
+                "ciphound without",
+            ),
+            (
+                "a.example b.example --html",
+                "usage",
+                "for one place",
+                "--json",
+            ),
+            (
+                "a.example b.example --cbom",
+                "usage",
+                "for one place",
+                "--json",
             ),
             (
                 "p-256",
