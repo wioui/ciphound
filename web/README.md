@@ -8,8 +8,8 @@ browser ─► Worker (src/worker.js) ─► the probe (../src/bin/probe.rs) ─
              └─► D1: results, for 24 hours
 ```
 
-**It is deployed since 29 December 2026, behind a login**: only its owner can open it. The last part of
-this file says what was not tried there yet.
+**It is open to everybody**, at <https://ciphound.welvet.co>. The last part of this file says what was not
+tried there yet.
 
 | Where | What |
 |---|---|
@@ -221,15 +221,23 @@ The prices were read on 29 December 2026:
 
 ## What is not done
 
-**Tried at Cloudflare, behind the login:** the pages and their files, four looks through the real
-container and the real D1, and the rate limit. The first look took 7 seconds, because the container
-had to start. The next ones took less than half a second.
+**Tried at Cloudflare**, on 30 December 2026, as a visitor without an account:
 
-**Not tried there yet:**
+- The first page, its styles and its image arrive as they are in `public/`: Cloudflare adds nothing to them.
+- A look goes through the real container and the real D1. It took 4 to 7 seconds when the container had to
+  start, and less than half a second after.
+- A result that is erased is gone at once. No result older than 24 hours was left in the table.
+- The sixth request to `/look` in 10 seconds is refused.
 
-- What a visitor without the login gets: the headers, and that Cloudflare adds nothing to a page.
-- To erase a result, and the cleaning after 24 hours.
-- `wrangler dev`.
+**To repair:** Cloudflare still adds the headers `nel` and `report-to`. With them, a browser that cannot open
+a page can tell another address of Cloudflare, with the address of the page. The setting is Network Error
+Logging, in the table above. This must print nothing:
+
+```sh
+curl -sI https://ciphound.welvet.co | grep -i -E '^(nel|report-to)'
+```
+
+**Not tried yet:** `wrangler dev`.
 
 **Not there:**
 
