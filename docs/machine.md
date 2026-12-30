@@ -77,7 +77,7 @@ The arguments are fixed. `PORT` is the port that ciphound opened.
 
 For TLS, ciphound sends nothing: it reads the first message and closes. So the tool never gets a
 certificate, and never sends a request. For SSH, ciphound gives its own name,
-`SSH-2.0-ciphound_0.1.0`, reads the lists of `ssh`, and closes before any key exchange.
+`SSH-2.0-ciphound_0.1.1`, reads the lists of `ssh`, and closes before any key exchange.
 
 What it reads:
 
@@ -97,6 +97,10 @@ What it reads:
 | A file that cannot be opened, an `Include` with a variable, too many files | The same: "its settings cannot be checked". |
 | A `KexAlgorithms` line for every server | It is the line to change, with its file and its number. |
 | A `KexAlgorithms` line under a `Match` that only `ssh` can answer | `can't tell` whether it applies. |
+
+ciphound also looks for what is written for GitHub, such as `Host github.com` or `Match host`. When these
+lines only have what [GitHub refuses](https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/)
+from 13 January 2027, the screen says so, with the line. They are read, and no connection is made.
 
 To see it yourself: `ssh -G any-server` shows what `ssh` uses. With a `Match exec`, it runs that
 command.

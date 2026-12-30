@@ -12,7 +12,7 @@ Each use of cryptography gets one state. This is the order, from the worst.
 | [weak today](#weak-today) | `weak` | Broken or refused today. |
 | [stops on 15 March 2027](#stops) | `stops` | Somebody said that they will refuse it. |
 | [readable later](#readable-later) | `readable_later` | The key exchange is not post-quantum. |
-| [to plan](#to-plan) | `plan` | It has to change one day, and nothing refuses it yet. |
+| [change one day](#change-one-day) | `plan` | It has to change one day, and nothing refuses it yet. |
 | [can't tell](#cant-tell) | `cant_tell` | No answer, not readable, or unknown. |
 | [fine](#fine) | `fine` | Nothing known against it. |
 
@@ -32,7 +32,7 @@ Broken or refused today: TLS 1.0, RC4, RSA-1024, a SHA-1 signature. Each one has
 proves it.
 
 ```
-  weak today      protocol: TLS 1.1, TLS 1.0
+                  protocol: TLS 1.1, TLS 1.0
                   The standard forbids it since 2021.
                   https://www.rfc-editor.org/rfc/rfc8996.html
 ```
@@ -63,6 +63,10 @@ Somebody said that they will refuse it. ciphound says who, when, and gives the l
 ```
 
 - The day can be a date, or a release: "stops with the next OpenSSH".
+- It can be about one server: GitHub refuses `ssh-rsa` from 13 January 2027. In the settings of a client,
+  a line counts for GitHub when its `Host` or its `Match` is for it.
+- A certificate that ends before the day is renewed before it. So the date is still on the screen: a
+  renewal by the same authority would be refused.
 - A certificate that ends soon stops too: "stops on 3 January 2027: the certificate ends". When the
   day is over, it is `weak today: the certificate ended`.
 - ciphound does not only read the date. It tries it: is there a P-256 authority in the chain? Is
@@ -109,16 +113,17 @@ Each one is `weak today`, and not only `readable later`, when:
 - it is in a file or in code: nothing there shows what a connection gets.
 
 A Diffie-Hellman without a key for each connection, `TLS_DH_*`, is always `weak today`: it is static,
-or nothing proves who the server is. SSH has its own rules, and nothing changes for it.
+or nothing proves who the server is. Port 25 is the exception for the second one: between servers of
+mail, the sender does not have to check it. SSH has its own rules, and nothing changes for it.
 
-### to plan
+### change one day
 
 It has to change one day, and nothing refuses it yet here: RSA and elliptic curve signatures, a key
 exchange that is offered and not chosen, TLS 1.2. When one service said that it will refuse it, the line
 names it: GitHub for `diffie-hellman-group-exchange-sha256`, AWS for a new certificate with a P-256 key.
 
 ```
-  to plan         signature: RSA-2048 of shop.example
+  change one day  signature: RSA-2048 of shop.example
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
 ```
@@ -150,6 +155,10 @@ With `--all`:
 - A name that the rules do not know has the state `cant_tell`.
 - So has what is weak or not by what it protects, when nothing shows what that is: MD5 or SHA-1
   in code.
+- So has a file that names cryptography and that ciphound does not read, a link that leaves the folder,
+  and an include that leads nowhere. [commands.md](commands.md#what-was-not-read) has the list.
+- MD5 or SHA-1 that is imported and not called is in doubt too. An import of RC4, 3DES or MD4 is
+  `weak today`: nothing protects with them.
 - What could not be read at all is in the `not_read` list of the JSON, with `what`, `reason` and
   `next`. The first screen shows under `Can't tell` what can hide a change, and counts the others:
   "2 not read".
@@ -161,7 +170,11 @@ With `--all`:
                   https://www.rfc-editor.org/rfc/rfc6151.html
 ```
 
-**What to do.** Do what the line says, then ask again. In CI: `--fail-on any`.
+Under `Not read`, the first screen names a certificate that the settings of a server use and that is not in
+the folder. It is not a doubt about these files: ask the site.
+
+**What to do.** Do what the line says, then ask again. In CI: `--fail-on any`. For a project, `cbom.lock`
+can [accept a doubt](ci.md#accept-a-doubt), with a reason and a day.
 
 ### fine
 
@@ -253,7 +266,7 @@ application waits for this application. In the JSON, these fixes are in `waits`,
 | Risk | Meaning |
 |---|---|
 | `safe` | Nothing is expected to stop working. Today: a new certificate, while the old one stays until the check is good. |
-| `test it` | Something could stop working, such as an old client. Try it before production. |
+| `test it` | Something could stop working, such as an old client. Try it before production. On port 25, a sender that is too old can then come without TLS. |
 | `your call` | Only your team knows if it is wanted. Today: a check of certificates that a test turns off, and TLS 1.2 to turn off at Cloudflare, where the way to keep it is paid. |
 
 ## Other words

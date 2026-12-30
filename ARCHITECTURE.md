@@ -21,6 +21,9 @@ This is how the program works today. What is marked *later* is not built yet.
 
 Facts and judgement are apart: a rule can change tomorrow, what was seen cannot.
 
+**One certificate, one answer.** From a site, a file or a CBOM, it goes through the same reader, the same
+search of its root and the same judge. A test asks the three and compares.
+
 ## Folders
 
 ```
@@ -29,18 +32,19 @@ src/
   model.rs                   the objects below
   look/
     server.rs                a host: chooses TLS or SSH, and turns the answers into uses
-    tls.rs  ssh.rs           the questions, and how to read the answers
+    tls.rs  ssh.rs  mail.rs  the questions, and how to read the answers
     certificate.rs           a chain: its keys, its signatures, its authorities
     names.rs  bytes.rs       the names of TLS and SSH, and a reader of bytes
     machine.rs  machine/     the tools and the services of this machine
-    files/                   one file for each format: nginx, ssh, openssl, terraform...
-    code/                    Python, JavaScript, TypeScript and Go
+    files/                   the walk, what a file includes, what is not read, and one file for each
+                             format: nginx, ssh, openssl, terraform...
+    code/                    Python, JavaScript, TypeScript and Go, and the names of their libraries
     bom.rs  bom/             the CBOM of another tool, and how other tools write the names
   rules.rs  judge.rs         the rules, and what they say about a use
   fix.rs  fix/               what to change: on a server, in a file, in code, for a tool
   profile.rs                 what does not match the rules of NIST, the EU and CNSA 2.0
   without.rs                 what stops without an algorithm
-  report/                    terminal, data (JSON), html, cyclonedx, lock, whippet
+  report/                    terminal, many (places), data (JSON), html, cyclonedx, lock, whippet
   clean.rs  console.rs  errors.rs  net.rs  shell.rs
   bin/probe.rs               the check of a server, for the website
 rules/                       the data. build.rs refuses a rule without its source
@@ -96,6 +100,7 @@ counts. For what is weak today, offered is enough: "still accepts TLS 1.0".
 | The product and its version, from an SSH greeting. *Later*: from a package | The change for this version |
 | The provider, from its name or its address | The setting of this provider |
 | Only the answer of a site | What has to change, with the line for nginx. The first screen names the other products, and `--all` shows them |
+| Only the answer of a server of mail | The same, with the line for Postfix or Dovecot: the port says which |
 | The lists that an SSH server offers | The whole new line, never `-` or `^`: OpenSSH does them on its default list, and a shorter list would grow |
 
 **One change for many places.** Fixes that are the same change are joined, as in rootrex. The order:
@@ -137,7 +142,7 @@ read = 2026-12-29
 |---|---|
 | `algorithms.toml` | Names, other names, what a quantum computer breaks, what is weak today, what has to change one day, and what is weak or not by what it protects. |
 | `changes.toml` | What stops, when, who said it. |
-| `products/` | OpenSSH, OpenSSL, nginx, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
+| `products/` | OpenSSH, OpenSSL, nginx, Postfix, Dovecot, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
 | `profiles/` | What the rules of NIST, the EU and CNSA 2.0 do not accept, and from which day. |
 
 The fixes for the tools of this machine, for a line of a file and for code are not here: they are
@@ -170,6 +175,9 @@ closed, so it gets two seconds. `example.com:8443` asks this port only.
 Port 22 is asked for SSH, the others for TLS. An answer that starts with `SSH-` is an SSH server, and
 ciphound asks it again as one: `ssh.github.com` is SSH on port 443.
 
+**Many places** are looked at 8 at a time. Each one has its own connections, its own time and its own
+report, so a slow one takes nothing from the others. Only the table and the exit code join them.
+
 ### TLS
 
 Question 1 uses a TLS library. For the others, ciphound writes the first message itself, the
@@ -187,6 +195,7 @@ accepts it.
 | 8 | TLS 1.2, only the suites where the key of the certificate encrypts | Is this key exchange still open? |
 | 9 | TLS 1.2, only the suites with the old Diffie-Hellman | The same, and the size of its prime |
 | 10 | The same as 4, without the old Diffie-Hellman | Is something left for a browser? Only asked when 1 got a clear no, and 4 got the old Diffie-Hellman |
+| 11, 12 | TLS 1.1, then 1.0, with nothing to sign | Only asked when 6 or 7 began, then stopped: a Red Hat 9 says yes to TLS 1.0, then cannot sign with SHA-1. Can a client without this signature open it? |
 
 Questions 2 and 3 need no cryptography. The list of keys (`key_share`) is empty, so the server must
 name the group that it wants in a HelloRetryRequest. On 12 large sites, 10 gave a clear answer, in
@@ -221,6 +230,19 @@ less than 100 ms for each question. The two others reset the connection.
 - When a server forgets to send an authority of the public web, ciphound cannot read its key: `can't
   tell`. Some visitors cannot open this site at all.
 - When only old versions answer, the update comes first: no fix about post-quantum is given.
+
+### Mail
+
+The ports 465, 993 and 995 start with TLS. On 25 and 587 (SMTP), 143 (IMAP) and 110 (POP3), the server
+speaks in clear first: `src/look/mail.rs` asks for STARTTLS, then the questions are those of a site.
+
+- SMTP needs a name: `EHLO ciphound.invalid`, a name that belongs to nobody. The name of this machine is
+  not sent, and no address and no message are.
+- A server of mail can wait before it answers, against spam. So the time is longer: 10 seconds for a
+  connection, 45 for all.
+- No browser opens it. So only a change with `mail = true` is for it, and no title talks of browsers.
+- Port 25 is between servers. The sender does not have to check the certificate, so no date about it counts,
+  and a connection without one is fine there. When TLS fails, a sender can send in clear: the change says so.
 
 ### SSH
 
@@ -293,27 +315,36 @@ settings come first, and the code second.
 | `openssl.cnf` | `Groups`, `MinProtocol`, `CipherString` |
 | Terraform | `ssl_policy` on AWS and Google, `min_tls_version` on Azure |
 | Dockerfile (*later*) | The base image, and the OpenSSL that it brings |
-| Certificates, public keys | Type, size, signature, end |
+| Certificates, public keys, in PEM or DER | Type, size, signature, end, and the root of the public web above |
 | Apache, HAProxy | `SSLProtocol`, `SSLOpenSSLConfCmd`, `ssl-default-bind-curves`, `ssl-min-ver` |
 | Traefik, Envoy, Caddy | `curvePreferences`, `ecdh_curves`, `curves`, the lowest version |
 | Kubernetes, `java.security` | TLS of an Ingress, keys of cert-manager, `jdk.tls.*` |
+
+**Nothing is skipped in silence.** A file has one of three ends: a reader knows it, nothing in it names
+cryptography, or it is in doubt. `files/kinds.rs` has the words of cryptography that make the difference, and
+the folders that a tool makes. `files/includes.rs` follows what a file includes: in the folder it is read,
+and elsewhere it is a doubt. A link is never followed, because it can lead to any file of the machine: what
+it leads to is read where it is, or is a doubt.
 
 **A missing line counts too.** In Terraform, an AWS load balancer without `ssl_policy` still accepts
 TLS 1.0. *Later*: the same in CloudFormation and the CDK.
 
 **Code** (experimental): Python, JavaScript, TypeScript and Go, read with
 [ast-grep](https://ast-grep.github.io).
-Only clear settings: the lowest version, a list of groups or ciphers, checks that are turned off, the
-type and size of a key, the algorithm of a token.
+Clear settings: the lowest version, a list of groups or ciphers, checks that are turned off, the type and
+size of a key, the algorithm of a token. And the import of a weak algorithm, when no call in the file shows
+it: `crypto/rc4` is `weak today`, MD5 is `can't tell`.
 
 | Trap | What ciphound does |
 |---|---|
 | MD5 or SHA-1 for a cache key | `can't tell`, never `weak`: nothing in the code says what it protects. *Later*: `usedforsecurity=False` is respected |
 | A name in a comment or a text | Only a call or a setting counts |
 | `!MD5` in a list of ciphers | `!`, `-`, `+` and `^` are read |
-| Copies of libraries | `vendor`, `third_party` and `node_modules` are not read |
-| A check that a test turns off | The files of tests are skipped, and counted. In the others, the risk of its fix is `your call` |
-| A language that ciphound does not read, such as Java | `can't tell`, with the number of files |
+| Copies of libraries | `node_modules` is not read. `vendor` and `dist` neither, when git ignores them. In git, their settings are read and their code is `can't tell` |
+| A check that a test turns off | The files of tests are read apart, and not counted. In the others, the risk of its fix is `your call` |
+| A folder `test` that is a place where the project runs | Next to `prod`, or in `overlays`, it is read as the others |
+| A language that ciphound does not read, such as Java | `can't tell`, with the number of files, when one names cryptography |
+| An old version in a table, a variable or a list | `can't tell`: nothing shows if it is used. A comparison is nothing |
 | The size is not on the line | `can't tell` |
 
 One file of a kind that ciphound does not read is an error: it is not a file with nothing to change.
@@ -321,8 +352,9 @@ One file of a kind that ciphound does not read is an error: it is not a file wit
 ## CBOM
 
 **Read.** CycloneDX 1.6 and 1.7 from CBOMkit, cdxgen, Trivy and others. Each entry becomes a use
-whose proof is "said by another tool". Then the same judge gives states and dates. A CBOM does not
-say which setting to change, so no fix is given. The tests hold the names as these tools write them.
+whose proof is "said by another tool". Then the same judge gives states and dates. When it does not say if a
+public authority signed a certificate, and that can change the answer, it is a doubt. A CBOM does not say
+which setting to change, so no fix is given. The tests hold the names as these tools write them.
 
 **Write.** CycloneDX 1.7, or 1.6 when asked. Both were checked by hand with the official schema: no
 test does it.
@@ -343,10 +375,15 @@ Each report ends with the next dates. ciphound does not only read them, it tries
 | Change | How it is tried |
 |---|---|
 | The next `ssh` of OpenSSH | Take the old Diffie-Hellman out of the lists. Is something left? |
-| The next `sshd` of OpenSSH (*later*) | The same, with the lists of the clients of this machine |
+| The next `sshd` of OpenSSH | The same, for the settings and the tools of a client: is something left without X25519 and P-256 alone? |
+| GitHub on 13 January 2027 | Do the settings for `github.com` have something else than `ssh-rsa` and `diffie-hellman-group-exchange-sha256`? |
 | Windows on 23 February 2027 | Is the root of the chain a P-256 one? |
 | Chrome, Edge, Firefox and Apple on 15 March 2027 | Is there a P-256 authority in the chain? |
+| A new certificate of a P-256 authority, from 15 January 2027 | Apple forbids it. Does the certificate of today come from one? Its renewal needs another |
 | The end of a certificate or a version | Its date |
+
+A date when something is refused is never hidden, whatever the height of the screen. It is said also when the
+certificate of today ends before it: the renewal could come from the same authority.
 
 `ciphound without p-256` asks the same question, with a change of your own.
 
@@ -383,7 +420,16 @@ file = "deploy/nginx.conf"
 - A person can add `accepted` and `until`. ciphound keeps them.
 - `ciphound lock --check` fails when a use is not in the file, or when `until` is over. It names the
   line. When a use is gone, it only says so.
-- What could not be read can hold a use that nobody sees: it is said each time, and `--check` fails.
+- What could not be read can hold a use that nobody sees. It is a `[[doubt]]`, and `--check` fails until a
+  person writes `accepted` and `until`. A doubt has no accepted state without an end.
+
+```toml
+[[doubt]]
+reason = "ciphound does not read Java"
+file = "."
+accepted = "The Java team has its own list"
+until = 2027-06-30
+```
 
 ## The website
 
@@ -402,8 +448,8 @@ browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs)
   The Worker has the pages, the limits and the saved results.
 - The first page works without JavaScript, and loads nothing from another site. The Worker sets the
   headers of every response, also of a file.
-- A result starts with three facts: the key exchange, the signature of the certificate, and what is
-  missing. The Worker reads them in the JSON of the program, and judges nothing itself.
+- A result starts with three facts: until when browsers accept the certificate, the key exchange, and what
+  is missing. The first one answers the question of the first page. The Worker reads them in the JSON of the program, and judges nothing itself.
 - **A result is private.** Its address holds a random secret, and a button erases it. It opens for
   24 hours after the look, also a copy made later. No list of the last checks, no ranking.
 - Search engines and AI stay out of the results. `robots.txt` closes them, each one says `noindex`,
@@ -437,7 +483,8 @@ browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs)
 
 ## Tests
 
-No test of `cargo test` needs the network, or another program.
+No test of `cargo test` needs the network. Only `tests/walk.rs` needs other programs: the `openssl` and the
+`ssh-keygen` of the machine make its certificates and keys.
 
 | What | How |
 |---|---|
@@ -445,9 +492,12 @@ No test of `cargo test` needs the network, or another program.
 | Question 1 | Its answer is encrypted, so a small TLS server inside the test plays it. |
 | The screens | `tests/saved` holds what ciphound prints for each server. |
 | A project | `tests/project` holds one file of each kind that ciphound reads, with invented names. `tests/saved` holds its screen, its CBOM, its `cbom.lock`, and what stops without an algorithm. |
+| A folder | `tests/walk.rs` makes small projects: a link, an include, an unknown file, a folder of tests, a certificate in each form. |
+| The same certificate at a site, in a file and in a CBOM | `tests/servers/same.rs` asks for the three, and compares. |
+| The examples of the documentation | `tests/docs.rs` compares each one with `tests/saved`. |
 | Damaged answers | 100,000 damaged copies of the recorded answers. No reader may crash. |
 | Each fix | The same server before and after the change: found, then not found. |
-| Each line and command of `rules/products` | Typed in a container, on the real nginx, Apache, HAProxy, Caddy and OpenSSH. It needs Docker: `cargo test --test servers products -- --ignored`. |
+| Each line and command of `rules/products` | Typed in a container, on the real nginx, Apache, HAProxy, Caddy, OpenSSH, Postfix and Dovecot. It needs Docker: `cargo test --test servers products -- --ignored`. |
 
 ## Dependencies
 

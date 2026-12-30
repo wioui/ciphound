@@ -18,6 +18,9 @@ ciphound cbom.json --fail-on weak       # for CI
   of the file does not count.
 - Each entry of the type `cryptographic-asset` becomes a use: an algorithm, a protocol and its
   cipher suites, a certificate, a key. The nested ones are read too.
+- A certificate has the same answer as at the site or in the file: ciphound judges it with the same rules.
+  A CBOM of another tool does not say if a public authority signed it. When that can change the answer,
+  such as for a P-256 authority, it is `can't tell`: ask the site.
 - The value of a key can be a secret: it is never read.
 - These uses have the standing `said`: another tool says it, and ciphound did not see it.
 - The place is the first one that the entry names, with its line. If it names none, the place is
@@ -88,6 +91,7 @@ What CycloneDX has no field for goes in `properties`, with the prefix `ciphound:
 |---|---|
 | `ciphound:state` | `weak`, `stops`, `readable_later`, `plan`, `cant_tell` or `fine`. The worst of the places of this component. |
 | `ciphound:standing` | `chosen`, `offered`, `written` or `said`. |
+| `ciphound:role`, `ciphound:public`, `ciphound:root` | For a certificate: its role, if it leads to an authority of the public web, and if nobody else signed it. With them, ciphound says the same when it reads its CBOM again. |
 | `ciphound:why` | The reason, in one sentence. Not there for `fine`, and for `stops`: there, see `ciphound:stops` and `ciphound:source`. |
 | `ciphound:stops` | The day somebody refuses it, such as `2027-03-15`. One property for each day. |
 | `ciphound:source` | A link that proves it. One property for each link. |
@@ -152,17 +156,41 @@ date and its link.
 
 ```
 $ ciphound tests/project --profile nist
+
+  tests/project                                         38 changes, 1 not read
+
+  1  weak today: TLS 1.0 is still accepted                             test it
+     Where    app/client.py:9
+     Change   Let Python choose the version: write this constant instead:
+                ssl.PROTOCOL_TLS_CLIENT
+     Undo     Put the old line back
+     Check    ciphound tests/project
+
+  Read          18 files: 5 of code, 1 certificate, 1 of Caddy and 11 of other
+                kinds
+  NIST          Does not match NIST SP 800-131A: SHA-1, RSA-1024 and 3DES, in
+                5 places. https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
+                Does not match NIST IR 8547 (deprecated) after 31 December
+                2030: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
+                https://csrc.nist.gov/pubs/ir/8547/final
+                Does not match NIST IR 8547 (disallowed) after 31 December
+                2035: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
+                https://csrc.nist.gov/pubs/ir/8547/final
+  26 Dec 2036   The certificate of shop.example ends. It is in
+                certs/shop.example.crt:1
+
+  +37 more changes: --all. Rules of 29 December 2026
 ```
 
 ```
   NIST          Does not match NIST SP 800-131A: SHA-1, RSA-1024 and 3DES, in
                 5 places. https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
                 Does not match NIST IR 8547 (deprecated) after 31 December
-                2030: RSA-1024, RSA-2048, X25519, P-256 and 3 others, in 23
-                places. https://csrc.nist.gov/pubs/ir/8547/final
+                2030: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
+                https://csrc.nist.gov/pubs/ir/8547/final
                 Does not match NIST IR 8547 (disallowed) after 31 December
-                2035: RSA-1024, RSA-2048, X25519, P-256 and 3 others, in 23
-                places. https://csrc.nist.gov/pubs/ir/8547/final
+                2035: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
+                https://csrc.nist.gov/pubs/ir/8547/final
 ```
 
 | Profile | The rules |

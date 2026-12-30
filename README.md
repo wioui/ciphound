@@ -11,8 +11,8 @@ refuse the certificates of P-256 authorities. ciphound says if yours is one of t
 change.
 
 Old cryptography stops, one algorithm after the other, and post-quantum takes its place. Show
-ciphound a server, this machine, a project or a CBOM: it shows what they use, the day it stops
-working, and the exact change.
+ciphound a site, a server of mail, this machine, a project or a CBOM: it shows what they use, the day
+it stops working, and the exact change.
 
 ```
 $ ciphound old.example
@@ -29,7 +29,7 @@ $ ciphound old.example
 
   Uses          TLS 1.3 with X25519
                 SSH with ecdh-sha2-nistp384
-  1 Jan 2030    The certificate ends
+  1 Jan 2030    The certificate of weak.example ends
 
   Can't tell    if it accepts post-quantum when nothing else is offered: the
                 server cut the connection
@@ -80,6 +80,7 @@ Then ask from outside, and on the server itself:
 
 ```sh
 ciphound example.com             # what a visitor gets: the site and its SSH
+ciphound mail.example.com:993    # a server of mail
 ciphound /etc/ssh/sshd_config    # the settings of SSH, with the line to change
 ciphound /etc/nginx              # those of nginx
 ```
@@ -92,6 +93,8 @@ ciphound is only on GitHub: a package with this name somewhere else is not this 
 |---|---|
 | `ciphound` | What do the tools and services of this machine really use? |
 | `ciphound example.com` | What does this server use, and what stops working next? Its site and its SSH. |
+| `ciphound mail.example.com:993` | The same for a server of mail: SMTP, IMAP and POP3, with STARTTLS. |
+| `ciphound a.example b.example` | The same for many places at once, the worst first. |
 | `ciphound ./code` | What do the files of these projects use? Settings, certificates and, experimental, code. |
 | `ciphound cbom.json` | The same, from the CBOM of another tool. |
 | `ciphound without p-256 example.com` | What stops working without it? |
@@ -112,7 +115,7 @@ rules, and `--fail-on` makes a CI job fail. More in [docs/commands.md](docs/comm
 | weak today | `weak` | Broken or refused today: TLS 1.0, RC4, RSA-1024, a SHA-1 signature. |
 | stops on 15 March 2027 | `stops` | Somebody said that they will refuse it. With who, when and the link. |
 | readable later | `readable_later` | The key exchange is not post-quantum. What is recorded today can be read with a large quantum computer. |
-| to plan | `plan` | It has to change one day, and nothing refuses it yet: RSA and elliptic curve signatures. |
+| change one day | `plan` | It has to change one day, and nothing refuses it yet: RSA and elliptic curve signatures. |
 | can't tell | `cant_tell` | No answer, not readable, or unknown. Never counted as fine. |
 | fine | `fine` | Nothing known against it. |
 
@@ -130,11 +133,13 @@ client could, `your call` when only your team knows. More in [docs/words.md](doc
 
 - **It changes nothing.** It reads, and you make the change. It writes `cbom.lock` when you ask,
   and the file named with `-o`.
-- **No login, no attack.** It sends what a browser or an SSH client sends before the login, and
-  leaves.
+- **No login, no attack.** It sends what a browser, a mail program or an SSH client sends before the
+  login, and leaves.
 - **Private keys are never opened.** When a file holds a certificate and a key, only the
   certificate is read.
-- **A doubt is never shown as fine.** It says `can't tell`, why, and what to do about it.
+- **A doubt is never shown as fine.** It says `can't tell`, why, and what to do about it. So does a file
+  that names cryptography and that ciphound does not read, a link that leaves the folder, and an include
+  that leads nowhere.
 - **No command comes from outside.** A server, a file or a CBOM gives data, never a line to run.
 - **On your machine, it starts six of your tools:** `ssh`, `git`, `curl`, `python3`, `node` and
   `openssl`, with fixed arguments, toward `127.0.0.1`, never as root. On a Mac, it also starts
@@ -154,7 +159,8 @@ No telemetry, and no account.
 
 ```sh
 ciphound example.com --fail-on stops    # exit code 1 when something is weak or stops
-ciphound lock --check                   # exit code 1 for a use that is not in cbom.lock, or a doubt
+ciphound lock --check                   # exit code 1 for a new use, or a doubt that nobody accepted
+xargs ciphound < servers.txt            # many servers, one line for each
 ```
 
 ```yaml
@@ -172,9 +178,10 @@ make the change and ask again: answers and errors are JSON with fixed names, in
 - ciphound sees only a part of what you have: what a server answers, what your tools offer, and
   what is written in files. Behind a CDN, the answer is the CDN's, and ciphound says so.
 - It does not read compiled programs, key vaults, HSMs or VPNs, and it does not walk the whole disk.
-- What it finds in code is experimental. Only clear settings count, in Python, JavaScript, TypeScript
-  and Go. A value behind a variable is `can't tell`, and so are the files of other languages, such as
-  Java, C or Rust. Tests are skipped, and counted.
+- What it finds in code is experimental: clear settings and the imports of weak algorithms, in Python,
+  JavaScript, TypeScript and Go. A value behind a variable is `can't tell`, and so is a file of another
+  language, such as Java, C or Rust, when it names cryptography.
+- The files of tests are read apart: the screen says what is weak in them, and does not count it.
 - `--profile` names the rules that something does not match, never that a company follows them.
 - The dates are those of the program: each report ends with the day of its rules.
 - On 40 servers, we compared it with `openssl` and `ssh-keyscan`. [docs/accuracy.md](docs/accuracy.md)

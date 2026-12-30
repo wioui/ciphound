@@ -26,7 +26,8 @@ cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
 The tests need no network. They read answers recorded from servers that we made, and the files of
-a project that we made, with invented names. No real site, certificate or person is in a test.
+projects that we made, with invented names. `tests/walk.rs` makes its certificates and keys with the
+`openssl` and the `ssh-keygen` of the machine. No real site, certificate or person is in a test.
 
 | What | Where | How to write it again |
 |---|---|---|
@@ -36,7 +37,8 @@ a project that we made, with invented names. No real site, certificate or person
 | What no program of today can play: a cut, a silence, rubbish | `tests/answers/written` | By hand |
 
 After a change that you want, write the saved screens again, and read the difference in git: it is
-what a person will see. Recording needs OpenSSL 3.5 or later, LibreSSL and `sshd`.
+what a person will see. The examples of the documentation come from these screens: `cargo test --test
+docs` says which ones are old. Recording needs OpenSSL 3.5 or later, LibreSSL and `sshd`.
 
 ## Rules
 
@@ -47,7 +49,7 @@ what a person will see. Recording needs OpenSSL 3.5 or later, LibreSSL and `sshd
 - A doubt is never shown as fine: say `can't tell`, why, and what to do about it.
 - Offered is not used: say what was chosen in a real connection, and what is only possible.
 - A fix comes whole: where, the change, how to undo it, how to check it.
-- A bug fix comes with a test that fails without it.
+- A bug fix comes with a test that fails without it, and with three variants of the bug.
 - A change is done when the three commands pass, the documents say the same as the program, and
   you tried it for real once.
 
@@ -77,8 +79,9 @@ Add your line there, then run the test. It needs Docker:
 cargo test --test servers products -- --ignored --nocapture
 ```
 
-The test starts the real nginx, Apache, HAProxy, Caddy or OpenSSH in a container, with these lines.
-ciphound must find the problem, give the change, and not find it after the change.
+The test starts the real nginx, Apache, HAProxy, Caddy, OpenSSH, Postfix or Dovecot in a container, with
+these lines. ciphound must find the problem, give the change, and not find it after the change.
+`ONLY=Postfix` in front of the command tries one product.
 `docker rmi $(docker images -q ciphound-lab)` removes the images.
 
 `tests/servers/fixes.rs` does the same without Docker, with two recorded servers: one before the
@@ -87,7 +90,7 @@ change, one after.
 ## Style
 
 - Short sentences and simple English words, in the code and on the screen.
-- The same words everywhere: `weak today`, `stops`, `readable later`, `to plan`, `can't tell`,
+- The same words everywhere: `weak today`, `stops`, `readable later`, `change one day`, `can't tell`,
   `fine`. See [docs/words.md](docs/words.md).
 - A comment says why, not what.
 - No new option when a better default does it.

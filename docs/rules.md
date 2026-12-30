@@ -26,7 +26,7 @@ The best source is the page of the one who decides: a standard, a browser, the m
 |---|---|
 | `algorithms.toml` | The names and their other names. What a large quantum computer breaks. What is weak today, and what has to change one day. |
 | `changes.toml` | What stops, when, and who said it. How long a new certificate can last. |
-| `products/` | OpenSSH, OpenSSL, nginx, Apache, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
+| `products/` | OpenSSH, OpenSSL, nginx, Apache, Postfix, Dovecot, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
 | `profiles/` | What the rules of NIST, the EU and CNSA 2.0 do not accept, and from which day. |
 
 The fixes for the tools of this machine, for a line of a file and for code are not here: they are
@@ -61,15 +61,16 @@ read = 2026-12-29
 
 | Kind | For |
 |---|---|
-| `[[old]]` | What is `to plan`: it has to change one day. |
+| `[[old]]` | What has to change one day, and that nothing refuses yet. |
 | `[[unclear]]` | What is weak or not by what it protects, when nothing shows what that is: MD5 in code. The state is `can't tell`. |
 
 `[[flaw]]` is for what is wrong only when several things are together, such as Terrapin. It has a
 `name` and a `why`, and the program looks for it.
 
-Three fields make a rule more exact. `below` is about the size of a key. `written` is about the
+Four fields make a rule more exact. `below` is about the size of a key. `written` is about the
 name where it was seen, such as `TLS_DHE_RSA_WITH_AES_128_CBC_SHA`. `service` is about where it
-was seen: `"TLS"`, `"SSH"`, or `"other"` for a file of code or a CBOM.
+was seen: `"TLS"`, `"SSH"`, or `"other"` for a file of code or a CBOM. `signer` is the owner of the
+authority that signed the certificate.
 
 ### What stops
 
@@ -82,9 +83,27 @@ source = "https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o"
 read = 2026-12-29
 ```
 
-`when` is a day, or `"next release"`. `only` says who is concerned: here, a chain that leads to an
-authority of the public web. This file holds names, dates and links, and never a sentence: the
+`when` is a day, or `"next release"`. This file holds names, dates and links, and never a sentence: the
 program writes the sentence.
+
+| Field of `stops` | Content |
+|---|---|
+| `algorithm`, or `written` | The name in the rules. Or the names of the protocol, one or a list: `"diffie-hellman-*"`. |
+| `role` | `authority`, `key exchange` or `signature`. |
+| `only` | Who is concerned. `public`: a chain that leads to an authority of the public web. `public root`: only the last one of it. `ssh client` and `ssh server`: a side of SSH that has nothing else. `github.com`: this server only. |
+| `mail` | `true` when it also counts for a server of mail. The other dates about certificates are for browsers. |
+
+The day from which no authority signs a new certificate with a key is apart, because the certificates of
+today go on:
+
+```toml
+[[signing]]
+who = "Apple"
+from = 2027-01-15
+algorithm = "P-256"
+source = "https://github.com/apple/apple-root-program/blob/main/policy.md#171-ecdsa-p-256-keys-in-ca-certificates"
+read = 2026-12-30
+```
 
 How long a new certificate can last is there too:
 
@@ -149,8 +168,8 @@ A date moved, a product has a new option, or a rule is wrong? Open an issue or a
    again, and git shows the difference.
 4. For a fix in `rules/products`, try it on the real program first. It needs Docker:
    `cargo test --test servers products -- --ignored --nocapture`. The test makes the change on the
-   real nginx, Apache, HAProxy, Caddy and OpenSSH: ciphound must find the problem before the
-   change, and not after.
+   real nginx, Apache, HAProxy, Caddy, OpenSSH, Postfix and Dovecot: ciphound must find the problem
+   before the change, and not after.
 
 You read a source again and nothing changed? Change its `read` day. That is a useful pull request
 too.

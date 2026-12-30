@@ -20,8 +20,8 @@ untrusted data. With any of them:
 - a tool never starts as root, and only connects to `127.0.0.1`;
 - a private key is never opened, and no secret is printed, kept or sent;
 - nothing is written, except `cbom.lock` when you ask and the file named with `-o`;
-- a server only gets what a browser or an SSH client sends before the login, and only the server
-  that you name gets it.
+- a server only gets what a browser, a mail program or an SSH client sends before the login, and only
+  the server that you name gets it.
 
 A way to break one of these is a vulnerability.
 

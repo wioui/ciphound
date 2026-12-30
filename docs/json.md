@@ -112,7 +112,7 @@ This one is in [tests/saved/project.txt](../tests/saved/project.txt):
 | `where` | `example.com:443`, the path of a tool, or the path of a file. |
 | `origin` | How ciphound saw it: `server`, `tool`, `file` or `cbom`. |
 | `program` | The program that it is, or that it is for, when something shows it: `nginx`, `ssh`, `python`. For a CBOM, the tool that wrote it. |
-| `service` | `TLS`, `SSH` or `other`. |
+| `service` | `TLS`, `SSH` or `other`. A server of mail is `TLS`: its port says what it is. |
 | `greeting` | How an SSH server names itself, or `null`. It can change at each connection. |
 | `answers_for` | Who stands in front of the server, such as `Cloudflare`, or `null`. |
 | `uses` | Each use, with its state. |
@@ -145,10 +145,13 @@ Something that was not read:
 
 | Field | Content |
 |---|---|
-| `what` | What ciphound wanted to know: `post-quantum`, `the size of the RSA key`, `this file`. `post-quantum` is only the answer to a client that offers nothing else: what a real connection got is in `uses`. |
+| `what` | What ciphound wanted to know: `post-quantum`, `the size of the RSA key`, `this file`, `a certificate that it names`. `post-quantum` is only the answer to a client that offers nothing else: what a real connection got is in `uses`. |
 | `where`, `address` | The place. |
 | `reason` | Why it could not: `the server cut the connection`. |
 | `next` | What to do about it. |
+
+`dates` also has the days when something is refused and that no fix can name: the certificate of today ends
+before them.
 
 ### mismatches
 
@@ -162,17 +165,31 @@ empty list does not say that you follow these rules: ciphound sees only a part o
 | `after` | The day after which the rule does not accept it. `null` when it already does not. |
 | `source`, `read` | The link of the rule, and the day somebody read it. |
 
+## Many places
+
+With more than one place, the document holds one document for each, from the command line and in its order:
+
+| Field | Content |
+|---|---|
+| `ciphound`, `schema` | As for one place. |
+| `summary` | `places`, then how many have something to change, `to_change`, gave no answer, `no_answer`, or are in doubt, `cant_tell`. |
+| `places` | For each place, [its document](#the-document). One without an answer has `target` and [`error`](#errors). |
+
+```sh
+ciphound a.example b.example --json | jq -r '.places[] | select(.error) | "\(.target): \(.error.message)"'
+```
+
 ## Without an algorithm
 
 `ciphound without rsa tests/project/deploy/sshd_config --json` has its own small document:
 
 ```json
 {
-  "ciphound": "0.1.0",
+  "ciphound": "0.1.1",
   "schema": 1,
   "without": "RSA",
   "target": "tests/project/deploy/sshd_config",
-  "rules": "2026-12-29",
+  "rules": "2026-12-30",
   "state": "still_works",
   "places": [
     {
@@ -200,7 +217,7 @@ the exit code is 2.
 
 ```json
 {
-  "ciphound": "0.1.0",
+  "ciphound": "0.1.1",
   "schema": 1,
   "error": {
     "code": "no_answer",
@@ -222,6 +239,7 @@ the exit code is 2.
 | `no_lock` | `lock --check` found no `cbom.lock`. |
 | `not_written` | The file named with `-o`, or `cbom.lock`, cannot be written. |
 | `rules` | The rules inside ciphound cannot be read. This is a mistake of ciphound. |
+| `broken` | With many places, ciphound stopped on this one. This is a mistake of ciphound too. |
 
 `next` says what to do. It can be empty.
 

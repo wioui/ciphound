@@ -19,13 +19,13 @@ ciphound ./deploy --fail-on weak
 | `weak` | weak today |
 | `stops` | weak today, or stops |
 | `readable-later` | one of these, or readable later |
-| `any` | one of these, to plan or can't tell. Also when something that counts was not read. |
+| `any` | one of these, `change one day` or `can't tell`. Also when something that counts was not read. |
 
 | Exit code | Meaning |
 |---|---|
 | 0 | ciphound looked, and found nothing at this level. |
 | 1 | `--fail-on` or `lock --check` found something. |
-| 2 | An error: a wrong option, a server that does not answer at all, a file that cannot be read. |
+| 2 | An error: a wrong option, a server that does not answer at all, a file that cannot be read. With many places, one of them is enough. |
 
 - Without `--fail-on`, the exit code is 0 whatever the answer.
 - `--fail-on weak` and `--fail-on stops` let pass what only old clients still get from a server: the key
@@ -69,6 +69,7 @@ file = "app/client.py"
   writing: the file changes only when the cryptography does. A line that moves is not a change.
 - Two lines are yours. `accepted` says why the team keeps this use, and `until` is the last day
   that it is accepted. `ciphound lock` keeps both when it writes the file again.
+- A `[[doubt]]` is something that ciphound could not read: see [below](#accept-a-doubt).
 
 ```toml
 [[use]]
@@ -87,9 +88,9 @@ until = 2027-06-30
 | `cbom.lock, line 4: MD5 in app/client.py was accepted until 30 June 2026` | Make the change. Or give a new day, with a reviewer who agrees. |
 | `cbom.lock, line 4: MD5 in app/client.py has an until that is not a day: write it as 2027-12-31` | Write the day in this form. |
 | `cbom.lock cannot be read: write it again with ciphound lock` | Run `ciphound lock`. |
-
-| `can't tell: app/tokens.py:6: the value is not on this line` | Look at this line yourself, and write the value there. What could not be read can hold a use that nobody sees. |
-| `can't tell: .: 3 Java files: ciphound does not read this language` | Check a folder without these files, such as `ciphound lock --check ./deploy`. There is no way yet to accept a doubt in `cbom.lock`. |
+| `can't tell: app/tokens.py:6: the value is not on this line. Nobody accepted it in cbom.lock, line 171` | Look at this line yourself, and write the value there. Or [accept the doubt](#accept-a-doubt). |
+| `can't tell: .: ciphound does not read Java (3 files, such as src/A.java). It is not in cbom.lock` | Run `ciphound lock`, look at these files, then accept the doubt. |
+| `cbom.lock, line 23: "…" has no day: write until = 2027-12-31` | Write until which day it is accepted. |
 
 Another line is there to be read, and does not fail:
 
@@ -99,8 +100,39 @@ Another line is there to be read, and does not fail:
 
 - A use that is gone does not fail. `ciphound lock` takes it out of the file.
 - `lock` says `can't tell` too, and does not fail.
+- The files of tests are not in `cbom.lock`, nor those of [`.ciphoundignore`](commands.md#leave-files-out).
 - Without a `cbom.lock`, `--check` is an error, with the exit code 2: write the file first.
 - `lock` reads files only. It asks no server, and starts no tool.
+
+### Accept a doubt
+
+What ciphound could not read can hold a use that nobody sees. So `--check` fails for it, until a person
+looks and says why it is accepted. `ciphound lock` writes each doubt, with an empty `accepted`:
+
+```toml
+[[doubt]]
+reason = "ciphound does not read Java"
+file = "."
+accepted = ""
+```
+
+Look at these files, then write the reason, and the last day that it is accepted:
+
+```toml
+[[doubt]]
+reason = "ciphound does not read Java"
+file = "."
+accepted = "The Java team has its own list, in java/CRYPTO.md"
+until = 2027-06-30
+```
+
+- It needs both. Without `until`, or after this day, `--check` fails again: a doubt is never forgotten.
+- `file` is `.` for a doubt about many files. One about a line does not say its number, so it does not move
+  with the code.
+- `*` is for any text, in `file` and in `reason`: `file = "legacy/*"` with `reason = "*"` accepts all the
+  doubts of a folder. `ciphound lock` keeps your entry, and writes no other for them.
+- `--check` still says how many doubts are accepted. A use is never hidden by an accepted doubt.
+- `accepted` and `until` are the decision of a person, not of a program or of a coding agent.
 
 ## GitHub Actions
 
@@ -181,8 +213,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - run: cargo install --git https://github.com/wioui/ciphound --locked
-      - run: ciphound example.com --fail-on stops
+      - run: ciphound example.com mail.example.com:993 --fail-on stops
 ```
+
+For a list, one name on each line: `xargs ciphound --fail-on stops < servers.txt`. A server that does not
+answer gives the exit code 2, so that a night without an answer is not a good one.
 
 ciphound only sends what a browser sends before the login. Ask your own servers, or those of
 someone who agrees.
