@@ -1,11 +1,12 @@
 $ ciphound old.example
 
-  old.example                                                        5 changes
+  old.example                                            5 changes, 1 not read
 
   1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
-     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
-              nginx.conf, instead of each ssl_protocols line:
+     Change   Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http
+              block of nginx.conf, instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound old.example
 
@@ -16,15 +17,15 @@ $ ciphound old.example
   Can't tell    if it accepts post-quantum when nothing else is offered: the
                 server cut the connection
 
-  +4 more changes, 2 not read: --all. Rules of 29 December 2026
+  +4 more changes, 2 more not read: --all. Rules of 29 December 2026
 
 $ ciphound old.example --all
 
-  old.example                                                        5 changes
+  old.example                                            5 changes, 1 not read
 
   1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
-     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
-              nginx.conf, instead of each ssl_protocols line:
+     Change   Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http
+              block of nginx.conf, instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
               Then:
                 nginx -t
@@ -57,7 +58,7 @@ $ ciphound old.example --all
 
   3  weak today: 3DES and the key exchange RSA-1024 are still          test it
      accepted
-     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
               ssl_ciphers line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
@@ -156,7 +157,8 @@ $ ciphound old.example --all
                   https://www.rfc-editor.org/rfc/rfc9142.html#section-3.2.1
                   signature: ssh-rsa
                   OpenSSH does not use this signature by default since 2021.
-                  https://www.openssh.org/releasenotes.html
+                  GitHub refuses it from 13 January 2027.
+                  https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/
                   encryption: chacha20-poly1305@openssh.com (chosen)
                   (Terrapin), aes128-cbc (Terrapin), aes192-cbc (Terrapin),
                   aes256-cbc (Terrapin)
@@ -179,11 +181,14 @@ $ ciphound old.example --all
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
                   key exchange: ecdh-sha2-nistp256, ecdh-sha2-nistp521,
-                  diffie-hellman-group-exchange-sha256,
                   diffie-hellman-group16-sha512,
                   diffie-hellman-group18-sha512, diffie-hellman-group14-sha256
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
+                  key exchange: diffie-hellman-group-exchange-sha256
+                  A large quantum computer breaks it. GitHub refuses it from
+                  13 January 2027.
+                  https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/
                   signature: rsa-sha2-512, rsa-sha2-256, ecdsa-sha2-nistp256,
                   ssh-ed25519 (chosen)
                   A large quantum computer breaks it. Nothing refuses it yet.
@@ -212,7 +217,7 @@ $ ciphound old.example --all
 
 $ ciphound old.example --json
 {
-  "ciphound": "0.1.0",
+  "ciphound": "0.1.1",
   "schema": 1,
   "target": "old.example",
   "title": "old.example",
@@ -245,7 +250,7 @@ $ ciphound old.example --json
       ],
       "waits_for": null,
       "change": {
-        "say": "Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of nginx.conf, instead of each ssl_protocols line",
+        "say": "Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http block of nginx.conf, instead of each ssl_protocols line",
         "lines": [
           "ssl_protocols TLSv1.2 TLSv1.3;"
         ],
@@ -325,7 +330,7 @@ $ ciphound old.example --json
       ],
       "waits_for": null,
       "change": {
-        "say": "For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For nginx, in the http block of nginx.conf, instead of each ssl_ciphers line",
+        "say": "For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is nginx, in the http block of nginx.conf, instead of each ssl_ciphers line",
         "lines": [
           "ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"
         ],
@@ -836,11 +841,11 @@ $ ciphound old.example --json
           "address": "192.0.2.1",
           "line": null,
           "state": "plan",
-          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "why": "A large quantum computer breaks it. GitHub refuses it from 13 January 2027.",
           "flaw": null,
           "changes": [],
-          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
-          "read": "2026-12-29",
+          "source": "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/",
+          "read": "2026-12-30",
           "certificate": null
         },
         {
@@ -996,11 +1001,11 @@ $ ciphound old.example --json
           "address": "192.0.2.1",
           "line": null,
           "state": "plan",
-          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "why": "A large quantum computer breaks it. GitHub refuses its signature with SHA-1 from 13 January 2027.",
           "flaw": null,
           "changes": [],
-          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
-          "read": "2026-12-29",
+          "source": "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/",
+          "read": "2026-12-30",
           "certificate": null
         },
         {
@@ -1012,11 +1017,11 @@ $ ciphound old.example --json
           "address": "192.0.2.1",
           "line": null,
           "state": "weak",
-          "why": "OpenSSH does not use this signature by default since 2021.",
+          "why": "OpenSSH does not use this signature by default since 2021. GitHub refuses it from 13 January 2027.",
           "flaw": null,
           "changes": [],
-          "source": "https://www.openssh.org/releasenotes.html",
-          "read": "2026-12-29",
+          "source": "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/",
+          "read": "2026-12-30",
           "certificate": null
         },
         {

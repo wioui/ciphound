@@ -86,7 +86,18 @@ impl Folder {
 
     /// Run a program there, and return what it says.
     pub fn run(&self, program: &str, options: &str) -> String {
-        let done = self.command(program, options).output().expect(program);
+        Self::done(self.command(program, options), program, options)
+    }
+
+    /// The same, with a last option that holds spaces.
+    pub fn run_with(&self, program: &str, options: &str, last: &str) -> String {
+        let mut command = self.command(program, options);
+        command.arg(last);
+        Self::done(command, program, &format!("{options} {last}"))
+    }
+
+    fn done(mut command: Command, program: &str, options: &str) -> String {
+        let done = command.output().expect(program);
         let error = String::from_utf8_lossy(&done.stderr);
         assert!(done.status.success(), "{program} {options}: {error}");
         String::from_utf8_lossy(&done.stdout).into_owned()

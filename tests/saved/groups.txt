@@ -4,9 +4,10 @@ $ ciphound groups.example
 
   1  readable later: TLS uses X25519, although it can do post-quantum  test it
      Change   Put X25519MLKEM768 first, or remove the line that lists the
-              groups. For nginx, in the http block of nginx.conf, instead of
-              each ssl_ecdh_curve line:
+              groups. If it is nginx, in the http block of nginx.conf, instead
+              of each ssl_ecdh_curve line:
                 ssl_ecdh_curve "X25519MLKEM768 / X25519:prime256v1:secp384r1";
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound groups.example
 

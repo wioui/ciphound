@@ -9,7 +9,7 @@
         {
           "type": "application",
           "name": "ciphound",
-          "version": "0.1.0"
+          "version": "0.1.1"
         }
       ]
     },
@@ -1088,11 +1088,15 @@
         },
         {
           "name": "ciphound:why",
-          "value": "A large quantum computer breaks it. Nothing refuses it yet."
+          "value": "A large quantum computer breaks it. GitHub refuses its signature with SHA-1 from 13 January 2027."
         },
         {
           "name": "ciphound:source",
           "value": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "ciphound:source",
+          "value": "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
         }
       ]
     },
@@ -1253,11 +1257,11 @@
         },
         {
           "name": "ciphound:why",
-          "value": "OpenSSH does not use this signature by default since 2021."
+          "value": "OpenSSH does not use this signature by default since 2021. GitHub refuses it from 13 January 2027."
         },
         {
           "name": "ciphound:source",
-          "value": "https://www.openssh.org/releasenotes.html"
+          "value": "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
         }
       ]
     }

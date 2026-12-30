@@ -13,7 +13,8 @@ use crate::model::{Change, Kind, Risk, Role, Service, Source, When};
 
 const ALGORITHMS: &str = include_str!("../rules/algorithms.toml");
 const CHANGES: &str = include_str!("../rules/changes.toml");
-const PRODUCTS: [&str; 6] = [
+const PRODUCTS: [&str; 7] = [
+    include_str!("../rules/products/acme.toml"),
     include_str!("../rules/products/openssh.toml"),
     include_str!("../rules/products/openssl.toml"),
     include_str!("../rules/products/providers.toml"),
@@ -31,6 +32,7 @@ pub struct Rules {
     pub unclear: Vec<Claim>,
     pub flaws: Vec<Flaw>,
     pub stops: Vec<Stop>,
+    pub lifetimes: Vec<Lifetime>,
     pub products: Vec<Product>,
     /// The visitor of an SSH server, when nobody says which one.
     pub client: Client,
@@ -81,6 +83,14 @@ pub struct Stop {
     pub only: Only,
 }
 
+/// The longest life of a new certificate of the public web, from a day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lifetime {
+    pub from: Date,
+    pub days: i64,
+    pub source: Source,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Only {
     /// A chain that leads to an authority of the public web.
@@ -97,6 +107,8 @@ pub enum ProductKind {
     Library,
     /// A server of web sites. Nothing shows which one answers.
     Web,
+    /// What asks an authority for certificates. Nothing shows which one it was.
+    Acme,
     /// It stands in front of a site, and its settings belong to the owner of the site.
     Provider,
     /// Only its owner can change it.
@@ -303,6 +315,7 @@ impl Rules {
             unclear: each(&algorithms, "unclear", claim)?,
             flaws: each(&algorithms, "flaw", flaw)?,
             stops: each(&changes, "change", stop)?,
+            lifetimes: each(&changes, "lifetime", lifetime)?,
             products: Vec::new(),
             read: client.source.read,
             client,
@@ -319,10 +332,12 @@ impl Rules {
         let claims = self.weak.iter().chain(&self.old).chain(&self.unclear);
         let claims = claims.map(|claim| &claim.source);
         let stops = self.stops.iter().map(|stop| &stop.change.source);
+        let lifetimes = self.lifetimes.iter().map(|lifetime| &lifetime.source);
         let recipes = self.products.iter().flat_map(|product| &product.recipes);
         algorithms
             .chain(claims)
             .chain(stops)
+            .chain(lifetimes)
             .chain(recipes.map(|recipe| &recipe.source))
             .map(|source| source.read)
     }
@@ -505,6 +520,15 @@ fn stop(entry: &Table) -> Read<Stop> {
     })
 }
 
+fn lifetime(entry: &Table) -> Read<Lifetime> {
+    let days = entry.get("days").and_then(Value::as_integer);
+    Ok(Lifetime {
+        from: day(entry.get("from")).ok_or_else(|| format!("no from in {entry}"))?,
+        days: days.ok_or_else(|| format!("no days in {entry}"))?,
+        source: source(entry)?,
+    })
+}
+
 fn product(entry: &Table) -> Read<Product> {
     source(entry)?;
     let addresses = list(entry, "addresses");
@@ -514,6 +538,7 @@ fn product(entry: &Table) -> Read<Product> {
         kind: match text(entry, "kind")?.as_str() {
             "library" => ProductKind::Library,
             "web" => ProductKind::Web,
+            "acme" => ProductKind::Acme,
             "provider" => ProductKind::Provider,
             "service" => ProductKind::Service,
             "ssh" => ProductKind::Ssh,

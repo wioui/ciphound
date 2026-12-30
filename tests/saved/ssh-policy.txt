@@ -5,8 +5,8 @@ $ ciphound ssh-policy.example
   1  readable later: SSH uses ecdh-sha2-nistp384, and has no           test it
      post-quantum
      Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
-              line:
-                KexAlgorithms ^mlkem768x25519-sha256
+              line. The new line is too long for this screen: --all shows it
+     Or       Red Hat: --all
      Undo     Put the old line back. Keep a session open until the check
      Check    ciphound ssh-policy.example
 
@@ -22,9 +22,10 @@ $ ciphound ssh-policy.example --all
      post-quantum
      Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
               line:
-                KexAlgorithms ^mlkem768x25519-sha256
+                KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
               Then:
                 sshd -t
+                sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '
                 systemctl reload ssh || systemctl reload sshd
               https://man.openbsd.org/sshd_config#KexAlgorithms
      Red Hat  From 9.8, and Amazon Linux 2023: the crypto policy of the
@@ -49,11 +50,14 @@ $ ciphound ssh-policy.example --all
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://www.rfc-editor.org/rfc/rfc10024.html#section-6
                   key exchange: ecdh-sha2-nistp256, ecdh-sha2-nistp521,
-                  diffie-hellman-group-exchange-sha256,
                   diffie-hellman-group14-sha256,
                   diffie-hellman-group16-sha512, diffie-hellman-group18-sha512
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
+                  key exchange: diffie-hellman-group-exchange-sha256
+                  A large quantum computer breaks it. GitHub refuses it from
+                  13 January 2027.
+                  https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/
                   signature: rsa-sha2-512, rsa-sha2-256, ecdsa-sha2-nistp256,
                   ssh-ed25519 (chosen)
                   A large quantum computer breaks it. Nothing refuses it yet.

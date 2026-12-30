@@ -43,6 +43,43 @@ const SKIPPED: [&str; 12] = [
     ".tox",
 ];
 
+/// The folders of tests. Their weak settings and old certificates are there on purpose.
+const TESTS: [&str; 5] = ["tests", "test", "__tests__", "spec", "testdata"];
+/// The languages that ciphound cannot read, by the end of the name.
+const UNREAD: [(&str, &[&str]); 9] = [
+    ("Java", &["java"]),
+    ("Kotlin", &["kt"]),
+    ("Scala", &["scala"]),
+    ("C#", &["cs"]),
+    ("Ruby", &["rb"]),
+    ("PHP", &["php"]),
+    ("C or C++", &["c", "cc", "cpp"]),
+    ("Rust", &["rs"]),
+    ("Swift", &["swift"]),
+];
+
+/// The language of a file of code that ciphound does not read.
+fn unread_language(path: &Path) -> Option<&'static str> {
+    let ending = path.extension()?.to_str()?.to_ascii_lowercase();
+    let mut languages = UNREAD.iter();
+    let language = languages.find(|(_, endings)| endings.contains(&ending.as_str()));
+    language.map(|(name, _)| *name)
+}
+
+/// "test_login.py", "login_test.go", "login.test.ts", "login.spec.js".
+fn is_test(path: &Path) -> bool {
+    let (Some(stem), Some(ending)) = (path.file_stem(), path.extension()) else {
+        return false;
+    };
+    let (stem, ending) = (stem.to_string_lossy(), ending.to_string_lossy());
+    match ending.as_ref() {
+        "py" => stem.starts_with("test_"),
+        "go" => stem.ends_with("_test"),
+        _ if crate::look::code::is_code(path) => stem.ends_with(".test") || stem.ends_with(".spec"),
+        _ => false,
+    }
+}
+
 /// What one file of settings tells, while it is read.
 struct Reading<'a> {
     name: &'a str,
@@ -302,8 +339,20 @@ struct Walk {
     unreadable: usize,
     /// How many files of each kind, in the order they were met.
     kinds: Vec<(&'static str, usize)>,
+    /// How many files of each language that ciphound does not read.
+    unread: Vec<(&'static str, usize)>,
+    /// How many files of tests: they are counted, and not opened.
+    tests: usize,
+    is_in_tests: bool,
     seen: Vec<Seen>,
     stopped: Option<&'static str>,
+}
+
+fn count(kinds: &mut Vec<(&'static str, usize)>, kind: &'static str) {
+    match kinds.iter_mut().find(|(known, _)| *known == kind) {
+        Some((_, count)) => *count += 1,
+        None => kinds.push((kind, 1)),
+    }
 }
 
 impl Walk {
@@ -340,7 +389,13 @@ impl Walk {
                     self.stopped = Some("some folders are more than 24 deep");
                     continue;
                 }
+                // Only below the folder that was asked for: "ciphound ./tests" reads it.
+                let was_in_tests = self.is_in_tests;
+                self.is_in_tests |= TESTS.contains(&name.as_str());
                 self.folder(&path, &shown, depth + 1);
+                self.is_in_tests = was_in_tests;
+            } else if kind.is_file() && (self.is_in_tests || is_test(&path)) {
+                self.tests += 1;
             } else if kind.is_file() {
                 self.file(&path, &shown);
             }
@@ -370,10 +425,9 @@ impl Walk {
         };
         // A file that ciphound knows how to read counts, also when it shows nothing.
         if !kind.is_empty() {
-            match self.kinds.iter_mut().find(|(known, _)| *known == kind) {
-                Some((_, count)) => *count += 1,
-                None => self.kinds.push((kind, 1)),
-            }
+            count(&mut self.kinds, kind);
+        } else if let Some(language) = unread_language(path) {
+            count(&mut self.unread, language);
         }
         self.seen.extend(seen);
     }
@@ -413,6 +467,10 @@ impl Walk {
         }
         if !skipped.is_empty() {
             notes.push(("Not read".to_owned(), words::listed(&skipped)));
+        }
+        if self.tests > 0 {
+            let files = words::plural(self.tests, "file");
+            notes.push(("Skipped".to_owned(), format!("{files} of tests")));
         }
         notes
     }
@@ -457,7 +515,34 @@ pub fn look(path: &Path) -> Result<Found> {
     }
     let notes = walk.notes();
     let mut seen = walk.seen;
+    let mut not_read = Vec::new();
+    let mut doubt = |reason: String, next: &str| {
+        not_read.push(NotRead {
+            place: Place::file(&title, 0),
+            what: Subject::File,
+            reason,
+            next: next.to_owned(),
+        });
+    };
+    if !walk.unread.is_empty() {
+        let files = |(name, count): &(&str, usize)| words::plural(*count, &format!("{name} file"));
+        let files: Vec<String> = walk.unread.iter().map(files).collect();
+        let these = match walk.unread.len() {
+            1 => "this language",
+            _ => "these languages",
+        };
+        doubt(
+            format!("{}: ciphound does not read {these}", words::listed(&files)),
+            "Look at the cryptography of these files yourself.",
+        );
+    }
     if !left_out.is_empty() {
+        doubt(
+            words::listed(&left_out),
+            "Check the rights, or give a smaller folder.",
+        );
+    }
+    if !not_read.is_empty() {
         seen.push(Seen {
             origin: Origin::File,
             program: None,
@@ -468,12 +553,7 @@ pub fn look(path: &Path) -> Result<Found> {
             cuts_browsers: Vec::new(),
             prefers_old: Vec::new(),
             uses: Vec::new(),
-            not_read: vec![NotRead {
-                place: Place::file(&title, 0),
-                what: Subject::File,
-                reason: words::listed(&left_out),
-                next: "Check the rights, or give a smaller folder.".to_owned(),
-            }],
+            not_read,
         });
     }
     Ok(Found { title, seen, notes })

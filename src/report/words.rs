@@ -2,8 +2,8 @@
 
 use jiff::civil::Date;
 
-use crate::model::{Answer, NotRead, Origin, Report, State, Subject, When};
-use crate::shell;
+use crate::model::{Answer, Kind, NotRead, Report, State, Subject, When};
+use crate::{fix, shell};
 
 const MONTHS: [&str; 12] = [
     "January",
@@ -107,23 +107,39 @@ pub fn state(state: State, when: Option<When>, today: Date) -> String {
     }
 }
 
-/// What the first line says when there is no change to give. A CBOM names what is weak, and not
-/// which setting to change: its worst state. For the other places, the changes and the dates already
-/// say the rest: only a doubt.
-pub fn worst(report: &Report) -> Option<(State, String)> {
-    let mut found: Vec<&Answer> = Vec::new();
-    for port in &report.ports {
-        let is_bom = port.seen.origin == Origin::Bom;
-        let counts = |answer: &&Answer| match answer.state {
-            State::Plan | State::Fine => false,
-            State::CantTell => true,
-            _ => is_bom,
-        };
-        found.extend(port.answers.iter().filter(counts));
+/// The worst use, wherever it was seen: what is only to plan is not one. A change does not always
+/// go with it.
+fn worst(report: &Report) -> Option<(State, String)> {
+    let answers = report.ports.iter().flat_map(|port| &port.answers);
+    let found = answers.filter(|answer| !matches!(answer.state, State::Plan | State::Fine));
+    let when = |answer: &Answer| answer.changes.iter().map(|change| change.when).min();
+    let worst = found.min_by_key(|answer| (answer.state, when(answer)))?;
+    Some((worst.state, state(worst.state, when(worst), report.day)))
+}
+
+/// What the first line says, in every view. "Nothing to change" needs two things: everything that
+/// counts was read, and no use is worse than `to plan`. No state: it is a count, or nothing at all.
+pub fn verdict(report: &Report) -> (Option<State>, String) {
+    let not_read = report.ports.iter().flat_map(|port| &port.seen.not_read);
+    let doubts = not_read.filter(|doubt| fix::matters(doubt.what)).count();
+    let mine = report.fixes.iter().filter(|fix| fix.kind != Kind::Wait);
+    let wait = report.fixes.iter().find(|fix| fix.kind == Kind::Wait);
+    let wait = wait.map(|fix| (fix.state, state(fix.state, fix.when, report.day)));
+    let worst = match (wait, worst(report)) {
+        (Some(wait), Some(worst)) if worst.0 < wait.0 => Some(worst),
+        (wait, worst) => wait.or(worst),
+    };
+    match (mine.count(), worst) {
+        (0, Some((state, words))) => (Some(state), words),
+        (0, None) if doubts > 0 => (Some(State::CantTell), State::CantTell.word().to_owned()),
+        (0, None) if report.ports.is_empty() => (None, "nothing read".to_owned()),
+        (0, None) => (Some(State::Fine), "nothing to change".to_owned()),
+        (count, _) if doubts > 0 => (
+            None,
+            format!("{}, {doubts} not read", plural(count, "change")),
+        ),
+        (count, _) => (None, plural(count, "change")),
     }
-    let worst = found.into_iter().min_by_key(|answer| answer.state)?;
-    let when = worst.changes.first().map(|change| change.when);
-    Some((worst.state, state(worst.state, when, report.day)))
 }
 
 #[cfg(test)]

@@ -176,6 +176,7 @@ fn nothing_strange_is_printed() {
         for everything in [false, true] {
             let screen = Screen {
                 width: 80,
+                height: 24,
                 color: false,
                 ascii_only: false,
                 everything,

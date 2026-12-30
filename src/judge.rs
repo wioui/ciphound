@@ -35,7 +35,7 @@ pub fn report(target: &str, seen: Vec<Seen>, rules: &Rules, day: Date) -> Report
         day,
         rules: rules.read,
         fixes: fix::fixes(&ports, rules, day),
-        events: fix::events(&ports, day),
+        events: fix::events(&ports, rules, day),
         ports,
         profile: None,
         mismatches: Vec::new(),

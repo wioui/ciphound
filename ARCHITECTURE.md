@@ -95,7 +95,8 @@ counts. For what is weak today, offered is enough: "still accepts TLS 1.0".
 | The file and the line | The new line, the undo, the check |
 | The product and its version, from an SSH greeting. *Later*: from a package | The change for this version |
 | The provider, from its name or its address | The setting of this provider |
-| Only the answer of a site | What has to change, with the line for nginx. `--all` adds the other products |
+| Only the answer of a site | What has to change, with the line for nginx. The first screen names the other products, and `--all` shows them |
+| The lists that an SSH server offers | The whole new line, never `-` or `^`: OpenSSH does them on its default list, and a shorter list would grow |
 
 **One change for many places.** Fixes that are the same change are joined, as in rootrex. The order:
 a certificate that ended or ends in three weeks, because it closes the site, then weak today, then the
@@ -149,8 +150,8 @@ sentences of the program, in `src/fix/`.
 
 **Dates move faster than releases.** Each report ends with the day of its rules. *Later*, when
 ciphound looks at a server, it also downloads a newer `changes.toml` from its website, at most once a
-day. The other commands never use the network. `--offline` is there to refuse this download. Today
-nothing is downloaded, so the option changes nothing.
+day. The other commands never use the network. `--offline` will refuse this download. Today nothing is
+downloaded, so the option is accepted and the help does not show it.
 
 A stolen website must not put a command on a screen. So this file holds names, dates and links, never
 a sentence: the program writes it. A link is shown only when its site is already in the built-in
@@ -224,7 +225,7 @@ less than 100 ms for each question. The two others reset the connection.
 ### SSH
 
 One connection. The server sends its name and its lists of algorithms before any login. ciphound
-gives its own name, `SSH-2.0-ciphound_0.1.0`, so that an administrator sees who came. It reads the
+gives its own name, `SSH-2.0-ciphound_0.1.1`, so that an administrator sees who came. It reads the
 lists and leaves.
 
 - `sshd` counts visitors who leave without a login, and can block an address that insists. So: one
@@ -300,7 +301,8 @@ settings come first, and the code second.
 **A missing line counts too.** In Terraform, an AWS load balancer without `ssl_policy` still accepts
 TLS 1.0. *Later*: the same in CloudFormation and the CDK.
 
-**Code:** Python, JavaScript, TypeScript and Go, read with [ast-grep](https://ast-grep.github.io).
+**Code** (experimental): Python, JavaScript, TypeScript and Go, read with
+[ast-grep](https://ast-grep.github.io).
 Only clear settings: the lowest version, a list of groups or ciphers, checks that are turned off, the
 type and size of a key, the algorithm of a token.
 
@@ -310,7 +312,8 @@ type and size of a key, the algorithm of a token.
 | A name in a comment or a text | Only a call or a setting counts |
 | `!MD5` in a list of ciphers | `!`, `-`, `+` and `^` are read |
 | Copies of libraries | `vendor`, `third_party` and `node_modules` are not read |
-| A check that a test turns off | The risk of its fix is `your call` |
+| A check that a test turns off | The files of tests are skipped, and counted. In the others, the risk of its fix is `your call` |
+| A language that ciphound does not read, such as Java | `can't tell`, with the number of files |
 | The size is not on the line | `can't tell` |
 
 One file of a kind that ciphound does not read is an error: it is not a file with nothing to change.
@@ -380,7 +383,7 @@ file = "deploy/nginx.conf"
 - A person can add `accepted` and `until`. ciphound keeps them.
 - `ciphound lock --check` fails when a use is not in the file, or when `until` is over. It names the
   line. When a use is gone, it only says so.
-- What could not be read can hold a use that nobody sees: it is said each time.
+- What could not be read can hold a use that nobody sees: it is said each time, and `--check` fails.
 
 ## The website
 

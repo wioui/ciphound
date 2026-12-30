@@ -9,6 +9,7 @@ $ ciphound club.edge.example
               whole zone except Pages and R2:
                 TLS 1.3: On
                 Minimum TLS Version: TLS 1.3
+     Or       Paid: --all
      Undo     Put the old value back
      Check    ciphound club.edge.example
 

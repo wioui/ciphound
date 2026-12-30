@@ -5,11 +5,17 @@ $ ciphound p256-root.example
   1  stops on 23 February 2027: Windows refuses the P-256 key of its      safe
      root Invented Root R1; on 15 March 2027, Chrome, Edge, Firefox and
      Apple refuse the P-256 key of its authority IT1
-     Change   Make a new one, from an authority whose keys are P-384 or RSA
+     Change   Make a new one, from an authority whose keys are P-384 or RSA,
+              and not from IT1, of Invented Trust. With certbot, ask for an
+              RSA key, with the name that "certbot certificates" shows:
+                certbot renew --cert-name NAME --key-type rsa --force-renewal
+     Or       acme.sh and Caddy: --all
      Undo     Keep the old certificate and its key until the check is good
      Check    ciphound p256-root.example
 
   Uses          TLS 1.3 with X25519MLKEM768
+  15 Mar 2027   New certificates last 100 days at most. This one lasts 192
+                days. Make its renewal automatic
   20 Jun 2027   The certificate ends
 
   Everything: --all. Rules of 29 December 2026

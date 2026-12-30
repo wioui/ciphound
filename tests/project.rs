@@ -25,6 +25,7 @@ const TODAY: Date = date(2026, 12, 29);
 const PROJECT: &str = "tests/project";
 const PLAIN: Screen = Screen {
     width: 80,
+    height: 24,
     color: false,
     ascii_only: false,
     everything: false,

@@ -1,7 +1,8 @@
 # Contributing
 
 The most useful contributions are a server, a tool or a file that ciphound reads badly, and a rule
-with a better source. For a large change, open an issue first.
+with a better source. Tell us in an [issue](https://github.com/wioui/ciphound/issues): issues are welcome,
+and pull requests are closed.
 
 ## Send a sample
 
@@ -18,7 +19,7 @@ git clone https://github.com/wioui/ciphound && cd ciphound
 cargo run -- example.com
 ```
 
-Before a pull request:
+Before a commit:
 
 ```sh
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
@@ -102,9 +103,9 @@ tests every program, and publishes nothing.
 
 1. Change the version in `Cargo.toml`, run `cargo build` so that `Cargo.lock` follows, and
    complete `CHANGELOG.md`.
-2. Push a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+2. Push a tag: `git tag v0.1.1 && git push origin v0.1.1`.
 3. The workflow builds the programs for Linux and macOS, signs them, and publishes them on GitHub.
-4. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.0 && git push -f origin v0`.
+4. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.1 && git push -f origin v0`.
 
 ### Somewhere else than GitHub
 

@@ -48,3 +48,11 @@ when = "next release"
 stops = { written = "diffie-hellman-*", role = "key exchange", only = "ssh client" }
 source = "https://www.openssh.org/releasenotes.html"
 read = 2026-12-29
+
+# How long a new certificate of the public web can last, for the ones that are signed from this day.
+# Ballot SC-081v3 of the CA/Browser Forum decided it. Its page does not write the days: the rules do.
+[[lifetime]]
+from = 2027-03-15
+days = 100
+source = "https://github.com/cabforum/servercert/blob/main/docs/BR.md#632-certificate-operational-periods-and-key-pair-usage-periods"
+read = 2026-12-30

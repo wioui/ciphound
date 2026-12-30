@@ -37,7 +37,9 @@ say = "install the updates of the system: they repair it since the start of 2024
 source = "https://ubuntu.com/security/CVE-2023-48795"
 read = 2026-12-29
 
-# "-" takes names out of the default list. For each word, the first line wins.
+# "-" takes names out, and "^" puts one first. OpenSSH does it on its default list, and a server can
+# have a shorter one: src/fix.rs does the same on the list that the server offers, and prints it whole.
+# Then "sshd -T" shows the lists that it will use. For each word, the first line wins.
 [[product.fix]]
 topics = ["ssh lists"]
 from = "8.9"
@@ -48,7 +50,11 @@ lines = [
     { for = "ssh-*", line = "HostKeyAlgorithms -ssh-rsa*,ssh-dss*" },
     { for = "3des-cbc", line = "Ciphers -3des-cbc" },
 ]
-then = ["sshd -t", "systemctl reload ssh || systemctl reload sshd"]
+then = [
+    "sshd -t",
+    "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
+    "systemctl reload ssh || systemctl reload sshd",
+]
 undo = "put the old lines back. Keep a session open until the check"
 source = "https://man.openbsd.org/sshd_config#KexAlgorithms"
 read = 2026-12-29
@@ -60,7 +66,11 @@ before = "9.9"
 kind = "change a line"
 where = "at the top of /etc/ssh/sshd_config, instead of its KexAlgorithms line"
 lines = ["KexAlgorithms ^sntrup761x25519-sha512@openssh.com"]
-then = ["sshd -t", "systemctl reload ssh || systemctl reload sshd"]
+then = [
+    "sshd -t",
+    "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
+    "systemctl reload ssh || systemctl reload sshd",
+]
 undo = "put the old line back. Keep a session open until the check"
 source = "https://man.openbsd.org/sshd_config#KexAlgorithms"
 read = 2026-12-29
@@ -71,7 +81,11 @@ from = "9.9"
 kind = "change a line"
 where = "at the top of /etc/ssh/sshd_config, instead of its KexAlgorithms line"
 lines = ["KexAlgorithms ^mlkem768x25519-sha256"]
-then = ["sshd -t", "systemctl reload ssh || systemctl reload sshd"]
+then = [
+    "sshd -t",
+    "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '",
+    "systemctl reload ssh || systemctl reload sshd",
+]
 undo = "put the old line back. Keep a session open until the check"
 source = "https://man.openbsd.org/sshd_config#KexAlgorithms"
 read = 2026-12-29

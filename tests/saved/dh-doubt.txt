@@ -1,12 +1,13 @@
 $ ciphound dh-doubt.example
 
-  dh-doubt.example                                                   2 changes
+  dh-doubt.example                                       2 changes, 1 not read
 
   1  weak today: the key exchange DH-2048 is still accepted            test it
-     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
               ssl_ciphers line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound dh-doubt.example
 

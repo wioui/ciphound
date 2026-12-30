@@ -63,8 +63,8 @@ Somebody said that they will refuse it. ciphound says who, when, and gives the l
 ```
 
 - The day can be a date, or a release: "stops with the next OpenSSH".
-- A certificate that ends soon stops too: "stops on 3 January 2027: the certificate ends". When
-  the day is over, the screen says "stopped on".
+- A certificate that ends soon stops too: "stops on 3 January 2027: the certificate ends". When the
+  day is over, it is `weak today: the certificate ended`.
 - ciphound does not only read the date. It tries it: is there a P-256 authority in the chain? Is
   something left in the lists of SSH without the old Diffie-Hellman?
 
@@ -113,11 +113,12 @@ or nothing proves who the server is. SSH has its own rules, and nothing changes 
 
 ### to plan
 
-It has to change one day, and nothing refuses it yet: RSA and elliptic curve signatures, a key
-exchange that is offered and not chosen, TLS 1.2.
+It has to change one day, and nothing refuses it yet here: RSA and elliptic curve signatures, a key
+exchange that is offered and not chosen, TLS 1.2. When one service said that it will refuse it, the line
+names it: GitHub for `diffie-hellman-group-exchange-sha256`, AWS for a new certificate with a P-256 key.
 
 ```
-  to plan         signature: P-256 of p256.example
+  to plan         signature: RSA-2048 of shop.example
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final
 ```
@@ -179,16 +180,17 @@ A fix comes whole: where, the change, how to undo it, and how to check it.
 | [new certificate](#new-certificate) | `new certificate` | The certificate has to be made again. |
 | [waits for Apple](#waits-for) | `wait` | Only someone else can change it. The name says who. |
 
-The first screen shows at most three fixes. `--all` shows every one, with the commands to run after
+The first screen shows at most three fixes, and fewer when the terminal is short. `--all` shows every one, with the commands to run after
 the change and the links.
 
 ### change a line
 
 ```
   1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
-     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
-              nginx.conf, instead of each ssl_protocols line:
+     Change   Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http
+              block of nginx.conf, instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound versions.example
 ```
@@ -197,6 +199,11 @@ The line depends on what ciphound knows. In a folder, it knows the file and the 
 `Where    deploy/nginx.conf:11`. For a server, it knows the product from an SSH greeting or from a
 provider. With only the answer of a site, it gives the line for nginx, and `--all` adds Apache,
 HAProxy and others. It never invents a line.
+
+For the lists of an SSH server, the new line is the list that this server offers, without the names to
+remove, or with post-quantum first. It is written whole: with `-` or `^`, OpenSSH changes its default
+list, and a server with a shorter one would accept more than before. Such a line is often too long for the
+first screen, and must not be cut: `--all` shows it.
 
 ### upgrade
 
@@ -216,10 +223,16 @@ server does, never "vulnerable" from a version number alone.
 ```
   1  stops on 15 March 2027: Chrome, Edge, Firefox and Apple refuse the   safe
      P-256 key of its authority IT1
-     Change   Make a new one, from an authority whose keys are P-384 or RSA
+     Change   Make a new one, from an authority whose keys are P-384 or RSA,
+              and not from IT1, of Invented Trust. With certbot, ask for an
+              RSA key, with the name that "certbot certificates" shows:
+                certbot renew --cert-name NAME --key-type rsa --force-renewal
+     Or       acme.sh and Caddy: --all
      Undo     Keep the old certificate and its key until the check is good
      Check    ciphound p256.example
 ```
+
+In a folder, the fix names the file and the line of the certificate.
 
 ### waits for
 

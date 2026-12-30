@@ -5,8 +5,7 @@ $ ciphound ssh-curves.example
   1  readable later: SSH uses curve25519-sha256, and has no            test it
      post-quantum
      Change   At the top of /etc/ssh/sshd_config, instead of its KexAlgorithms
-              line:
-                KexAlgorithms ^mlkem768x25519-sha256
+              line. The new line is too long for this screen: --all shows it
      Undo     Put the old line back. Keep a session open until the check
      Check    ciphound ssh-curves.example
 

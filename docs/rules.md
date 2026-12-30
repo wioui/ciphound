@@ -25,7 +25,7 @@ The best source is the page of the one who decides: a standard, a browser, the m
 | File | Content |
 |---|---|
 | `algorithms.toml` | The names and their other names. What a large quantum computer breaks. What is weak today, and what has to change one day. |
-| `changes.toml` | What stops, when, and who said it. |
+| `changes.toml` | What stops, when, and who said it. How long a new certificate can last. |
 | `products/` | OpenSSH, OpenSSL, nginx, Apache, Cloudflare, AWS and others: how to recognise them, and the fixes, by version. |
 | `profiles/` | What the rules of NIST, the EU and CNSA 2.0 do not accept, and from which day. |
 
@@ -86,6 +86,16 @@ read = 2026-12-29
 authority of the public web. This file holds names, dates and links, and never a sentence: the
 program writes the sentence.
 
+How long a new certificate can last is there too:
+
+```toml
+[[lifetime]]
+from = 2027-03-15
+days = 100
+source = "https://github.com/cabforum/servercert/blob/main/docs/BR.md#632-certificate-operational-periods-and-key-pair-usage-periods"
+read = 2026-12-30
+```
+
 ### A fix
 
 ```toml
@@ -100,7 +110,8 @@ read = 2026-12-29
 
 `lines` goes in the settings, and `then` holds the commands to run after. `from` and `before` say
 for which versions the fix is. `risk` is for a fix that is not `test it`, such as `"your call"`.
-`system` is the name of another way, for a system such as `"Red Hat"`, or next to a free one:
+For SSH, `-` and `^` in a line are done on the list that the server offers, and the line is
+printed whole. `system` is the name of another way, for a system such as `"Red Hat"`, or next to a free one:
 `"Paid"`. The comments at the top of each file of `products/` explain its `topics`.
 
 A fix holds commands, so it only comes with the program: never from a download, a server or a file.

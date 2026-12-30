@@ -67,6 +67,13 @@ pub fn is_host(name: &str) -> bool {
     name.len() <= 253 && name.split('.').all(label)
 }
 
+/// True for the name of an algorithm of SSH, so it is safe in a line of settings: no space starts
+/// another setting, and no comma another name.
+pub fn is_algorithm(name: &str) -> bool {
+    let is_letter = |byte: u8| byte.is_ascii_alphanumeric() || b"-._@".contains(&byte);
+    (1..=64).contains(&name.len()) && !name.starts_with('-') && name.bytes().all(is_letter)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

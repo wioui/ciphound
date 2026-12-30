@@ -56,7 +56,7 @@ pub fn render(report: &Report, rules: &Rules) -> String {
          style-src 'unsafe-inline'\">\n\
          <title>{title}: cryptography</title>\n<style>{STYLE}</style>\n</head>\n<body>\n\
          <header>\n<h1>{title}</h1>\n<p>{}</p>\n<p class=\"soft\">Looked on {}.</p>\n</header>\n",
-        headline(report, &mine, &waits),
+        headline(report),
         words::day(report.day)
     );
     to_change(&mut page, report, &mine);
@@ -137,15 +137,10 @@ fn doubts(report: &Report) -> impl Iterator<Item = &NotRead> {
     report.ports.iter().flat_map(|port| &port.seen.not_read)
 }
 
-fn headline(report: &Report, mine: &[&Fix], waits: &[&Fix]) -> String {
-    let is_unknown = doubts(report).any(|doubt| fix::matters(doubt.what));
-    match (mine.len(), waits.first(), words::worst(report)) {
-        (0, Some(first), _) => state_of(report, first),
-        (0, None, Some((state, words))) => word(state, &words),
-        // A doubt is never shown as fine.
-        (0, None, None) if is_unknown => word(State::CantTell, State::CantTell.word()),
-        (0, None, None) => word(State::Fine, "nothing to change"),
-        (count, ..) => format!("<strong>{}</strong>", words::plural(count, "change")),
+fn headline(report: &Report) -> String {
+    match words::verdict(report) {
+        (Some(state), words) => word(state, &words),
+        (None, words) => format!("<strong>{}</strong>", escape(&words)),
     }
 }
 

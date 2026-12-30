@@ -25,7 +25,17 @@ impl Console {
     }
 
     pub fn width(&self) -> usize {
-        if self.live { terminal_columns() } else { 80 }
+        match self.live {
+            true => size("COLUMNS", 1).unwrap_or(80),
+            false => 80,
+        }
+    }
+
+    pub fn height(&self) -> usize {
+        match self.live {
+            true => size("LINES", 0).unwrap_or(24),
+            false => 24,
+        }
     }
 
     /// The mascot is for a person, with a terminal that can draw it.
@@ -140,17 +150,18 @@ fn can_write(locale: &str) -> bool {
     matches!(codeset.as_str(), "utf-8" | "utf8")
 }
 
-fn terminal_columns() -> usize {
-    std::env::var("COLUMNS")
-        .ok()
-        .and_then(|value| value.trim().parse().ok())
-        .filter(|&columns: &usize| columns > 0)
-        .or_else(window_columns)
-        .unwrap_or(80)
+/// What the variable says, or the window. `at` is its place in `window`.
+fn size(name: &str, at: usize) -> Option<usize> {
+    let is_size = |size: &usize| *size > 0;
+    let said = std::env::var(name).ok();
+    said.and_then(|value| value.trim().parse().ok())
+        .filter(is_size)
+        .or_else(|| window().map(|size| size[at]).filter(is_size))
 }
 
+/// Its rows and its columns.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn window_columns() -> Option<usize> {
+fn window() -> Option<[usize; 2]> {
     use std::ffi::{c_int, c_ulong};
 
     #[cfg(target_os = "linux")]
@@ -165,11 +176,11 @@ fn window_columns() -> Option<usize> {
     let mut size = [0u16; 4]; // struct winsize: rows, columns, and two sizes in pixels
     // SAFETY: TIOCGWINSZ writes one winsize, four u16, where the pointer says.
     let done = unsafe { ioctl(1, TIOCGWINSZ, size.as_mut_ptr()) };
-    (done == 0 && size[1] > 0).then(|| usize::from(size[1]))
+    (done == 0).then(|| [usize::from(size[0]), usize::from(size[1])])
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-fn window_columns() -> Option<usize> {
+fn window() -> Option<[usize; 2]> {
     None
 }
 

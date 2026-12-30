@@ -535,6 +535,15 @@ read = 2026-12-29
 [[weak]]
 algorithms = ["SHA-1"]
 role = "signature"
+service = "SSH"
+written = "ssh-rsa*"
+why = "OpenSSH does not use this signature by default since 2021. GitHub refuses it from 13 January 2027."
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-30
+
+[[weak]]
+algorithms = ["SHA-1"]
+role = "signature"
 written = "*ssh-*"
 why = "OpenSSH does not use this signature by default since 2021."
 source = "https://www.openssh.org/releasenotes.html"
@@ -674,6 +683,34 @@ role = "protocol"
 why = "Post-quantum only exists in TLS 1.3."
 source = "https://www.rfc-editor.org/rfc/rfc9851.html#section-2"
 read = 2026-12-29
+
+[[old]]
+algorithms = ["DH"]
+role = "key exchange"
+service = "SSH"
+written = "diffie-hellman-group-exchange-sha256*"
+why = "A large quantum computer breaks it. GitHub refuses it from 13 January 2027."
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-30
+
+# The same name says two things: the key, and its signature with SHA-1. The key can stay.
+[[old]]
+algorithms = ["RSA"]
+role = "signature"
+service = "SSH"
+written = "ssh-rsa*"
+why = "A large quantum computer breaks it. GitHub refuses its signature with SHA-1 from 13 January 2027."
+source = "https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/"
+read = 2026-12-30
+
+# "written" is the one of a certificate: a key of SSH and a line of code are not concerned.
+[[old]]
+algorithms = ["P-256"]
+role = "signature"
+written = "prime256v1"
+why = "A large quantum computer breaks it. From 6 January 2027, AWS refuses to sign a new certificate with this key over ACME."
+source = "https://bugzilla.mozilla.org/show_bug.cgi?id=2104139"
+read = 2026-12-30
 
 [[old]]
 algorithms = ["static ECDH"]

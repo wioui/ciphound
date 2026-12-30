@@ -6,6 +6,10 @@
 
 <p align="center"><b>Where do we use it, and how do we fix it?</b></p>
 
+**Will browsers still trust your site on 15 March 2027?** That day, Chrome, Edge, Firefox and Apple
+refuse the certificates of P-256 authorities. ciphound says if yours is one of them, and what to
+change.
+
 Old cryptography stops, one algorithm after the other, and post-quantum takes its place. Show
 ciphound a server, this machine, a project or a CBOM: it shows what they use, the day it stops
 working, and the exact change.
@@ -13,12 +17,13 @@ working, and the exact change.
 ```
 $ ciphound old.example
 
-  old.example                                                        5 changes
+  old.example                                            5 changes, 1 not read
 
   1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
-     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
-              nginx.conf, instead of each ssl_protocols line:
+     Change   Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http
+              block of nginx.conf, instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound old.example
 
@@ -29,28 +34,57 @@ $ ciphound old.example
   Can't tell    if it accepts post-quantum when nothing else is offered: the
                 server cut the connection
 
-  +4 more changes, 2 not read: --all. Rules of 29 December 2026
+  +4 more changes, 2 more not read: --all. Rules of 29 December 2026
 ```
 
 The names are invented. This screen is the one of [tests/saved/old.txt](tests/saved/old.txt).
 
 ## Start
 
-```sh
-cargo install --git https://github.com/wioui/ciphound --locked
-ciphound example.com
-```
-
-It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C compiler. ciphound is
-one program for Linux and macOS, with no account and nothing to configure. On Windows, use WSL.
-
 To try it on a site first, with nothing to install:
 [ciphound.welvet.co](https://ciphound.welvet.co).
 
-Without Rust, each release has the program ready for Linux and macOS, on the
-[release page](https://github.com/wioui/ciphound/releases/latest).
-[docs/ci.md](docs/ci.md#any-other-ci) downloads it and checks which workflow built it. ciphound is
-only on GitHub: a package with this name somewhere else is not this program.
+ciphound is one program for Linux and macOS, with no account and nothing to configure. On Windows,
+use WSL. There are three ways to install it.
+
+**1. The program, ready to run.** This is Linux on x86-64. The
+[release page](https://github.com/wioui/ciphound/releases/latest) has `aarch64-unknown-linux-musl`,
+`aarch64-apple-darwin` and `x86_64-apple-darwin` too.
+
+```sh
+curl -LO https://github.com/wioui/ciphound/releases/latest/download/ciphound-x86_64-unknown-linux-musl.tar.gz
+tar -xzf ciphound-x86_64-unknown-linux-musl.tar.gz
+sudo install -m 0755 ciphound-*/ciphound /usr/local/bin/
+```
+
+On a Mac, a file that a browser downloaded does not start: run
+`xattr -d com.apple.quarantine ciphound-*/ciphound` first. When there is no `/usr/local/bin`, make it
+with `sudo mkdir -p /usr/local/bin`. [docs/ci.md](docs/ci.md#any-other-ci) checks which workflow built
+the archive.
+
+**2. With [uv](https://docs.astral.sh/uv/), and nothing to install.** This is a Mac with an Apple
+chip. The release page has the `.whl` file of each system.
+
+```sh
+uvx --from https://github.com/wioui/ciphound/releases/download/v0.1.1/ciphound-0.1.1-py3-none-macosx_11_0_arm64.whl ciphound example.com
+```
+
+**3. From the source.** It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C
+compiler.
+
+```sh
+cargo install --git https://github.com/wioui/ciphound --locked
+```
+
+Then ask from outside, and on the server itself:
+
+```sh
+ciphound example.com             # what a visitor gets: the site and its SSH
+ciphound /etc/ssh/sshd_config    # the settings of SSH, with the line to change
+ciphound /etc/nginx              # those of nginx
+```
+
+ciphound is only on GitHub: a package with this name somewhere else is not this program.
 
 ## Commands
 
@@ -58,7 +92,7 @@ only on GitHub: a package with this name somewhere else is not this program.
 |---|---|
 | `ciphound` | What do the tools and services of this machine really use? |
 | `ciphound example.com` | What does this server use, and what stops working next? Its site and its SSH. |
-| `ciphound ./code` | What do the files of these projects use? Settings, certificates and code. |
+| `ciphound ./code` | What do the files of these projects use? Settings, certificates and, experimental, code. |
 | `ciphound cbom.json` | The same, from the CBOM of another tool. |
 | `ciphound without p-256 example.com` | What stops working without it? |
 | `ciphound lock` | Writes `cbom.lock`, the cryptography of a project. `--check` fails in CI on a new one. |
@@ -114,14 +148,13 @@ client could, `your call` when only your team knows. More in [docs/words.md](doc
 | Your DNS resolver | The name of this server | The same command |
 | Nobody | | Everything else: this machine, a folder, a CBOM, `lock` |
 
-No telemetry, and no account. A later version will download newer dates when it looks at a server.
-`--offline` is there to refuse that: today it changes nothing.
+No telemetry, and no account.
 
 ## In CI, and for coding agents
 
 ```sh
 ciphound example.com --fail-on stops    # exit code 1 when something is weak or stops
-ciphound lock --check                   # exit code 1 when a use is not in cbom.lock
+ciphound lock --check                   # exit code 1 for a use that is not in cbom.lock, or a doubt
 ```
 
 ```yaml
@@ -139,8 +172,9 @@ make the change and ask again: answers and errors are JSON with fixed names, in
 - ciphound sees only a part of what you have: what a server answers, what your tools offer, and
   what is written in files. Behind a CDN, the answer is the CDN's, and ciphound says so.
 - It does not read compiled programs, key vaults, HSMs or VPNs, and it does not walk the whole disk.
-- In code, only clear settings count, in Python, JavaScript, TypeScript and Go. A value behind a
-  variable is `can't tell`.
+- What it finds in code is experimental. Only clear settings count, in Python, JavaScript, TypeScript
+  and Go. A value behind a variable is `can't tell`, and so are the files of other languages, such as
+  Java, C or Rust. Tests are skipped, and counted.
 - `--profile` names the rules that something does not match, never that a company follows them.
 - The dates are those of the program: each report ends with the day of its rules.
 - On 40 servers, we compared it with `openssl` and `ssh-keyscan`. [docs/accuracy.md](docs/accuracy.md)

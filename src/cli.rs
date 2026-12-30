@@ -62,6 +62,7 @@ fn run(given: &[String], console: &Console) -> Result<u8> {
     };
     let screen = Screen {
         width: console.width(),
+        height: console.height(),
         color: console.color,
         ascii_only: console.ascii_only,
         everything: options.get_flag("all"),
@@ -218,11 +219,12 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
     let file = Path::new(folder).join(lock::NAME);
     let old = read_lock(&file)?;
     let report = crate::report(Some(folder), rules, &Network::default(), today)?;
-    // What could not be read can hold a use that nobody sees: it is said each time.
-    let doubts = report.ports.iter().flat_map(|port| &port.seen.not_read);
-    let doubts: Vec<String> = doubts
+    // What could not be read can hold a use that nobody sees: it is said each time, and fails.
+    let not_read = || report.ports.iter().flat_map(|port| &port.seen.not_read);
+    let doubts: Vec<String> = not_read()
         .map(|doubt| format!("can't tell: {}: {}", doubt.place, doubt.reason))
         .collect();
+    let unread = not_read().filter(|doubt| fix::matters(doubt.what)).count();
     if out.options.get_flag("check") {
         if old.is_empty() {
             let message = format!("There is no {} in {}", lock::NAME, clean::text(folder, 200));
@@ -233,14 +235,18 @@ fn locked(rest: &[&str], out: &Out, rules: &Rules, today: Date) -> Result<u8> {
             ));
         }
         let problems = lock::check(&report, &old, today);
-        let mut lines = match problems.is_empty() {
-            true => vec![format!("{} says all that ciphound found", lock::NAME)],
-            false => problems.clone(),
+        let mut lines = match (problems.is_empty(), unread) {
+            (true, 0) => vec![format!("{} says all that ciphound found", lock::NAME)],
+            (true, _) => vec![format!(
+                "{} says all that ciphound found, and something was not read",
+                lock::NAME
+            )],
+            (false, _) => problems.clone(),
         };
         lines.extend(lock::gone(&report, &old));
         lines.extend(doubts);
         out.console.write(&format!("\n  {}\n", lines.join("\n  ")));
-        return Ok(u8::from(!problems.is_empty()));
+        return Ok(u8::from(!problems.is_empty() || unread > 0));
     }
     let text = lock::write(&report, &old);
     std::fs::write(&file, &text).map_err(|error| {
@@ -268,8 +274,11 @@ fn fails(report: &Report, options: &ArgMatches) -> bool {
     };
     let answers = report.ports.iter().flat_map(|port| &port.answers);
     let doubts = report.ports.iter().flat_map(|port| &port.seen.not_read);
+    // A certificate that ended is a change, and not the state of a use.
+    let fixes = report.fixes.iter().map(|fix| fix.state);
     answers
         .map(|answer| answer.state)
+        .chain(fixes)
         .any(|state| state <= worst)
         || worst == State::CantTell && doubts.into_iter().any(|doubt| fix::matters(doubt.what))
 }
@@ -335,7 +344,8 @@ fn command() -> Command {
                 .value_name("FILE")
                 .help("write the answer in this file"),
         )
-        .arg(switch("offline").help("never download the newer dates"))
+        // Nothing is downloaded yet. It is accepted, so that no script breaks.
+        .arg(switch("offline").hide(true))
         .arg(switch("check").help("with lock: fail when cbom.lock does not say it all"))
         .arg(
             Arg::new("version")

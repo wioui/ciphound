@@ -5,9 +5,10 @@ $ ciphound split.example
   1  weak today: only TLS 1.0 answers, and browsers refuse it          test it
      Where    only at 2001:db8::12
      Change   Update the server and its TLS library, then allow only TLS 1.2
-              and TLS 1.3. For nginx, in the http block of nginx.conf, instead
-              of each ssl_protocols line:
+              and TLS 1.3. If it is nginx, in the http block of nginx.conf,
+              instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
+     Or       Apache and HAProxy: --all
      Undo     Go back to the old version
      Check    ciphound split.example
 
@@ -25,8 +26,8 @@ $ ciphound split.example --all
   1  weak today: only TLS 1.0 answers, and browsers refuse it          test it
      Where    only at 2001:db8::12
      Change   Update the server and its TLS library, then allow only TLS 1.2
-              and TLS 1.3. For nginx, in the http block of nginx.conf, instead
-              of each ssl_protocols line:
+              and TLS 1.3. If it is nginx, in the http block of nginx.conf,
+              instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
               Then:
                 nginx -t
@@ -61,7 +62,7 @@ $ ciphound split.example --all
   3  weak today: 3DES and the key exchange RSA-1024 are still          test it
      accepted
      Where    only at 2001:db8::12
-     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
               ssl_ciphers line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
@@ -110,8 +111,9 @@ $ ciphound split.example --all
                   removed it in 2021.
                   https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
   to plan         signature: P-256 of good.example
-                  A large quantum computer breaks it. Nothing refuses it yet.
-                  https://csrc.nist.gov/pubs/ir/8547/final
+                  A large quantum computer breaks it. From 6 January 2027, AWS
+                  refuses to sign a new certificate with this key over ACME.
+                  https://bugzilla.mozilla.org/show_bug.cgi?id=2104139
                   authority: P-384 of IT1, P-384 of Invented Root R1
                   A large quantum computer breaks it. Nothing refuses it yet.
                   https://csrc.nist.gov/pubs/ir/8547/final

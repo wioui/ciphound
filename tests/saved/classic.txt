@@ -6,6 +6,7 @@ $ ciphound classic.example
      Change   Update the TLS library. With OpenSSL, 3.5 or later is enough:
               Debian 13, Ubuntu 26.04 and Red Hat 10.1 have it. Then remove
               the line that lists the groups, if there is one
+     Or       Caddy and Red Hat: --all
      Undo     Go back to the old version
      Check    ciphound classic.example
 

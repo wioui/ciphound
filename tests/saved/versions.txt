@@ -3,9 +3,10 @@ $ ciphound versions.example
   versions.example                                                    1 change
 
   1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
-     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
-              nginx.conf, instead of each ssl_protocols line:
+     Change   Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http
+              block of nginx.conf, instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound versions.example
 

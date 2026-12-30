@@ -9,7 +9,7 @@ $ ciphound lost.example
 
 $ ciphound lost.example --json
 {
-  "ciphound": "0.1.0",
+  "ciphound": "0.1.1",
   "schema": 1,
   "target": "lost.example",
   "title": "lost.example",
@@ -105,11 +105,11 @@ $ ciphound lost.example --json
           "address": "198.51.100.13",
           "line": null,
           "state": "plan",
-          "why": "A large quantum computer breaks it. Nothing refuses it yet.",
+          "why": "A large quantum computer breaks it. From 6 January 2027, AWS refuses to sign a new certificate with this key over ACME.",
           "flaw": null,
           "changes": [],
-          "source": "https://csrc.nist.gov/pubs/ir/8547/final",
-          "read": "2026-12-29",
+          "source": "https://bugzilla.mozilla.org/show_bug.cgi?id=2104139",
+          "read": "2026-12-30",
           "certificate": {
             "name": "good.example",
             "owner": "",

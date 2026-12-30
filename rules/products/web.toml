@@ -119,3 +119,11 @@ say = "2.10 or later, and no curves line in the Caddyfile"
 then = ["caddy reload --config /etc/caddy/Caddyfile"]
 source = "https://github.com/caddyserver/caddy/releases/tag/v2.10.0"
 read = 2026-12-29
+
+# The certificate that it has stays until the next renewal.
+[[product.fix]]
+topics = ["authority"]
+where = "in the global options of the Caddyfile, for the next certificate that it asks for"
+lines = [{ for = "P-256", line = "key_type rsa2048" }]
+source = "https://caddyserver.com/docs/caddyfile/options#key-type"
+read = 2026-12-30

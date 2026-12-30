@@ -160,11 +160,14 @@ impl<'a> Server<'a> {
 
     fn run(&self, command: &str) {
         // Nothing answers to `systemctl` in a container: it starts again instead.
-        let options = match command.starts_with("systemctl") {
-            true => format!("restart -t 0 {}", self.name),
-            false => format!("exec {} {command}", self.name),
-        };
-        self.folder.run("docker", &options);
+        if command.starts_with("systemctl") {
+            let options = format!("restart -t 0 {}", self.name);
+            self.folder.run("docker", &options);
+            return;
+        }
+        // A pipe needs a shell, as in the terminal of its owner.
+        let options = format!("exec {} sh -c", self.name);
+        self.folder.run_with("docker", &options, command);
     }
 }
 
@@ -225,14 +228,47 @@ fn products() {
     // Every change that has something to type was tried.
     for product in RULES.products.iter() {
         for recipe in product.recipes.iter().filter(|it| !it.then.is_empty()) {
-            let lines = recipe.lines.iter().map(|line| &line.text);
+            let lines = recipe.lines.iter().map(|line| line.text.as_str());
             let is_it = |steps: &Steps| match recipe.lines.is_empty() {
                 true => steps.say == words::sentence(&recipe.say),
-                false => steps.lines.iter().eq(lines.clone()),
+                false => {
+                    let made = steps.lines.iter().map(String::as_str);
+                    made.len() == recipe.lines.len()
+                        && made
+                            .zip(lines.clone())
+                            .all(|(made, line)| is_made(made, line))
+                }
             };
             assert!(tried.iter().any(is_it), "{}: {recipe:?}", product.name);
         }
     }
+}
+
+/// Is this the line of the recipe? For SSH, "-" and "^" were done on the list of the server, and the
+/// line is whole.
+fn is_made(made: &str, line: &str) -> bool {
+    let parts = |line: &str| -> Option<(String, String)> {
+        let (key, value) = line.split_once(' ')?;
+        Some((key.to_owned(), value.to_owned()))
+    };
+    let (Some((key, value)), Some((old_key, old))) = (parts(made), parts(line)) else {
+        return made == line;
+    };
+    let mut names = value.split(',');
+    if let Some(first) = old.strip_prefix('^') {
+        return key == old_key && value.starts_with(&format!("{first},"));
+    }
+    let Some(patterns) = old.strip_prefix('-') else {
+        return made == line;
+    };
+    let is_out = |name: &str| {
+        let mut patterns = patterns.split(',');
+        patterns.any(|pattern| match pattern.split_once('*') {
+            Some((start, end)) => name.starts_with(start) && name.ends_with(end),
+            None => name == pattern,
+        })
+    };
+    key == old_key && names.all(|name| !name.is_empty() && !is_out(name))
 }
 
 /// Do what ciphound says until nothing is left, and return what was done.

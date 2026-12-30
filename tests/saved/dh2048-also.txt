@@ -4,10 +4,11 @@ $ ciphound dh2048-also.example
 
   1  readable later: old clients can still use the key exchange        test it
      DH-2048
-     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
               ssl_ciphers line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound dh2048-also.example
 
@@ -22,7 +23,7 @@ $ ciphound dh2048-also.example --all
 
   1  readable later: old clients can still use the key exchange        test it
      DH-2048
-     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
+     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. If it is
               nginx, in the http block of nginx.conf, instead of each
               ssl_ciphers line:
                 ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;

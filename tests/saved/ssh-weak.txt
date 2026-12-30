@@ -5,10 +5,8 @@ $ ciphound ssh-weak.example
   1  weak today: SSH still offers diffie-hellman-group14-sha1,         test it
      diffie-hellman-group1-sha1, ssh-rsa and 3des-cbc
      Change   At the top of /etc/ssh/sshd_config, instead of the lines with
-              the same first word:
-                KexAlgorithms -*-sha1
-                HostKeyAlgorithms -ssh-rsa*,ssh-dss*
-                Ciphers -3des-cbc
+              the same first word. The new lines are too long for this screen:
+              --all shows them
      Undo     Put the old lines back. Keep a session open until the check
      Check    ciphound ssh-weak.example
 

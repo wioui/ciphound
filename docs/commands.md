@@ -46,11 +46,17 @@ $ ciphound p256.example
 
   1  stops on 15 March 2027: Chrome, Edge, Firefox and Apple refuse the   safe
      P-256 key of its authority IT1
-     Change   Make a new one, from an authority whose keys are P-384 or RSA
+     Change   Make a new one, from an authority whose keys are P-384 or RSA,
+              and not from IT1, of Invented Trust. With certbot, ask for an
+              RSA key, with the name that "certbot certificates" shows:
+                certbot renew --cert-name NAME --key-type rsa --force-renewal
+     Or       acme.sh and Caddy: --all
      Undo     Keep the old certificate and its key until the check is good
      Check    ciphound p256.example
 
   Uses          TLS 1.3 with X25519MLKEM768
+  15 Mar 2027   New certificates last 100 days at most. This one lasts 192
+                days. Make its renewal automatic
   20 Jun 2027   The certificate ends
 
   Everything: --all. Rules of 29 December 2026
@@ -80,6 +86,8 @@ ciphound: nothing.example does not answer. port 443: nothing listens there, port
 ```sh
 ciphound ./code
 ciphound deploy/nginx.conf      # one file
+ciphound /etc/ssh/sshd_config   # on a server: the settings of SSH
+ciphound /etc/nginx             # and those of nginx
 ```
 
 ciphound reads settings, certificates and code. Recent software chooses post-quantum by itself:
@@ -93,14 +101,14 @@ what holds it back is often one old line of a setting.
 | `openssl.cnf`, `java.security` | The versions of TLS, the groups, the ciphers. |
 | Terraform (`.tf`) | The TLS policy of a load balancer, the lowest version of a service. |
 | Certificates (`.pem`, `.crt`, `.cer`), SSH public keys (`.pub`) | Type, size, signature, end. Never a private key. |
-| Python, JavaScript, TypeScript, Go | Only clear settings: the lowest version, a list of groups or ciphers, a check that is turned off, the type and size of a key, the algorithm of a token. |
+| Python, JavaScript, TypeScript, Go. **Experimental** | Only clear settings: the lowest version, a list of groups or ciphers, a check that is turned off, the type and size of a key, the algorithm of a token. |
 
 This is the first screen for the project of our tests, [tests/project](../tests/project):
 
 ```
 $ ciphound tests/project
 
-  tests/project                                                     38 changes
+  tests/project                                         38 changes, 1 not read
 
   1  weak today: TLS 1.0 is still accepted                             test it
      Where    app/client.py:9
@@ -118,6 +126,8 @@ $ ciphound tests/project
   +37 more changes: --all. Rules of 29 December 2026
 ```
 
+- The first line counts the changes, and what could not be read. `nothing to change` is only there when
+  both are zero.
 - Each change names its file and its line. In a file of settings, it gives the new line when it
   knows it, and the commands to run after.
 - A name in a comment or in a text is nothing: the code is parsed, and only a call or a setting
@@ -129,6 +139,13 @@ $ ciphound tests/project
   `build`, `.venv`, `venv`, `__pycache__`, `.terraform`, `.tox`. A link is not followed.
 - A file larger than 1 MB is not read. A walk stops after 20,000 files and folders, and does not go
   deeper than 24 folders. What was left out is counted as not read.
+- Below the folder that you name, tests are skipped: their weak settings are there on purpose. These are
+  the folders `tests`, `test`, `__tests__`, `spec` and `testdata`, and the files `test_*.py`,
+  `*_test.go`, `*.test.ts`, `*.spec.ts` and the same for JavaScript. The line `Skipped` counts them. To
+  read them, name the folder: `ciphound ./code/tests`.
+- What is found in code is experimental: check the line before you change it.
+- Java, Kotlin, Scala, C#, Ruby, PHP, C, C++, Rust and Swift are not read. When a folder holds some,
+  the answer is `can't tell`, with their number.
 - A Dockerfile is not read yet.
 
 One file of a kind that ciphound does not read is an error, and not an empty answer:
@@ -201,7 +218,7 @@ $ ciphound without RSA tests/project
 ```sh
 ciphound lock               # writes cbom.lock in this folder
 ciphound lock ./code        # in this one
-ciphound lock --check       # exit code 1 when the project uses something that is not in it
+ciphound lock --check       # exit code 1 for a use that is not in it, or that nobody could read
 ```
 
 `cbom.lock` is the list of the cryptography that the files of a project use. It goes in git, so
@@ -218,8 +235,7 @@ that a pull request that changes the cryptography shows it. [ci.md](ci.md) says 
 | `--profile eu`, `nist`, `cnsa2` | Says what does not match these rules. See [cbom.md](cbom.md#profiles). |
 | `--fail-on LEVEL` | Exits with 1 for `weak`, `stops`, `readable-later` or `any`. |
 | `-o FILE` | Writes the answer in this file, and not on the screen. |
-| `--offline` | Never downloads the newer dates. No version downloads them yet: today it changes nothing. |
-| `--check` | With `lock`: fails when `cbom.lock` does not say it all. |
+| `--check` | With `lock`: fails when `cbom.lock` does not say it all, or when something could not be read. |
 | `--version` | Shows the version. |
 | `-h`, `--help` | Shows the help. |
 
@@ -236,6 +252,8 @@ has text and `--json`: `--html`, `--cbom`, `--all` and `--profile` change nothin
 | `stops` | weak today, or stops |
 | `readable-later` | one of these, or readable later |
 | `any` | one of these, to plan or can't tell. Also when something that counts was not read. |
+
+A certificate that ended is weak today, and one that ends soon stops: both count here.
 
 The key exchange RSA and the old Diffie-Hellman, where only old clients still use them, are
 [readable later](words.md#readable-later): `weak` and `stops` do not fail for them.

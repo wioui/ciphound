@@ -1,7 +1,7 @@
 //! The answer in a terminal: what to change first, then what is used, and the next dates.
 //!
-//! The first screen holds in 80 columns and 24 lines, with the command above it and the prompt
-//! below. `--all` has no limit.
+//! The first screen holds in the terminal, or in 80 columns and 24 lines, with the command above it
+//! and the prompt below. `--all` has no limit.
 
 use crate::clean;
 use crate::fix;
@@ -21,8 +21,8 @@ const YELLOW: &str = "33";
 const MAGENTA: &str = "35";
 const CYAN: &str = "36";
 
-/// What is left of 24 lines, without the command and the prompt.
-const LINES: usize = 22;
+/// The command and the prompt.
+const AROUND: usize = 2;
 const FIXES: usize = 3;
 /// The columns where the text starts: next to a fact, a use, the title of a fix and its steps.
 const FACT: usize = 16;
@@ -57,6 +57,7 @@ fn len(text: &str) -> usize {
 #[derive(Debug, Clone, Copy)]
 pub struct Screen {
     pub width: usize,
+    pub height: usize,
     pub color: bool,
     pub ascii_only: bool,
     pub everything: bool,
@@ -221,7 +222,8 @@ impl<'a> View<'a> {
     fn first_screen(&self) -> String {
         let most = self.mine.len().min(FIXES);
         let least = most.min(1);
-        let fits = |text: &String| text.lines().count() <= LINES;
+        let room = self.screen.height.saturating_sub(AROUND);
+        let fits = |text: &String| text.lines().count() <= room;
         let full = (least..=most)
             .rev()
             .map(|fixes| self.screen_of(fixes, true));
@@ -240,7 +242,9 @@ impl<'a> View<'a> {
         if is_full {
             blocks.push(self.cant_tell());
         }
-        let not_read = self.others + if is_full { 0 } else { self.doubts.len() };
+        // The first line counts the doubts next to the changes.
+        let is_told = is_full || !self.mine.is_empty();
+        let not_read = self.others + if is_told { 0 } else { self.doubts.len() };
         blocks.push(self.footer(self.mine.len() - fixes, not_read));
         join(&blocks)
     }
@@ -259,20 +263,11 @@ impl<'a> View<'a> {
 
     /// The server, and in a few words whether there is something to do.
     fn head(&self) -> Vec<String> {
-        let worst = words::worst(self.report);
-        let (status, styles) = match (self.mine.len(), self.waits.first(), &worst) {
-            (0, Some(first), _) => (self.state(first), state_styles(first.state)),
-            (0, None, Some((state, words))) => (words.clone(), state_styles(*state)),
-            // A doubt is never shown as fine.
-            (0, None, None) if !self.doubts.is_empty() => {
-                (State::CantTell.word().to_owned(), &[BOLD][..])
-            }
-            // Nothing was read: nobody knows if there is something to change.
-            (0, None, None) if self.report.ports.is_empty() => {
-                ("nothing read".to_owned(), &[BOLD][..])
-            }
-            (0, None, None) => ("nothing to change".to_owned(), &[BOLD, GREEN][..]),
-            (count, ..) => (words::plural(count, "change"), &[BOLD][..]),
+        let (state, status) = words::verdict(self.report);
+        let styles = match state {
+            Some(State::Fine) => &[BOLD, GREEN][..],
+            Some(state) => state_styles(state),
+            None => &[BOLD][..],
         };
         let screen = self.screen;
         let room = screen.right().saturating_sub(2 + 2 + len(&status));
@@ -280,9 +275,7 @@ impl<'a> View<'a> {
         let gap = screen
             .right()
             .saturating_sub(2 + len(&target) + len(&status));
-        let has_fixes = !self.mine.is_empty() || !self.waits.is_empty();
-        let is_good = !has_fixes && self.doubts.is_empty() && worst.is_none();
-        if screen.whippet && is_good && !self.report.ports.is_empty() {
+        if screen.whippet && state == Some(State::Fine) {
             let lines = [
                 screen.paint(&target, &[BOLD]),
                 screen.paint(&status, styles),
@@ -332,6 +325,11 @@ impl<'a> View<'a> {
         if screen.everything {
             let others = fix.others.iter();
             lines.extend(others.flat_map(|(name, change)| self.steps(name, change)));
+        } else if !fix.others.is_empty() {
+            // Nothing shows which server it is, or the system has a way of its own.
+            let names: Vec<&String> = fix.others.iter().map(|(name, _)| name).collect();
+            let others = format!("{}: --all", words::listed(&names));
+            lines.extend(screen.labelled(TITLE, "Or", &others, STEP));
         }
         lines.extend(screen.labelled(TITLE, "Undo", &fix.undo, STEP));
         lines.extend(screen.labelled(TITLE, "Check", &self.check(), STEP));
@@ -381,6 +379,17 @@ impl<'a> View<'a> {
 
     fn steps(&self, label: &str, steps: &Steps) -> Vec<String> {
         let screen = self.screen;
+        // A list of SSH has to stay on one line, and a line that is cut breaks what it is pasted in.
+        let room = screen.right().saturating_sub(STEP + 2);
+        let mut pasted = steps.lines.iter().flat_map(|line| continued(line, room));
+        if !screen.everything && pasted.any(|line| len(&line) > room) {
+            let too_long = match steps.lines.len() {
+                1 => "The new line is too long for this screen: --all shows it",
+                _ => "The new lines are too long for this screen: --all shows them",
+            };
+            let say = format!("{}. {too_long}", steps.say);
+            return screen.labelled(TITLE, label, &say, STEP);
+        }
         let say = match steps.lines.is_empty() {
             true => steps.say.clone(),
             false => format!("{}:", steps.say),
@@ -415,6 +424,7 @@ impl<'a> View<'a> {
         let room = screen.right().saturating_sub(2);
         let mut lines = Vec::new();
         let mut holders: Vec<Option<&String>> = Vec::new();
+        let (worst, _) = words::verdict(self.report);
         for fix in &self.waits {
             if !holders.contains(&fix.holder.as_ref()) {
                 holders.push(fix.holder.as_ref());
@@ -431,7 +441,7 @@ impl<'a> View<'a> {
             };
             for fix in &rest {
                 // The headline already says the state of a single one.
-                let is_alone = self.mine.is_empty() && self.waits.len() == 1;
+                let is_alone = self.waits.len() == 1 && worst == Some(fix.state);
                 let title = match is_alone {
                     true => wrap(&words::sentence(&self.wait_title(fix)), room),
                     false => {
@@ -498,10 +508,16 @@ impl<'a> View<'a> {
         lines
     }
 
-    /// "weak today: 3DES, RC4 and 4 others", for a CBOM: no change names them.
+    /// "weak today: 3DES, RC4 and 4 others", for a CBOM, and for files without any change: nothing
+    /// else names them.
     fn said(&self) -> Vec<String> {
+        let is_alone = self.report.fixes.is_empty();
         let ports = self.report.ports.iter();
-        let ports = ports.filter(|port| port.seen.origin == Origin::Bom);
+        let ports = ports.filter(|port| match port.seen.origin {
+            Origin::Bom => true,
+            Origin::File => is_alone,
+            _ => false,
+        });
         let answers: Vec<&Answer> = ports.flat_map(|port| &port.answers).collect();
         let line = |state: State| {
             let mut names: Vec<&str> = Vec::new();
@@ -557,7 +573,11 @@ impl<'a> View<'a> {
             parts.push(format!("+{}", words::plural(hidden, "more change")));
         }
         if not_read > 0 {
-            parts.push(format!("{not_read} not read"));
+            let more = match self.mine.is_empty() || self.doubts.is_empty() {
+                true => "",
+                false => " more",
+            };
+            parts.push(format!("{not_read}{more} not read"));
         }
         if parts.is_empty() {
             parts.push("Everything".to_owned());

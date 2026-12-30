@@ -9,16 +9,8 @@ $ ciphound null.example
      Undo     Keep the old certificate and its key until the check is good
      Check    ciphound null.example
 
-  2  weak today: a connection without encryption is still accepted     test it
-     Change   For TLS 1.2, allow only ECDHE with AES-GCM or ChaCha20. For
-              nginx, in the http block of nginx.conf, instead of each
-              ssl_ciphers line:
-                ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;
-     Undo     Put the old line back
-     Check    ciphound null.example
-
   Uses          TLS 1.2 with X25519
   1 Jan 2030    The certificate ends
 
-  +1 more change, 1 not read: --all. Rules of 29 December 2026
+  +2 more changes, 1 not read: --all. Rules of 29 December 2026
 

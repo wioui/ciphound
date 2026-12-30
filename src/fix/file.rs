@@ -15,9 +15,6 @@ const POLICIES: &str = "https://docs.aws.amazon.com/elasticloadbalancing/latest/
 /// The changes for one file.
 pub fn fixes(port: &Judged, rules: &Rules) -> Vec<Fix> {
     let program = port.seen.program.as_deref().unwrap_or("");
-    if program == "certificate" {
-        return Vec::new();
-    }
     let mut lines: Vec<usize> = port.answers.iter().map(|it| it.found.place.line).collect();
     lines.sort_unstable();
     lines.dedup();
@@ -383,6 +380,7 @@ fn ssh(topic: &str, names: &[String], written: &str, path: &str) -> Steps {
     if !path.ends_with("ssh_config") {
         change.then = vec![
             "sshd -t".to_owned(),
+            "sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '".to_owned(),
             "systemctl reload ssh || systemctl reload sshd".to_owned(),
         ];
     }

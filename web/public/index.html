@@ -83,7 +83,7 @@
           <li>
             <p class="title"><span><b class="weak">weak today:</b> TLS 1.0 and TLS 1.1 are still accepted</span> <i>test it</i></p>
             <dl class="whole">
-              <div><dt>Change</dt><dd>Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of nginx.conf, instead of each ssl_protocols line:
+              <div><dt>Change</dt><dd>Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http block of nginx.conf, instead of each ssl_protocols line:
                 <pre><code>ssl_protocols TLSv1.2 TLSv1.3;</code></pre></dd></div>
               <div><dt>Undo</dt><dd>Put the old line back</dd></div>
               <div><dt>Why</dt><dd><a href="https://www.rfc-editor.org/rfc/rfc8996.html">RFC 8996</a> (read on <time datetime="2026-12-29">29 December 2026</time>)</dd></div>
@@ -270,7 +270,7 @@ ciphound example.com <span class="one">--fail-on stops</span></code></pre>
   <div class="wrap">
     <div class="get-text">
       <h2 id="get-title">Get the program</h2>
-      <p>Version 0.1.0, open source under Apache-2.0, for Linux and macOS. On Windows, use WSL.</p>
+      <p>Version 0.1.1, open source under Apache-2.0, for Linux and macOS. On Windows, use WSL.</p>
       <p>Each archive on the release page says which workflow built it: <a href="https://github.com/wioui/ciphound/blob/main/docs/ci.md#any-other-ci">how to check it</a>.</p>
     </div>
     <div class="later">

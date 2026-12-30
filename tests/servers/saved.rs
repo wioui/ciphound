@@ -16,6 +16,7 @@ use crate::{RULES, SERVERS, ask, report};
 
 const PLAIN: Screen = Screen {
     width: 80,
+    height: 24,
     color: false,
     ascii_only: false,
     everything: false,

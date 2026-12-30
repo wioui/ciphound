@@ -48,7 +48,7 @@ A day is written `2026-12-29`.
 | `rank` | 1 is the first to do. Not in `waits`. |
 | `kind` | `change a line`, `upgrade`, `new certificate` or `wait`. |
 | `state` | The worst state that it repairs. |
-| `when` | For `stops`, when it is refused: a day, or `next release`. If not, `null`. |
+| `when` | For `stops`, when it is refused: a day, or `next release`. For a certificate that ended, this day. If not, `null`. |
 | `risk` | `safe`, `test it` or `your call`. |
 | `title` | What is wrong, in one sentence. |
 | `where` | A port, `example.com:443`. A tool, by its path. A file and its line, `deploy/nginx.conf:11`. |

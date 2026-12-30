@@ -1,6 +1,6 @@
 $ ciphound tests/project
 
-  tests/project                                                     38 changes
+  tests/project                                         38 changes, 1 not read
 
   1  weak today: TLS 1.0 is still accepted                             test it
      Where    app/client.py:9
@@ -19,7 +19,7 @@ $ ciphound tests/project
 
 $ ciphound tests/project --all
 
-  tests/project                                                     38 changes
+  tests/project                                         38 changes, 1 not read
 
   1  weak today: TLS 1.0 is still accepted                             test it
      Where    app/client.py:9
@@ -191,6 +191,7 @@ $ ciphound tests/project --all
                 KexAlgorithms curve25519-sha256
               Then:
                 sshd -t
+                sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '
                 systemctl reload ssh || systemctl reload sshd
      Undo     Put the old line back
      Check    ciphound tests/project
@@ -202,6 +203,7 @@ $ ciphound tests/project --all
                 Ciphers aes256-ctr
               Then:
                 sshd -t
+                sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '
                 systemctl reload ssh || systemctl reload sshd
      Undo     Put the old line back
      Check    ciphound tests/project
@@ -213,10 +215,11 @@ $ ciphound tests/project --all
                 HostKeyAlgorithms ssh-ed25519
               Then:
                 sshd -t
+                sshd -T | grep -iE '^(kexalgorithms|hostkeyalgorithms|ciphers|macs) '
                 systemctl reload ssh || systemctl reload sshd
      Undo     Put the old line back
      Check    ciphound tests/project
-     Why      https://www.openssh.org/releasenotes.html
+     Why      https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/
 
   23 weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
      Where    deploy/traefik.yml:4
@@ -573,7 +576,8 @@ $ ciphound tests/project --all
                   https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
                   signature: ssh-rsa, line 5
                   OpenSSH does not use this signature by default since 2021.
-                  https://www.openssh.org/releasenotes.html
+                  GitHub refuses it from 13 January 2027.
+                  https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/
   readable later  key exchange: curve25519-sha256, line 3 (chosen)
                   What is recorded today can be read with a large quantum
                   computer.
@@ -655,7 +659,7 @@ $ ciphound tests/project --all
 
 $ ciphound tests/project --profile nist
 
-  tests/project                                                     38 changes
+  tests/project                                         38 changes, 1 not read
 
   1  weak today: TLS 1.0 is still accepted                             test it
      Where    app/client.py:9
@@ -676,11 +680,11 @@ $ ciphound tests/project --profile nist
                 places. https://csrc.nist.gov/pubs/ir/8547/final
   26 Dec 2036   The certificate ends
 
-  +37 more changes, 1 not read: --all. Rules of 29 December 2026
+  +37 more changes: --all. Rules of 29 December 2026
 
 $ ciphound tests/project/deploy/nginx.conf --json
 {
-  "ciphound": "0.1.0",
+  "ciphound": "0.1.1",
   "schema": 1,
   "target": "tests/project/deploy/nginx.conf",
   "title": "tests/project/deploy/nginx.conf",

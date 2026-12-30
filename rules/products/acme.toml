@@ -1,0 +1,35 @@
+# What asks an authority for a certificate, and asks again before it ends.
+#
+# "topics" is what a fix is for:
+#   authority  who signed the certificate
+#
+# "for" is the key of the authority that is refused. An RSA key keeps the certificate away from the
+# authorities that only sign with elliptic curves: Amazon and others write it on their own page.
+# https://bugzilla.mozilla.org/show_bug.cgi?id=2104139 "RSA issuance is unaffected"
+# The check then says which authority signed.
+
+[[product]]
+name = "certbot"
+kind = "acme"
+source = "https://eff-certbot.readthedocs.io/en/stable/using.html"
+read = 2026-12-30
+
+[[product.fix]]
+topics = ["authority"]
+where = "ask for an RSA key, with the name that \"certbot certificates\" shows"
+lines = [{ for = "P-256", line = "certbot renew --cert-name NAME --key-type rsa --force-renewal" }]
+source = "https://eff-certbot.readthedocs.io/en/stable/using.html#changing-a-certificate-s-key-type"
+read = 2026-12-30
+
+[[product]]
+name = "acme.sh"
+kind = "acme"
+source = "https://github.com/acmesh-official/acme.sh"
+read = 2026-12-30
+
+[[product.fix]]
+topics = ["authority"]
+where = "ask for an RSA key, with the other options of the first time, then install it again with --install-cert"
+lines = [{ for = "P-256", line = "acme.sh --issue -d NAME --keylength 2048" }]
+source = "https://github.com/acmesh-official/acme.sh/blob/master/acme.sh"
+read = 2026-12-30

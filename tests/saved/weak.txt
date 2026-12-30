@@ -1,11 +1,12 @@
 $ ciphound weak.example
 
-  weak.example                                                       4 changes
+  weak.example                                           4 changes, 1 not read
 
   1  weak today: TLS 1.0 and TLS 1.1 are still accepted                test it
-     Change   Allow only TLS 1.2 and TLS 1.3. For nginx, in the http block of
-              nginx.conf, instead of each ssl_protocols line:
+     Change   Allow only TLS 1.2 and TLS 1.3. If it is nginx, in the http
+              block of nginx.conf, instead of each ssl_protocols line:
                 ssl_protocols TLSv1.2 TLSv1.3;
+     Or       Apache and HAProxy: --all
      Undo     Put the old line back
      Check    ciphound weak.example
 
@@ -15,5 +16,5 @@ $ ciphound weak.example
   Can't tell    if it accepts post-quantum when nothing else is offered: the
                 server cut the connection
 
-  +3 more changes, 1 not read: --all. Rules of 29 December 2026
+  +3 more changes, 1 more not read: --all. Rules of 29 December 2026
 

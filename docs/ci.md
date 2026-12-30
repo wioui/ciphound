@@ -88,17 +88,17 @@ until = 2027-06-30
 | `cbom.lock, line 4: MD5 in app/client.py has an until that is not a day: write it as 2027-12-31` | Write the day in this form. |
 | `cbom.lock cannot be read: write it again with ciphound lock` | Run `ciphound lock`. |
 
-Other lines are there to be read, and do not fail:
+| `can't tell: app/tokens.py:6: the value is not on this line` | Look at this line yourself, and write the value there. What could not be read can hold a use that nobody sees. |
+| `can't tell: .: 3 Java files: ciphound does not read this language` | Check a folder without these files, such as `ciphound lock --check ./deploy`. There is no way yet to accept a doubt in `cbom.lock`. |
+
+Another line is there to be read, and does not fail:
 
 ```
-  cbom.lock says all that ciphound found
   deploy/traefik.yml no longer uses RSA (key exchange): ciphound lock removes it
-  can't tell: app/tokens.py:6: the value is not on this line
 ```
 
 - A use that is gone does not fail. `ciphound lock` takes it out of the file.
-- What could not be read can hold a use that nobody sees. So `lock` and `lock --check` say it each
-  time, with `can't tell`.
+- `lock` says `can't tell` too, and does not fail.
 - Without a `cbom.lock`, `--check` is an error, with the exit code 2: write the file first.
 - `lock` reads files only. It asks no server, and starts no tool.
 
@@ -142,10 +142,18 @@ some minutes. The runners of GitHub have Rust.
 Each release has the program ready for Linux and macOS, and says which workflow built it:
 
 ```sh
-gh release download v0.1.0 --repo wioui/ciphound --pattern 'ciphound-x86_64-unknown-linux-musl.tar.gz'
-gh attestation verify ciphound-*.tar.gz --repo wioui/ciphound
-tar -xzf ciphound-*.tar.gz
-./ciphound lock --check
+gh release download v0.1.1 --repo wioui/ciphound --pattern 'ciphound-x86_64-unknown-linux-musl.tar.gz' --pattern SHA256SUMS
+gh attestation verify ciphound-x86_64-unknown-linux-musl.tar.gz --repo wioui/ciphound
+tar -xzf ciphound-x86_64-unknown-linux-musl.tar.gz
+ciphound-*/ciphound lock --check
+```
+
+`gh attestation` needs [gh 2.49](https://github.com/cli/cli/releases/tag/v2.49.0) or later: the ones of
+Debian 12 and Ubuntu 24.04 are older. Without it, compare the archive with the list of the release. This
+shows a file that was damaged, and not who built it:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
 ```
 
 On Linux the program holds everything that it needs: it runs on every distribution. Or build it from
