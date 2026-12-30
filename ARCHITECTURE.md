@@ -247,7 +247,7 @@ speaks in clear first: `src/look/mail.rs` asks for STARTTLS, then the questions 
 ### SSH
 
 One connection. The server sends its name and its lists of algorithms before any login. ciphound
-gives its own name, `SSH-2.0-ciphound_0.1.1`, so that an administrator sees who came. It reads the
+gives its own name, `SSH-2.0-ciphound_0.1.2`, so that an administrator sees who came. It reads the
 lists and leaves.
 
 - `sshd` counts visitors who leave without a login, and can block an address that insists. So: one

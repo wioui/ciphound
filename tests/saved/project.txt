@@ -688,7 +688,7 @@ $ ciphound tests/project --profile nist
 
 $ ciphound tests/project/deploy/nginx.conf --json
 {
-  "ciphound": "0.1.1",
+  "ciphound": "0.1.2",
   "schema": 1,
   "target": "tests/project/deploy/nginx.conf",
   "title": "tests/project/deploy/nginx.conf",

@@ -77,7 +77,7 @@ The arguments are fixed. `PORT` is the port that ciphound opened.
 
 For TLS, ciphound sends nothing: it reads the first message and closes. So the tool never gets a
 certificate, and never sends a request. For SSH, ciphound gives its own name,
-`SSH-2.0-ciphound_0.1.1`, reads the lists of `ssh`, and closes before any key exchange.
+`SSH-2.0-ciphound_0.1.2`, reads the lists of `ssh`, and closes before any key exchange.
 
 What it reads:
 

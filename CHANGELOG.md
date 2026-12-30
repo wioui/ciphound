@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.1.2 (30 December 2026)
+
+Nothing is skipped in silence:
+
+- A file that names cryptography and that ciphound does not read is `can't tell`: another language, a shell
+  script, a Dockerfile, a kind of settings that it does not know. The line `Read` counts the others.
+- A site of nginx is read whatever its name, such as `sites-available/shop.example.com`. So is a template.
+- What a file includes is read, and `can't tell` when it is not in the folder. So is a link that leaves the
+  folder.
+- `vendor`, `target`, `dist` and `build` are left out only when git ignores them.
+- The files of tests are read apart: the screen says what is weak in them, and does not count it. A folder
+  `test` next to `prod`, or in `overlays`, is read as the others.
+- `.ciphoundignore` has the names of the files to leave out.
+
+One certificate, one answer:
+
+- A certificate in a file or in a CBOM has the same dates and the same changes as at its site, with the root
+  of the public web above it. It is read in PEM and in DER, whatever the name of its file.
+- A public key alone, an SSH key and the prime of Diffie-Hellman are judged by their size.
+- The CBOM that ciphound writes gives the same answer when ciphound reads it.
+
+`cbom.lock` can accept a doubt: a `[[doubt]]` with a reason, `accepted`, and a day, `until`. Without both,
+`lock --check` fails. The version of the file is still 1. **After the update, run `ciphound lock` once:** it
+writes the doubts that 0.1.1 did not see. The tag `v0` of the GitHub Action goes from 0.1.0 to this
+version, so a project that uses it has to do the same.
+
+Code:
+
+- The import of a weak algorithm is a use, such as `crypto/rc4` or `from Crypto.Cipher import ARC4`.
+- An old version of TLS in a default argument, a variable, a table or a list is told, and so are
+  `tls.DEFAULT_MIN_VERSION`, `TLSv1_client_method`, `verify_certs=False`, `strictSSL: false` and others. A
+  check that a variable turns on or off is `can't tell`.
+
+New:
+
+- Many places in one run: `ciphound a.example b.example`, or `xargs ciphound < servers.txt`. The worst comes
+  first, and one without an answer hides no other.
+- Servers of mail: the ports 25, 465, 587, 143, 993, 110 and 995, with STARTTLS. The change is for Postfix
+  and Dovecot, and the dates of browsers are not for them.
+
+Dates:
+
+- A date when something is refused is always on the first screen, whatever its height. It is there also when
+  the certificate of today ends before it.
+- From 15 January 2027, Apple forbids new certificates signed by a P-256 authority.
+- From 13 January 2027, GitHub refuses two old names. ciphound now looks for them in the settings of `ssh`, also
+  for `Host github.com` and `Match host`.
+- The next `sshd` of OpenSSH turns off X25519 and P-256 alone.
+
+Also:
+
+- `to plan` is now `change one day` on the screen. The JSON still says `plan`.
+- A date names its certificate: "The certificate of shop.example ends".
+- The change for the ciphers also names `ssl_dhparam` of nginx and `DHParameters` of Apache.
+- An SSH on another port than 22 gets the commands for its own file.
+- A Red Hat 9 no longer "accepts TLS 1.0" when it begins, then stops: ciphound asks it again as a client that
+  wants no signature.
+- The first page of the website asks if browsers will still trust a site on 15 March 2027, and the first fact
+  of a result answers.
+
 ## 0.1.1 (30 December 2026)
 
 What the first testers found.

@@ -66,7 +66,7 @@ the archive.
 chip. The release page has the `.whl` file of each system.
 
 ```sh
-uvx --from https://github.com/wioui/ciphound/releases/download/v0.1.1/ciphound-0.1.1-py3-none-macosx_11_0_arm64.whl ciphound example.com
+uvx --from https://github.com/wioui/ciphound/releases/download/v0.1.2/ciphound-0.1.2-py3-none-macosx_11_0_arm64.whl ciphound example.com
 ```
 
 **3. From the source.** It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C

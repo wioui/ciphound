@@ -11,7 +11,7 @@ $ ciphound git.cloud.example
 
 $ ciphound git.cloud.example --json
 {
-  "ciphound": "0.1.1",
+  "ciphound": "0.1.2",
   "schema": 1,
   "target": "git.cloud.example",
   "title": "git.cloud.example",

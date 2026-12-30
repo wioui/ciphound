@@ -185,7 +185,7 @@ ciphound a.example b.example --json | jq -r '.places[] | select(.error) | "\(.ta
 
 ```json
 {
-  "ciphound": "0.1.1",
+  "ciphound": "0.1.2",
   "schema": 1,
   "without": "RSA",
   "target": "tests/project/deploy/sshd_config",
@@ -217,7 +217,7 @@ the exit code is 2.
 
 ```json
 {
-  "ciphound": "0.1.1",
+  "ciphound": "0.1.2",
   "schema": 1,
   "error": {
     "code": "no_answer",

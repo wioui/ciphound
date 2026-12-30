@@ -106,9 +106,9 @@ tests every program, and publishes nothing.
 
 1. Change the version in `Cargo.toml`, run `cargo build` so that `Cargo.lock` follows, and
    complete `CHANGELOG.md`.
-2. Push a tag: `git tag v0.1.1 && git push origin v0.1.1`.
+2. Push a tag: `git tag v0.1.2 && git push origin v0.1.2`.
 3. The workflow builds the programs for Linux and macOS, signs them, and publishes them on GitHub.
-4. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.1 && git push -f origin v0`.
+4. Move the tag that the GitHub Action is used with: `git tag -f v0 v0.1.2 && git push -f origin v0`.
 
 ### Somewhere else than GitHub
 

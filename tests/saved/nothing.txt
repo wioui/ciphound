@@ -4,7 +4,7 @@ ciphound: nothing.example does not answer. port 443: nothing listens there, port
 
 $ ciphound nothing.example --json
 {
-  "ciphound": "0.1.1",
+  "ciphound": "0.1.2",
   "schema": 1,
   "error": {
     "code": "no_answer",

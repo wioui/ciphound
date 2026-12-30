@@ -218,7 +218,7 @@ $ ciphound old.example --all
 
 $ ciphound old.example --json
 {
-  "ciphound": "0.1.1",
+  "ciphound": "0.1.2",
   "schema": 1,
   "target": "old.example",
   "title": "old.example",

@@ -174,7 +174,7 @@ some minutes. The runners of GitHub have Rust.
 Each release has the program ready for Linux and macOS, and says which workflow built it:
 
 ```sh
-gh release download v0.1.1 --repo wioui/ciphound --pattern 'ciphound-x86_64-unknown-linux-musl.tar.gz' --pattern SHA256SUMS
+gh release download v0.1.2 --repo wioui/ciphound --pattern 'ciphound-x86_64-unknown-linux-musl.tar.gz' --pattern SHA256SUMS
 gh attestation verify ciphound-x86_64-unknown-linux-musl.tar.gz --repo wioui/ciphound
 tar -xzf ciphound-x86_64-unknown-linux-musl.tar.gz
 ciphound-*/ciphound lock --check
