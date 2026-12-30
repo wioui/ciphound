@@ -211,7 +211,7 @@ async function look(request, env, ctx) {
     (network !== null && (await counted(env, day, network)) > limit * NEIGHBOURS);
   if (isOver) {
     const text =
-      `One visitor can ask for ${limit} looks a day. Come back tomorrow. ${pages.SOON} ` +
+      `One visitor can ask for ${limit} looks a day. Come back tomorrow. ${pages.GET_TEXT} ` +
       "It has no limit, and it asks from your machine.";
     return note(429, "That is all for today", text, written);
   }
@@ -326,7 +326,7 @@ async function ask(env, host, day) {
   }
   if (new TextEncoder().encode(json + answer.html).length > LARGEST) {
     // The site was asked: it is not asked again today.
-    const next = `${pages.SOON} It keeps nothing, so it has no such limit.`;
+    const next = `${pages.GET_TEXT} It keeps nothing, so it has no such limit.`;
     return { error: { message: `The report of ${host} is too large to keep`, next } };
   }
   return { json, html: answer.html };

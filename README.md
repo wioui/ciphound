@@ -44,8 +44,12 @@ ciphound example.com
 It needs [Rust](https://www.rust-lang.org/tools/install) 1.90 or later and a C compiler. ciphound is
 one program for Linux and macOS, with no account and nothing to configure. On Windows, use WSL.
 
-Without Rust, each release has the program ready for Linux and macOS:
-[docs/ci.md](docs/ci.md#any-other-ci) downloads it, and checks which workflow built it. ciphound is
+To try it on a site first, with nothing to install:
+[ciphound.welvet.co](https://ciphound.welvet.co).
+
+Without Rust, each release has the program ready for Linux and macOS, on the
+[release page](https://github.com/wioui/ciphound/releases/latest).
+[docs/ci.md](docs/ci.md#any-other-ci) downloads it and checks which workflow built it. ciphound is
 only on GitHub: a package with this name somewhere else is not this program.
 
 ## Commands
@@ -141,7 +145,8 @@ make the change and ask again: answers and errors are JSON with fixed names, in
 - The dates are those of the program: each report ends with the day of its rules.
 - On 40 servers, we compared it with `openssl` and `ssh-keyscan`. [docs/accuracy.md](docs/accuracy.md)
   has the numbers, each difference, and what was never measured.
-- A website will come.
+- The website, [ciphound.welvet.co](https://ciphound.welvet.co), looks at the TLS of a site on port
+  443 only, from our address. The program does the rest.
 
 ## More
 

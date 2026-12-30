@@ -1,7 +1,10 @@
 // The pages. No script, no outside resource, and every value goes through `escape`.
 
-/** Until the first release, nobody can get the program: this is all that a page says of it. */
-export const SOON = "The program comes with the first release.";
+/** Where to get the program: the one line that a page says of it. */
+export const GET = 'It is on <a href="https://github.com/wioui/ciphound/releases/latest">GitHub</a>, for Linux and macOS.';
+
+/** The same line as text, for the notes: a note shows its words as they are, with no link. */
+export const GET_TEXT = "The program is on GitHub, for Linux and macOS.";
 
 /** Text from outside, as text: in an element and in an attribute. */
 export function escape(value) {
@@ -119,7 +122,7 @@ with the link of the result. You can also complain to the
 <a href="https://www.cnil.fr/">CNIL</a>, the French authority for data.</p>
 
 <h2>The program</h2>
-<p>The program asks from your own machine, and keeps nothing between two runs. ${SOON}</p>
+<p>The program asks from your own machine, and keeps nothing between two runs. ${GET}</p>
 
 <h2 id="legal">Legal notice</h2>
 <dl class="legal">

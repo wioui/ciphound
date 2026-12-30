@@ -234,8 +234,6 @@ had to start. The next ones took less than half a second.
 **Not there:**
 
 - The telephone number of the publisher, in the legal notice of `/about`.
-- The program: nobody outside can get it before the first release. `SOON` in `src/pages.js` says it on
-  the pages of the Worker, and the parts "The program" and "Get the program" on the first page.
 - A link to the JSON of a result. It is kept in the table, and no page gives it.
 - The options of the program: `--profile`, `--all`, `without`. A look uses the defaults.
 - A name with other letters than a to z. The visitor has to type its `xn--` form.

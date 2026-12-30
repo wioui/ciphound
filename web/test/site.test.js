@@ -67,8 +67,9 @@ test("each link to another site is a source of the rules", () => {
   const links = [...page.matchAll(/<a href="(https?:[^"]+)"/g)].map(([, link]) => link);
   assert.ok(links.length > 10);
   for (const link of links) {
-    // Our own site proves nothing: it only says who made this.
-    if (link !== "https://welvet.co") assert.ok(rules.includes(`source = "${link}"`), link);
+    // Our own site and our own repository prove nothing: they only say who made this and where it is.
+    if (link === "https://welvet.co" || link.startsWith("https://github.com/wioui/ciphound/")) continue;
+    assert.ok(rules.includes(`source = "${link}"`), link);
   }
   // Each day that the page writes is a day of the rules, or the one of the comparison.
   const compared = page.match(/checked-title[^]*?<time datetime="([^"]+)">/)[1];
@@ -149,8 +150,9 @@ test("the first page keeps the promises of the project", () => {
   for (const word of ["safe", "compliant", "certified", "grade", "score"]) {
     assert.ok(!new RegExp(`\\b${word}\\b`).test(text), word);
   }
-  // Nobody outside can open the repository yet.
-  assert.ok(!/github\.com\/wioui/.test(page));
+  // The program is out: the page sends to the release page, and to how to check what it holds.
+  assert.ok(page.includes('href="https://github.com/wioui/ciphound/releases/latest"'));
+  assert.ok(page.includes('href="https://github.com/wioui/ciphound/blob/main/docs/ci.md#any-other-ci"'));
   // The policy refuses what is written inside the page, and what another site would give.
   assert.ok(!/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc="\/js\/)/.test(page));
   for (const [, link] of page.matchAll(/<(?:link|img|script)[^>]*?\s(?:href|src)="([^"]+)"/g)) {

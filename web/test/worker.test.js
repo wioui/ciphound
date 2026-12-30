@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fakeAssets } from "../dev/assets.js";
 import { fakeD1 } from "../dev/d1.js";
 import { worker } from "../dev/worker.js";
-import { SOON } from "../src/pages.js";
+import { GET, GET_TEXT } from "../src/pages.js";
 
 const REPORT = {
   json: { ciphound: "0.1.0", schema: 1, target: "example.com" },
@@ -456,13 +456,13 @@ for (const [what, typed, change, status, title] of NOTES) {
     assert.equal(response.headers.get("cache-control"), "no-store, no-transform");
   });
 
-  test(`the page for ${what} sends nobody to a program that is not there`, async (t) => {
+  test(`the page for ${what} says of the program only where to get it`, async (t) => {
     t.mock.method(console, "error", () => {});
     const site = website(t);
     await change(site);
     const text = await (await site.look(typed)).text();
-    assert.ok(!/github|cargo |brew |uvx|:8443/i.test(text), text);
-    assert.ok(!/program/i.test(text.replaceAll(SOON, "")), text);
+    assert.ok(!/cargo |brew |uvx|:8443/i.test(text), text);
+    assert.ok(!/program/i.test(text.replaceAll(GET_TEXT, "")), text);
     // What to do now is there: the form, with the name that the visitor gave.
     assert.match(text, /<form class="search" method="post" action="\/look">/);
     if (what !== "no salt") assert.ok(text.includes(` value="${typed}"`), text);
@@ -721,13 +721,13 @@ test("/about says who is responsible, and where to write", async (t) => {
     "EU-US Data Privacy Framework",
     "24 hours after the look",
     "CNIL",
-    SOON,
   ]) {
     assert.ok(text.includes(it), it);
   }
   assert.ok(page.includes('<a href="mailto:somebody@example.com">'));
+  assert.ok(page.includes(GET));
   for (const id of ["legal", "data"]) assert.ok(page.includes(` id="${id}"`), id);
-  assert.ok(!/github|cargo |brew |uvx|TO FILL/i.test(page));
+  assert.ok(!/cargo |brew |uvx|TO FILL/i.test(page));
 });
 
 test("each route has its policy", async (t) => {
