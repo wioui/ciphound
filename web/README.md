@@ -16,7 +16,7 @@ this file says what was not tried there yet.
 | `public/` | The first page, its styles, its fonts, its images and one script. It works without the script. |
 | `src/worker.js` | The routes, the limits, the saved results, and the headers of every response. It asks DNS once, and gives the probe one address. |
 | `src/guard.js` | What is accepted: the name of a public site, port 443, public addresses. |
-| `src/facts.js` | The three facts at the top of a result, read from the JSON of the program. |
+| `src/facts.js` | The three facts at the top of a result, read from the JSON of the program: until when browsers accept the certificate, the key exchange, and what is missing. |
 | `src/pages.js` | The other pages: a result, `/about`, the notes. No script, nothing from another site. |
 | `src/container.js` | Starts the container of the probe at Cloudflare. |
 | `schema.sql` | The three tables. |

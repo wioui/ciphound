@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ciphound: is your site ready for post-quantum?</title>
-<meta name="description" content="Type the name of a site. ciphound shows if its key exchange and its certificate are post-quantum, what stops working next, and the exact changes. Free, no account.">
+<title>ciphound: will browsers still trust your site on 15 March 2027?</title>
+<meta name="description" content="That day, Chrome, Edge, Firefox and Apple refuse the certificates of P-256 authorities. Type the name of a site: ciphound says if its certificate is one of them, and the exact change. Free, no account.">
 <meta name="theme-color" content="#face62">
 <link rel="canonical" href="https://ciphound.welvet.co/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ciphound">
 <meta property="og:url" content="https://ciphound.welvet.co/">
-<meta property="og:title" content="Is your site ready for post-quantum?">
-<meta property="og:description" content="Type its name. ciphound answers in three facts, then shows the exact changes.">
-<meta property="og:image" content="https://ciphound.welvet.co/img/social.49cfb0b8.png">
+<meta property="og:title" content="Will browsers still trust your site on 15 March 2027?">
+<meta property="og:description" content="That day, they refuse the certificates of P-256 authorities. Type its name: ciphound says if it is concerned, and the exact change.">
+<meta property="og:image" content="https://ciphound.welvet.co/img/social.3e15f806.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="An orange whippet with a purple scarf, on a track.">
@@ -21,7 +21,7 @@
 <link rel="preload" href="/fonts/jersey-10.faa31dac.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/atkinson-next.0a86f280.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.ef66a541.css">
-<link rel="stylesheet" href="/css/home.ee6e6740.css">
+<link rel="stylesheet" href="/css/home.fa13c0df.css">
 <script src="/js/home.ba1218de.js" type="module"></script>
 </head>
 <body>
@@ -38,9 +38,9 @@
         <li><a href="#limits">Limits</a></li>
       </ul>
     </nav>
-    <h1>Is your site ready for <span>post-quantum?</span></h1>
+    <h1>Will browsers still trust your site on <span>15 March 2027?</span></h1>
     <div class="ask">
-      <p class="lead">Type its name. ciphound answers in three facts, then shows the exact changes.</p>
+      <p class="lead">That day, Chrome, Edge, Firefox and Apple refuse the certificates of <span class="one">P-256</span> authorities. Type its name: ciphound says if its certificate is one of them, what else is old, and the exact changes.</p>
       <div class="whippet"><img src="/img/whippet.9b6c57f1.svg" alt="" width="220" height="160"></div>
     </div>
   </div>
@@ -75,8 +75,8 @@
           <p>Looked on <time datetime="2026-12-29">29 December 2026</time></p>
         </div>
         <dl class="facts">
+          <div><dt>Certificate</dt><dd><b>weak today</b> RSA-1024 and SHA-1</dd></div>
           <div><dt>Key exchange</dt><dd><b>not post-quantum</b> X25519 (chosen). When only post-quantum was offered, the server cut the connection.</dd></div>
-          <div><dt>Certificate signature</dt><dd><b>not post-quantum yet</b> RSA-1024</dd></div>
           <div><dt>What is missing</dt><dd><b>4 changes to make</b> First: TLS 1.0 and TLS 1.1 are still accepted</dd></div>
         </dl>
         <ol class="changes">
@@ -105,7 +105,7 @@
           <dd>Somebody said that they will refuse it. With who, when and <a href="https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o">the link</a>.</dd></div>
         <div><dt class="readable_later">readable later</dt>
           <dd>The key exchange is not post-quantum. What is recorded today <a href="https://www.rfc-editor.org/rfc/rfc10024.html#section-6">can be read with a large quantum computer</a>.</dd></div>
-        <div><dt class="plan">to plan</dt>
+        <div><dt class="plan">change one day</dt>
           <dd>It has to change one day, and nothing refuses it yet: <a href="https://csrc.nist.gov/pubs/ir/8547/final">RSA and elliptic curve signatures</a>.</dd></div>
         <div><dt>can't tell</dt>
           <dd>No answer, not readable, or unknown. Never counted as fine.</dd></div>
@@ -125,13 +125,18 @@
         <p>Old cryptography stops, one algorithm after the other. These are the announcements that ciphound knows. If one is about your site, your result says so.</p>
       </div>
       <div class="run">
-      <div class="lane" aria-hidden="true"><span class="january">January 2027</span><span class="february">February</span><span class="march">March</span><span class="no-calendar">No day yet</span></div>
+      <div class="lane" aria-hidden="true"><span class="january">January</span><span class="february">February</span><span class="march">March</span><span class="no-calendar">No day yet</span></div>
+      <article class="date below d-2027-01-13">
+        <h3><time datetime="2027-01-13">13 January 2027</time></h3>
+        <p><b>GitHub</b> refuses an <code>ssh</code> that has nothing newer than <code class="one">ssh-rsa</code> or <span class="one"><code>diffie-hellman-group-exchange-sha256</code>.</span></p>
+        <p class="proof"><a href="https://github.blog/changelog/2026-09-22-security-improvements-for-ssh/">The announcement</a>, read on <time datetime="2026-12-30">30 December 2026</time></p>
+      </article>
       <article class="date above d-2027-02-23">
         <h3><time datetime="2027-02-23">23 February 2027</time></h3>
         <p><b>Windows</b> refuses a public certificate whose root has a <span class="one">P-256</span> key.</p>
         <p class="proof"><a href="https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md">The announcement</a>, read on <time datetime="2026-12-29">29 December 2026</time></p>
       </article>
-      <article class="date d-2027-03-15">
+      <article class="date below d-2027-03-15">
         <h3><time datetime="2027-03-15">15 March 2027</time></h3>
         <p><b>Chrome, Edge, Firefox and Apple</b> refuse a public certificate when any authority above it has a <span class="one">P-256</span> key.</p>
         <p class="proof">The announcements of
@@ -143,11 +148,11 @@
       </article>
       <article class="date above no-day">
         <h3>The next OpenSSH</h3>
-        <p>Its <b>ssh</b> no longer offers the old Diffie-Hellman by default. Nobody gave a day.</p>
-        <p class="proof"><a href="https://www.openssh.org/releasenotes.html">The announcement</a>, read on <time datetime="2026-12-29">29 December 2026</time></p>
+        <p>By default, its <b>ssh</b> stops the old Diffie-Hellman, and its <b>sshd</b> stops X25519 and <span class="one">P-256</span> alone. Nobody gave a day.</p>
+        <p class="proof">The announcements for <a href="https://www.openssh.org/releasenotes.html">ssh</a> and <a href="https://www.openssh.org/txt/release-10.7">sshd</a>, read on <time datetime="2026-12-30">30 December 2026</time></p>
       </article>
       </div>
-      <p class="then">For the first two, the change is a new certificate, from an authority whose keys are <span class="one">P-384</span> or RSA. The third is about SSH, and this website only looks at port 443: the program will see it.</p>
+      <p class="then">For February and March, the change is a new certificate, from an authority whose keys are <span class="one">P-384</span> or RSA. A renewal is not always enough: from <time datetime="2027-01-15">15 January 2027</time>, <a href="https://github.com/apple/apple-root-program/blob/main/policy.md#171-ecdsa-p-256-keys-in-ca-certificates">Apple forbids</a> new ones from a <span class="one">P-256</span> authority. GitHub and OpenSSH are about SSH, and this website only looks at port 443: the program sees them.</p>
     </div>
   </div>
 </section>
@@ -215,6 +220,12 @@ ciphound lock</code></pre>
         <p>A CBOM is the list of the cryptography that something uses. ciphound reads the one of another tool, and writes its own. A profile, <code>eu</code>, <code>nist</code> or <code>cnsa2</code>, says what does not match.</p>
       </article>
       <article>
+        <h3>Many servers, and mail</h3>
+        <pre class="pixels"><code>ciphound example.com mail.example.com:993
+xargs ciphound &lt; servers.txt</code></pre>
+        <p>One line for each, the worst first. Mail has other rules than a site: ciphound asks after STARTTLS, and leaves the dates of browsers out.</p>
+      </article>
+      <article>
         <h3>A day without P-256</h3>
         <pre class="pixels"><code>ciphound without p-256 example.com</code></pre>
         <p>What stops working without it? For each place, the answer is “still works”, “stops” or “can't tell”.</p>
@@ -223,7 +234,7 @@ ciphound lock</code></pre>
         <h3>In CI</h3>
         <pre class="pixels"><code>ciphound lock --check
 ciphound example.com <span class="one">--fail-on stops</span></code></pre>
-        <p>The job fails when a change brings a use that is not in <code>cbom.lock</code>, or when something is weak or stops.</p>
+        <p>The job fails when a change brings a use that is not in <code>cbom.lock</code>, a doubt that nobody accepted, or something weak.</p>
       </article>
       <article>
         <h3>With a coding agent</h3>
@@ -259,7 +270,7 @@ ciphound example.com <span class="one">--fail-on stops</span></code></pre>
     <ul>
       <li>Behind a CDN, the answer is the CDN's and not your server's. The result says so when ciphound knows the CDN.</li>
       <li>A name can have several addresses. The website looks at one, the first IPv4 address.</li>
-      <li>It only looks at port 443. Your SSH, your code and your keys are out of its sight.</li>
+      <li>It only looks at port 443. Your SSH, your mail, your code and your keys are out of its sight.</li>
       <li>It uses the default options of the program: no profile, and no “without”.</li>
       <li>A name with other letters than a to z needs its ASCII form, the one that starts with <code>xn--</code>.</li>
     </ul>

@@ -516,9 +516,9 @@ test("a result starts with the three facts of its report", async (t) => {
   const page = await resultOf(t, saved("old"));
   assert.equal(
     factsIn(page).trim(),
-    "Key exchange not post-quantum X25519 (chosen). " +
+    "Certificate weak today RSA-1024 and SHA-1 " +
+      "Key exchange not post-quantum X25519 (chosen). " +
       "When only post-quantum was offered, the server cut the connection. " +
-      "Certificate signature not post-quantum yet RSA-1024 " +
       "What is missing 5 changes to make First: TLS 1.0 and TLS 1.1 are still accepted",
   );
   assert.ok(!page.includes("whippet"));
@@ -530,21 +530,22 @@ function report(change = () => {}) {
   const use = (role, algorithm, post_quantum, certificate = null) => ({
     role, algorithm, post_quantum, certificate, standing: "chosen", state: "fine",
   });
+  const site = { name: "example.com", ends: "2027-03-01", public: true, wrong_name: false };
   const port = {
     service: "TLS",
     answers_for: null,
     not_read: [],
     uses: [
       use("key exchange", "X25519MLKEM768", true),
-      use("signature", "P-256", false, { name: "example.com" }),
-      use("signature", "SHA-256", null, { name: "example.com" }),
+      use("signature", "P-256", false, site),
+      use("signature", "SHA-256", null, site),
     ],
   };
   const summary = {
     changes: 0, waits: 0, weak: 0, stops: 0, readable_later: 0, plan: 1, cant_tell: 0, fine: 2,
     not_read: 0,
   };
-  const made = { schema: 1, summary, ports: [port], fixes: [], waits: [] };
+  const made = { schema: 1, date: "2026-12-29", summary, ports: [port], fixes: [], waits: [] };
   change(made, port);
   return made;
 }
@@ -553,14 +554,19 @@ const UNANSWERED = { what: "post-quantum", reason: "the server cut" };
 
 test("each fact is what the report says, and a doubt is never a yes", async (t) => {
   const say = async (change) => factsIn(await resultOf(t, report(change)));
-  assert.match(await say(), /exchange post-quantum X25519MLKEM768 \(chosen\) .* not post-quantum yet P-256/);
+  assert.ok(
+    (await say()).includes(
+      "Certificate no refusal announced P-256: not post-quantum yet. " +
+        "Key exchange post-quantum X25519MLKEM768 (chosen) What is missing Nothing to change today",
+    ),
+  );
 
   for (const [what, change, expected] of [
     ["another exchange", (_, port) => (port.uses[0].post_quantum = false), "not post-quantum X"],
     ["an unknown name", (_, port) => (port.uses[0].post_quantum = null), "can't tell X"],
     ["an older probe", (_, port) => delete port.uses[0].post_quantum, "can't tell X"],
-    ["no exchange", (_, port) => port.uses.shift(), "can't tell Certificate"],
-    ["only offered", (_, port) => (port.uses[0].standing = "offered"), "can't tell Certificate"],
+    ["no exchange", (_, port) => port.uses.shift(), "can't tell What"],
+    ["only offered", (_, port) => (port.uses[0].standing = "offered"), "can't tell What"],
     [
       "no answer to post-quantum",
       (_, port) => port.not_read.push(UNANSWERED),
@@ -597,14 +603,14 @@ test("each fact is what the report says, and a doubt is never a yes", async (t) 
   const key = (port, at) => port.uses.filter((use) => use.role !== "key exchange")[at];
   const above = { role: "authority", algorithm: "P-384", post_quantum: false, standing: "chosen" };
   for (const [what, change, expected] of [
-    ["a new key", (_, port) => (key(port, 0).post_quantum = true), "post-quantum P-256"],
+    ["a new key", (_, port) => (key(port, 0).post_quantum = true), "P-256: post-quantum."],
     [
       "a new key under an old authority",
       (_, port) => {
         key(port, 0).post_quantum = true;
         port.uses.push({ ...above, state: "plan", certificate: { name: "R1" } });
       },
-      "not post-quantum yet P-384, in an authority above it",
+      "P-384, in an authority above it: not post-quantum yet.",
     ],
     [
       "a new key under an authority that nobody knows",
@@ -612,12 +618,16 @@ test("each fact is what the report says, and a doubt is never a yes", async (t) 
         key(port, 0).post_quantum = true;
         port.uses.push({ ...above, post_quantum: null, certificate: { name: "R1" } });
       },
-      "can't tell",
+      "If it is post-quantum: can't tell.",
     ],
-    ["an unknown key", (_, port) => (key(port, 0).post_quantum = null), "can't tell"],
-    ["no certificate", (_, port) => port.uses.splice(1), "can't tell"],
+    [
+      "an unknown key",
+      (_, port) => (key(port, 0).post_quantum = null),
+      "If it is post-quantum: can't tell.",
+    ],
   ]) {
-    assert.ok((await say(change)).includes(`Certificate signature ${expected}`), what);
+    const text = await say(change);
+    assert.ok(text.includes(`Certificate no refusal announced ${expected}`), `${what}: ${text}`);
   }
 
   for (const [what, change, expected] of [
@@ -633,6 +643,68 @@ test("each fact is what the report says, and a doubt is never a yes", async (t) 
       if (change.waits) made.waits = [{ title: change.changes ? "C" : "A" }];
     });
     assert.ok(text.includes(`What is missing ${expected}`), `${what}: ${text}`);
+  }
+});
+
+/** The question of the first page. A certificate that nobody read whole never gets a good answer. */
+test("the first fact says if browsers refuse the certificate, and when", async (t) => {
+  const refuse = (...pairs) => pairs.map(([who, when]) => ({ who, when }));
+  const march = ["Chrome", "Edge", "Apple"].map((who) => [who, "2027-03-15"]);
+  const above = (name, changes) => ({
+    role: "authority", algorithm: "P-256", post_quantum: false, standing: "chosen",
+    state: "stops", changes, certificate: { name, public: true },
+  });
+  const sites = (port) => port.uses.filter((use) => use.role === "signature");
+  for (const [what, change, expected] of [
+    [
+      "an authority that stops",
+      (port) => port.uses.push(above("I <1>", refuse(...march))),
+      "stops on 15 March 2027 Chrome, Edge and Apple refuse the P-256 key of I &lt;1&gt;, above it.",
+    ],
+    [
+      "a root that stops first",
+      (port) =>
+        port.uses.push(
+          above("I1", refuse(...march)),
+          above("R1", refuse(["Windows", "2027-02-23"], ...march)),
+        ),
+      "stops on 23 February 2027 Windows refuses the P-256 key of R1, above it.",
+    ],
+    [
+      "a refusal without a day",
+      (port) => port.uses.push(above("I1", refuse(["Somebody", "next release"]))),
+      "can't tell The report says why.",
+    ],
+    [
+      "one that ended",
+      (port) => (sites(port)[0].certificate.ends = "2026-12-28"),
+      "ended On 28 December 2026. Browsers refuse it.",
+    ],
+    ["a weak key", (port) => (sites(port)[0].state = "weak"), "weak today P-256 Key"],
+    [
+      "one that nobody public signed",
+      (port) => (sites(port)[0].certificate.public = false),
+      "not for browsers No public authority signed it.",
+    ],
+    [
+      "the one of another site",
+      (port) => (sites(port)[0].certificate.wrong_name = true),
+      "not for this name It is the one of example.com. Browsers refuse it.",
+    ],
+    [
+      "an authority that was not sent",
+      (port) => port.not_read.push({ what: "the authority of the certificate", reason: "it is new" }),
+      "can't tell It is new.",
+    ],
+    ["an unknown authority", (port) => (sites(port)[0].state = "cant_tell"), "can't tell The report"],
+    ["an older probe", (port) => delete sites(port)[0].certificate.public, "can't tell The report"],
+    ["no certificate", (port) => port.uses.splice(1), "can't tell The report says why."],
+  ]) {
+    const page = await resultOf(t, report((_, port) => change(port)));
+    const text = factsIn(page);
+    assert.ok(text.includes(`Certificate ${expected}`), `${what}: ${text}`);
+    assert.ok(!text.includes("Nothing to change"), `${what}: ${text}`);
+    assert.ok(!page.includes("/img/whippet."), what);
   }
 });
 

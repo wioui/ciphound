@@ -81,7 +81,7 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
    no day stands after that, in a part of the track that is not a calendar. */
 .next { overflow-x: clip; background: var(--grass); }
 .next::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 42px; background: inherit; -webkit-mask: url(/img/hedge.5a30ee2f.svg) 0 100% / auto 42px repeat-x; mask: url(/img/hedge.5a30ee2f.svg) 0 100% / auto 42px repeat-x; }
-.dates { display: grid; grid-template-columns: [now] 43.4% [february] 15.4% [march] 17.2% [after] minmax(0, 1fr) [end]; grid-template-rows: auto 128px auto; }
+.dates { display: grid; grid-template-columns: [now] 43.4% [february] 15.4% [march] 17.2% [after] minmax(0, 1fr) [end]; grid-template-rows: auto 128px auto auto; }
 /* Together on a phone, and apart in the grid of a large screen */
 .run { display: contents; }
 .dates-head { grid-area: 1 / now / 2 / february; padding: 0 40px 56px 0; }
@@ -91,7 +91,8 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
 .lane::after { content: ""; position: absolute; inset: 67px -100vw 6px 72%; background: repeating-linear-gradient(90deg, var(--fawn) 0 6px, transparent 0 18px); opacity: .35; }
 .lane span { position: absolute; z-index: 1; top: 80px; padding-left: 12px; font: 400 32px/1 var(--pixel); color: #7d5b3b; }
 .lane span::before { content: ""; position: absolute; left: 0; top: -13px; width: 6px; height: 55px; background: var(--fawn); }
-.january { left: 2.3%; }
+/* Its name comes after the pole of 13 January. */
+.lane .january { left: 2.3%; padding-left: calc(9.3% + 18px); }
 .february { left: 26.3%; }
 .march { left: 48%; }
 .lane .no-calendar { left: 72%; top: 67px; height: 55px; padding: 13px 14px 0 12px; background: var(--sand); }
@@ -106,12 +107,15 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
 .above h3 { padding-left: 46px; }
 .above::before { top: 0; bottom: -61px; }
 .above::after { top: 0; }
+.below { padding-top: 32px; }
+.below::before { top: -110px; bottom: 0; }
+.below::after { top: -110px; }
+/* 15 days: 11.6% of the track, and 19.7% of what is before March */
+.d-2027-01-13 { grid-area: 3 / now / 4 / march; margin-left: 19.7%; padding-right: 32px; }
 .d-2027-02-23 { grid-column: february / after; }
 .no-day { grid-column: after / end; padding-right: 0; }
-.d-2027-03-15 { grid-area: 3 / march / 4 / end; padding-top: 32px; }
-.d-2027-03-15::before { top: -110px; bottom: 0; }
-.d-2027-03-15::after { top: -110px; }
-.then { grid-area: 3 / now / 4 / march; max-width: 31em; padding: 32px 40px 0 0; }
+.d-2027-03-15 { grid-area: 3 / march / 4 / end; }
+.then { grid-area: 4 / now / 5 / end; max-width: 46em; padding-top: 56px; }
 
 /* How it looks: four lanes, with their number painted at the start */
 .how { padding-bottom: 0; background: var(--sand); }
@@ -172,9 +176,9 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
   .lane { position: absolute; margin: 0; left: 0; top: 0; bottom: 0; width: 46px; background: linear-gradient(90deg, var(--fawn) 0 4px, var(--sand) 0 21px, var(--fawn) 0 25px, var(--sand) 0 42px, var(--fawn) 0); }
   .lane::before, .lane::after, .lane span { display: none; }
   .dates-head { padding: 0 0 40px; }
-  .date, .d-2027-03-15 { max-width: 42em; margin-left: 21px; padding: 0 0 44px 48px; }
+  .date { max-width: 42em; margin-left: 21px; padding: 0 0 44px 48px; }
   .date::before { display: none; }
-  .date::after, .d-2027-03-15::after { top: -4px; }
+  .date::after { top: -4px; }
   .date h3, .above h3 { padding-left: 24px; }
   .date:last-child { padding-bottom: 4px; }
   .then { padding: 40px 0 0; }

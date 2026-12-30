@@ -1,7 +1,7 @@
 // The three facts at the top of a result, read from the report that the program wrote.
 //
-// Nothing is judged here: an algorithm is post-quantum when the report says so. What the report
-// does not say is a doubt, and a doubt is "unknown", never "yes".
+// Nothing is judged here: an algorithm is post-quantum, weak or refused when the report says so. What
+// the report does not say is a doubt, and a doubt is "unknown", never "yes".
 
 const isCount = (value) => Number.isInteger(value) && value >= 0;
 
@@ -17,9 +17,10 @@ export function factsOf(json) {
     const rest = ["weak", "stops", "readable_later", "cant_tell", "not_read"];
     const open = rest.filter((name) => report.summary[name] !== 0);
     const [first] = [...report.fixes, ...report.waits];
+    const certificate = certificateOf(chosen, site.not_read, String(report.date));
     return {
+      certificate,
       exchange: exchangeOf(chosen, site.not_read),
-      signature: signatureOf(chosen),
       missing: {
         changes,
         waits,
@@ -31,8 +32,12 @@ export function factsOf(json) {
           report.fixes.every(
             (fix) => fix.risk === "your call" && fix.state !== "weak" && fix.state !== "stops",
           ),
-        isNothing: changes === 0 && waits === 0 && open.length === 0,
-        isDoubt: open.includes("cant_tell") || open.includes("not_read"),
+        isNothing:
+          changes === 0 && waits === 0 && open.length === 0 && certificate.state === "none",
+        // The program looks at the cryptography, and has no change for a certificate like this.
+        isRefused: ["ended", "private", "wrong name"].includes(certificate.state),
+        isDoubt:
+          open.includes("cant_tell") || open.includes("not_read") || certificate.state === "unknown",
       },
       // A CDN answers for itself, and not for the server behind it.
       behind: site.answers_for ? String(site.answers_for) : null,
@@ -41,6 +46,55 @@ export function factsOf(json) {
     return null;
   }
 }
+
+const DAY = /^\d{4}-\d\d-\d\d$/;
+
+/** What the report could not read, when the certificate is a part of it. */
+const ABOUT_CERTIFICATE = [
+  "everything",
+  "what a browser gets",
+  "the certificate",
+  "the authority of the certificate",
+];
+
+/**
+ * What browsers do with the certificate, and when: the question of the first page. The worst comes
+ * first, then a doubt. Only a certificate that was read whole gets "none".
+ */
+function certificateOf(chosen, notRead, today) {
+  const uses = chosen.filter((use) => use.role === "signature" || use.role === "authority");
+  const own = uses.find((use) => use.role === "signature")?.certificate;
+  if (DAY.test(own?.ends) && own.ends < today) return { state: "ended", day: own.ends };
+  const weak = uses.filter((use) => use.state === "weak");
+  if (weak.length > 0) return { state: "weak", names: namesOf(weak) };
+  if (own?.public === false) return { state: "private" };
+  if (own?.wrong_name === true) return { state: "wrong name", names: [String(own.name)] };
+
+  const days = uses.flatMap((use) =>
+    (use.changes ?? [])
+      .filter((change) => DAY.test(change.when))
+      .map((change) => ({ use, who: String(change.who), day: change.when })),
+  );
+  if (days.length > 0) {
+    const day = days.map((it) => it.day).sort()[0];
+    const first = days.filter((it) => it.day === day);
+    const { use } = first[0];
+    return {
+      state: "stops",
+      day,
+      names: namesOf(first.map((it) => it.use)),
+      who: [...new Set(first.map((it) => it.who))],
+      by: String(use.certificate?.name ?? ""),
+    };
+  }
+  const doubt = notRead.find((it) => ABOUT_CERTIFICATE.includes(it.what));
+  if (doubt) return { state: "unknown", why: String(doubt.reason) };
+  const isDoubt = uses.some((use) => ["cant_tell", "stops"].includes(use.state));
+  if (isDoubt || own?.public !== true) return { state: "unknown" };
+  return { state: "none", signature: signatureOf(chosen) };
+}
+
+const namesOf = (uses) => [...new Set(uses.map((use) => String(use.algorithm)))];
 
 /**
  * The key exchange that the server chose. It answers "no" by itself: what stays in doubt is only

@@ -157,17 +157,53 @@ function exchange({ state, algorithm, why }) {
   return fact("Key exchange", answer, [name, reason].filter(Boolean).join(". "));
 }
 
-function signature({ state, algorithm, isAbove }) {
-  const answer = { yes: "post-quantum", no: "not post-quantum yet", unknown: "can't tell" }[state];
-  const where = isAbove ? ", in an authority above it" : "";
-  return fact("Certificate signature", answer, algorithm ? escape(algorithm) + where : "");
+const listed = (names) =>
+  escape(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(""));
+
+/** A day of a report, as the page writes it. */
+function long(day) {
+  const [year, month, date] = day.split("-").map(Number);
+  return `${date} ${MONTHS[month - 1]} ${year}`;
 }
 
-function missing({ changes, waits, first, isNothing, isDoubt, isChoice }) {
+/** Will browsers still open it, and until when? */
+function certificate({ state, day, names = [], who = [], by, why, signature }) {
+  const [answer, more] = {
+    ended: () => ["ended", `On ${long(day)}. Browsers refuse it.`],
+    weak: () => ["weak today", listed(names)],
+    private: () => [
+      "not for browsers",
+      "No public authority signed it. A browser refuses it, unless somebody added its authority.",
+    ],
+    "wrong name": () => ["not for this name", `It is the one of ${listed(names)}. Browsers refuse it.`],
+    stops: () => [
+      `stops on ${long(day)}`,
+      `${listed(who)} ${who.length > 1 ? "refuse" : "refuses"} the ${listed(names)} key of ${escape(by)}, above it.`,
+    ],
+    unknown: () => ["can't tell", why ? sentence(why) : "The report says why."],
+    none: () => ["no refusal announced", quantum(signature)],
+  }[state]();
+  return fact("Certificate", answer, more);
+}
+
+/** If the signatures of a certificate are post-quantum. Nothing refuses them for that today. */
+function quantum({ state, algorithm, isAbove }) {
+  if (state === "unknown") return "If it is post-quantum: can't tell.";
+  const where = isAbove ? ", in an authority above it" : "";
+  return `${escape(algorithm)}${where}: ${state === "yes" ? "post-quantum" : "not post-quantum yet"}.`;
+}
+
+const sentence = (text) => `${escape(text[0].toUpperCase() + text.slice(1))}.`;
+
+function missing({ changes, waits, first, isNothing, isRefused, isDoubt, isChoice }) {
   const name = "What is missing";
   if (isNothing) return fact(name, "Nothing to change today", "");
   if (changes + waits === 0) {
-    const more = isDoubt ? "But something could not be read." : "But something is weak, or stops.";
+    const more = isRefused
+      ? "But browsers refuse the certificate."
+      : isDoubt
+        ? "But something could not be read."
+        : "But something is weak, or stops.";
     return fact(name, "no change found", `${more} <a href="#report">The report says what.</a>`);
   }
   const waiting = `${plural(waits, "waits", "wait")} for someone else`;
@@ -181,8 +217,8 @@ function missing({ changes, waits, first, isNothing, isDoubt, isChoice }) {
 
 export function facts(found) {
   return `<dl class="facts">
+${certificate(found.certificate)}
 ${exchange(found.exchange)}
-${signature(found.signature)}
 ${missing(found.missing)}
 </dl>`;
 }

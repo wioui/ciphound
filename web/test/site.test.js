@@ -141,7 +141,8 @@ test("the sample is what the program says of old.example, on port 443", () => {
   says(`Key exchange not post-quantum ${exchange.algorithm} (chosen).`);
   const key = chosen.find((use) => use.role === "signature");
   assert.equal(key.post_quantum, false);
-  says(`Certificate signature not post-quantum yet ${key.algorithm}`);
+  assert.equal(key.state, "weak");
+  says(`Certificate weak today ${key.algorithm} and SHA-1`);
 });
 
 test("the first page keeps the promises of the project", () => {
