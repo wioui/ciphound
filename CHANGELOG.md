@@ -1,5 +1,13 @@
 # Changelog
 
+## Not released yet
+
+- `--profile nist` has the dates that NIST gave on 30 December 2026, instead of 2030 and 2035. P-256, Ed25519
+  and the other curves under 384 bits are deprecated now, and disallowed after 2027. RSA, Diffie-Hellman and
+  the larger curves are deprecated after 2028, and disallowed after 2032. DSA is disallowed already.
+- The first page of the website asks if a site is ready for post-quantum, and "What stops next" also has the
+  dates of NIST. The page `/about` is gone.
+
 ## 0.1.2 (30 December 2026)
 
 Nothing is skipped in silence:

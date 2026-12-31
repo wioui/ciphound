@@ -1,9 +1,6 @@
 // The pages. No script, no outside resource, and every value goes through `escape`.
 
-/** Where to get the program: the one line that a page says of it. */
-export const GET = 'It is on <a href="https://github.com/wioui/ciphound/releases/latest">GitHub</a>, for Linux and macOS.';
-
-/** The same line as text, for the notes: a note shows its words as they are, with no link. */
+/** Where to get the program, for the notes: a note shows its words as they are, with no link. */
 export const GET_TEXT = "The program is on GitHub, for Linux and macOS.";
 
 /** Text from outside, as text: in an element and in an attribute. */
@@ -20,7 +17,7 @@ function page(title, body, head = "") {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title>
 ${head}<link rel="icon" type="image/svg+xml" href="/img/icon.8470b849.svg">
-<link rel="stylesheet" href="/css/site.ef66a541.css">
+<link rel="stylesheet" href="/css/site.0acc379a.css">
 </head>
 <body>
 ${body}
@@ -52,92 +49,6 @@ function moment(time) {
   const [year, month, day] = text.slice(0, 10).split("-").map(Number);
   const words = `${day} ${MONTHS[month - 1]} ${year} at ${text.slice(11, 16)} UTC`;
   return `<time datetime="${text}">${words}</time>`;
-}
-
-export function about(contact) {
-  const address = String(contact ?? "").trim();
-  let mail = "<strong>no address is set on this copy of the website</strong>";
-  if (/^[^\s@]+@[^\s@]+$/.test(address)) {
-    mail = `<a href="mailto:${escape(address)}">${escape(address)}</a>`;
-  } else if (address !== "") {
-    mail = escape(address);
-  }
-  return page(
-    "ciphound: who asks, and what is sent",
-    `<main class="plain">
-<a class="brand" href="/"><img src="/img/icon.8470b849.svg" alt="" width="40" height="40">ciphound</a>
-<h1>Who asks, and what is sent</h1>
-<p class="lead">For the people who run a site, and for those who look at one here.</p>
-
-<h2>Who asks</h2>
-<p>Somebody typed the name of your site on this website. ciphound then looked at it, from a
-container of ours. It is a program, not a person, and it is not an attack.</p>
-
-<h2>What is sent</h2>
-<p>About ten short connections to port 443, and to no other port. Each one sends the first
-message of TLS, the one that every browser sends, to see which versions and algorithms the
-server accepts. One of them finishes the handshake, to read the certificate, and stops there.</p>
-<p>Nothing else is sent: no request for a page, no login, no password, nothing after the
-handshake. A site gets one look a day: who asks again that day gets a copy of the same result.
-Only a look that failed on our side can start again.</p>
-
-<h2>How to be left out</h2>
-<p>Write to ${mail}, with the name of the site. ciphound will not look at it again. Give its address
-too, if other names lead to it.</p>
-
-<h2>Results</h2>
-<p>A result is private. Its address holds a random secret, and nobody can open it without the
-link. A button erases it, and it is erased 24 hours after the look. There is no list of the sites
-that people asked for, and no ranking.</p>
-<p>Search engines and AI are told to stay out of the results, and a program that says it is one of
-them gets a page that says no. A link that you publish can still be read by others: erase the
-result first.</p>
-
-<h2 id="data">What is kept, and your rights</h2>
-<table>
-<thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">Until</th></tr></thead>
-<tbody>
-<tr><th scope="row">The result: the name of the site, the report, the hour</th>
-<td>To show it to who has the link</td><td>24 hours after the look, or when you erase it</td></tr>
-<tr><th scope="row">The name of the site, alone</th>
-<td>To ask a site once a day</td><td>The end of the day, in UTC</td></tr>
-<tr><th scope="row">A salted hash of your address, and one of your network for IPv6</th>
-<td>To limit the looks of one visitor</td><td>The end of the day, in UTC</td></tr>
-</tbody>
-</table>
-<p>ciphound never keeps the address itself. There is no cookie and no tracker, and nothing is loaded
-from another site.</p>
-<p>What is erased is out of every page at once, and out of the database in ten minutes at most.
-Cloudflare keeps a history of the database, to repair it, for 30 days at most. It cannot be turned
-off, and no page opens it.</p>
-<p>WELVET SASU is responsible for this data. The reason in law is its legitimate interest: to give
-the answer that you ask for, and to stop one visitor from using this website to ask thousands of
-sites. Cloudflare runs the website, the database and the DNS question for us, and sees the
-requests as any host does. Nobody else receives anything, and nothing is sold.</p>
-<p>Cloudflare, Inc. is in the United States, so this data can go there. The ground for that is the
-EU-US Data Privacy Framework: Cloudflare says that it complies with it, in section 6.4 of its
-<a href="https://www.cloudflare.com/cloudflare-customer-dpa/">agreement on data</a>.</p>
-<p>You can ask to see, correct or erase what is about you, or say no to its use: write to ${mail},
-with the link of the result. You can also complain to the
-<a href="https://www.cnil.fr/">CNIL</a>, the French authority for data.</p>
-
-<h2>The program</h2>
-<p>The program asks from your own machine, and keeps nothing between two runs. ${GET}</p>
-
-<h2 id="legal">Legal notice</h2>
-<dl class="legal">
-<div><dt>Publisher</dt><dd>WELVET SASU, SIREN 910 403 120, RCS Évry</dd></div>
-<div><dt>Registered office</dt><dd>52 rue des Chênes, 91540 Mennecy, France</dd></div>
-<div><dt>Share capital</dt><dd>€1,000</dd></div>
-<div><dt>Director of publication</dt><dd>William Ogou</dd></div>
-<div><dt>Contact</dt><dd>${mail}</dd></div>
-<div><dt>Host</dt><dd>Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, United States.
-Telephone: +1 888 993 5273</dd></div>
-</dl>
-
-<footer><a href="/">Look at a site</a></footer>
-</main>`,
-  );
 }
 
 // --- a result ------------------------------------------------------------------------------------
@@ -274,7 +185,7 @@ export function note(title, text, typed) {
 <h1>${escape(title)}</h1>
 <p class="lead">${escape(text)}</p>
 ${form(typed)}
-<footer><a href="/">The first page</a> · <a href="/about">Who asks, what is sent</a></footer>
+<footer><a href="/">The first page</a></footer>
 </main>`,
   );
 }

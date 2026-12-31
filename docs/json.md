@@ -161,7 +161,7 @@ empty list does not say that you follow these rules: ciphound sees only a part o
 | Field | Content |
 |---|---|
 | `algorithm`, `role`, `where` | The use. |
-| `rule` | The name of the rule: `NIST IR 8547 (deprecated)`. |
+| `rule` | The name of the rule: `NIST timelines (deprecated)`. |
 | `after` | The day after which the rule does not accept it. `null` when it already does not. |
 | `source`, `read` | The link of the rule, and the day somebody read it. |
 

@@ -9,7 +9,7 @@
 .nav ul { display: flex; flex-wrap: wrap; gap: 4px 30px; }
 .nav li a { text-decoration-color: transparent; }
 .nav li a:hover { text-decoration-color: currentColor; }
-h1 { margin-top: clamp(20px, 4vh, 44px); margin-left: -.02em; font-size: clamp(56px, 9.6vw, 142px); line-height: .8; }
+h1 { margin-top: clamp(20px, 4vh, 44px); margin-left: -.02em; font-size: clamp(56px, 7.8vw, 112px); line-height: .8; }
 h1 span { white-space: nowrap; }
 .ask { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .lead { max-width: 25em; padding-block: clamp(24px, 4vh, 40px) clamp(72px, 9vh, 96px); font-size: clamp(20px, 1.75vw, 25px); line-height: 1.45; }
@@ -117,6 +117,28 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
 .d-2027-03-15 { grid-area: 3 / march / 4 / end; }
 .then { grid-area: 4 / now / 5 / end; max-width: 46em; padding-top: 56px; }
 
+/* The years of NIST: a column is a year, from 2027 to 2034. Its flag says that it is not a program. */
+.years { grid-template: auto auto 128px auto auto / repeat(8, minmax(0, 1fr)); margin-top: clamp(88px, 9vw, 136px); }
+.years .dates-head { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px clamp(40px, 6vw, 96px); padding-right: 0; }
+.years .dates-head p { max-width: 36em; margin-top: 0; }
+.years .lane { grid-area: 3 / 1 / 4 / -1; }
+.years .lane::after { display: none; }
+.years .lane span:nth-child(2) { left: 12.5%; }
+.years .lane span:nth-child(3) { left: 25%; }
+.years .lane span:nth-child(4) { left: 37.5%; }
+.years .lane span:nth-child(5) { left: 50%; }
+.years .lane span:nth-child(6) { left: 62.5%; }
+.years .lane span:nth-child(7) { left: 75%; }
+.years .lane span:nth-child(8) { left: 87.5%; }
+.years .date::after { width: 66px; background-image: url(/img/states.ae045fc3.svg); background-size: 66px 48px; }
+.years .above { grid-row: 2; }
+.years .above h3 { padding-left: 52px; }
+.y-2026 { grid-column: 1 / 3; }
+.y-2027 { grid-area: 4 / 2 / 5 / 6; padding-right: 32px; }
+.y-2028 { grid-column: 3 / 7; }
+.y-2032 { grid-area: 4 / 7 / 5 / -1; }
+.years .then { grid-area: 5 / 1 / 6 / -1; }
+
 /* How it looks: four lanes, with their number painted at the start */
 .how { padding-bottom: 0; background: var(--sand); }
 .how h2 { padding-bottom: clamp(36px, 4.5vw, 64px); }
@@ -176,10 +198,12 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
   .lane { position: absolute; margin: 0; left: 0; top: 0; bottom: 0; width: 46px; background: linear-gradient(90deg, var(--fawn) 0 4px, var(--sand) 0 21px, var(--fawn) 0 25px, var(--sand) 0 42px, var(--fawn) 0); }
   .lane::before, .lane::after, .lane span { display: none; }
   .dates-head { padding: 0 0 40px; }
+  .years .dates-head { grid-template-columns: minmax(0, 1fr); }
   .date { max-width: 42em; margin-left: 21px; padding: 0 0 44px 48px; }
   .date::before { display: none; }
   .date::after { top: -4px; }
   .date h3, .above h3 { padding-left: 24px; }
+  .years .date h3 { padding-left: 32px; }
   .date:last-child { padding-bottom: 4px; }
   .then { padding: 40px 0 0; }
 }
@@ -193,6 +217,9 @@ figcaption { margin-top: 22px; font-size: 16px; color: var(--soft); }
   .whippet { margin-right: 26px; margin-left: -56px; }
   .start { padding-bottom: 32px; }
   .sheet-head, .sheet .facts, .changes { padding-inline: 18px; }
+  /* The longest name of SSH is wider than a phone. */
+  .date .one code { white-space: normal; overflow-wrap: anywhere; }
+  .date h3 { font-size: clamp(29px, 9vw, 34px); }
   .sheet .facts > div { grid-template-columns: minmax(0, 1fr); }
   .title { gap: 12px; }
   .ways, .ways.is-tabs { grid-template-columns: minmax(0, 1fr); gap: 40px; margin-top: 44px; }

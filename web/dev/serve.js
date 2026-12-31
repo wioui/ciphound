@@ -22,7 +22,6 @@ const env = {
   SALT: "only for this machine",
   PROBE_URL: process.env.PROBE_URL || "http://127.0.0.1:8080",
   PROBE_KEY: process.env.PROBE_KEY,
-  CONTACT: process.env.CONTACT,
   DAILY_LIMIT: process.env.DAILY_LIMIT,
   LEFT_OUT: process.env.LEFT_OUT,
 };

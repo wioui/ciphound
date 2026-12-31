@@ -4,4 +4,3 @@
 PROBE_URL=http://127.0.0.1:8080
 # Any text will do here. The real one is a secret: wrangler secret put SALT
 SALT=only-for-this-machine
-CONTACT=contact@example.com

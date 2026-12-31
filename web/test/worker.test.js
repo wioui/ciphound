@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fakeAssets } from "../dev/assets.js";
 import { fakeD1 } from "../dev/d1.js";
 import { worker } from "../dev/worker.js";
-import { GET, GET_TEXT } from "../src/pages.js";
+import { GET_TEXT } from "../src/pages.js";
 
 const REPORT = {
   json: { ciphound: "0.1.0", schema: 1, target: "example.com" },
@@ -213,7 +213,7 @@ test("a crawler never sees a result, nor if there is one", async (t) => {
     assert.ok(!text.includes("example.com:") && !text.includes("<iframe"), agent);
     assert.equal(text, await nowhere.text(), agent);
     // The rest of the website is for all.
-    for (const path of ["/", "/about"]) assert.equal((await as(agent, path)).status, 200, agent);
+    assert.equal((await as(agent, "/")).status, 200, agent);
   }
   for (const agent of BROWSERS) assert.equal((await as(agent, link)).status, 200, agent);
 });
@@ -781,27 +781,6 @@ test("a report whose data cannot be read is shown alone", async (t) => {
   }
 });
 
-test("/about says who is responsible, and where to write", async (t) => {
-  const site = website(t);
-  site.env.CONTACT = "somebody@example.com";
-  const page = await (await site.send("/about")).text();
-  const text = words(page);
-  for (const it of [
-    "WELVET SASU, SIREN 910 403 120",
-    "WELVET SASU is responsible for this data",
-    "Cloudflare, Inc. is in the United States, so this data can go there.",
-    "EU-US Data Privacy Framework",
-    "24 hours after the look",
-    "CNIL",
-  ]) {
-    assert.ok(text.includes(it), it);
-  }
-  assert.ok(page.includes('<a href="mailto:somebody@example.com">'));
-  assert.ok(page.includes(GET));
-  for (const id of ["legal", "data"]) assert.ok(page.includes(` id="${id}"`), id);
-  assert.ok(!/cargo |brew |uvx|TO FILL/i.test(page));
-});
-
 test("each route has its policy", async (t) => {
   const site = website(t);
   const asked = await site.look("example.com");
@@ -814,7 +793,7 @@ test("each route has its policy", async (t) => {
     ["/", { method: "HEAD" }, 200, "site"],
     ["/index.html", {}, 307, "site"],
     ["/fonts/OFL.txt", {}, 200, "site"],
-    ["/about", {}, 200, "page"],
+    ["/about", {}, 404, "page"],
     ["/robots.txt", {}, 200, "page"],
     ["/nothing", {}, 404, "page"],
     ["/css/nothing.css", {}, 404, "page"],

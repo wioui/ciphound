@@ -22,8 +22,6 @@ enabled = false
 [vars]
 # Looks that one visitor can ask for in a day.
 DAILY_LIMIT = "20"
-# Who to write to, to be left out and for the data. /about shows it.
-CONTACT = "wogou@welvet.co"
 
 # Not here, because they are secrets or belong to one place:
 #

@@ -40,8 +40,11 @@ function changes() {
   });
 }
 
+/** What stands at each flag of a track. */
+const flags = (track) => [...track.matchAll(/<article class="date[^]*?<\/article>/g)].map(([it]) => it);
+
 test("each date of the track is one of the rules, and each one of the rules is there", () => {
-  const articles = [...page.matchAll(/<article class="date[^]*?<\/article>/g)].map(([it]) => it);
+  const articles = flags(part('id="next"', 'id="nist"'));
   const days = new Set();
   for (const { who, when, source, read: day } of changes()) {
     const isDay = /^\d/.test(when);
@@ -56,6 +59,35 @@ test("each date of the track is one of the rules, and each one of the rules is t
     days.add(when);
   }
   assert.equal(articles.length, days.size);
+});
+
+test("the track of NIST has the dates of its profile, and what each one is about", () => {
+  const articles = flags(part('id="nist"', "</section>"));
+  const profile = read("rules/profiles/nist.toml").split("[[rule]]").slice(1);
+  const days = new Set();
+  for (const rule of profile.filter((it) => it.includes('name = "NIST timelines'))) {
+    const value = (name) => rule.match(new RegExp(`^${name} = "?([^"\\n]+)"?$`, "m"))?.[1];
+    // What has no day and is only deprecated is so since NIST said it. DSA was refused long before.
+    if (rule.includes('algorithms = ["DSA"]')) continue;
+    const when = value("after") ?? "2026-12-30";
+    const article = articles.find((it) => it.includes(`<time datetime="${when}">${long(when)}</time></h3>`));
+    assert.ok(article, when);
+    assert.ok(article.includes(value("after") ? "<h3>After " : "<h3>Since "), when);
+    assert.match(words(article), value("name").includes("deprecated") ? /are deprecated/ : /disallow/);
+    assert.ok(article.includes(`<a href="${value("source")}">`), when);
+    assert.ok(article.includes(`read on <time datetime="${value("read")}">`), when);
+    // "all of them" is every one that a flag before it names.
+    const named = words(article).match(/\b(?:P-256|P-384|P-521|Ed25519|RSA)\b/g) ?? [];
+    for (const name of named) assert.ok(rule.includes(`"${name}"`), `${when}: ${name}`);
+    assert.ok(named.length > 1 || article.includes("all of them"), when);
+    days.add(when);
+  }
+  assert.equal(articles.length, 4);
+  assert.equal(days.size, 4);
+});
+
+test("each link to a part of the page leads to one", () => {
+  for (const [, id] of page.matchAll(/href="#([\w-]+)"/g)) assert.ok(page.includes(` id="${id}"`), id);
 });
 
 test("each link to another site is a source of the rules", () => {

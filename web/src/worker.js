@@ -126,7 +126,6 @@ export default {
 async function route(request, url, env, ctx) {
   const path = url.pathname;
   const method = request.method === "HEAD" ? "GET" : request.method;
-  if (method === "GET" && path === "/about") return html(200, pages.about(env.CONTACT));
   if (method === "GET" && path === "/robots.txt") {
     const type = { "content-type": "text/plain; charset=utf-8" };
     return new Response(ROBOTS, { headers: type });

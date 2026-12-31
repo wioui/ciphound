@@ -1,4 +1,14 @@
 # What NIST does not accept, and from which day. SP 800-131A is about what is refused already.
+#
+# On 30 December 2026, NIST moved its dates. Its new page replaces the ones of IR 8547, which were 2030 and
+# 2035 for every curve and RSA. "Deprecated" is still accepted, with a risk. "Disallowed" is about a new
+# signature or a new key: an old signature can still be checked.
+#
+# X25519 and the curves that NIST did not make are not in its tables. Its text is about every curve
+# smaller than 384 bits, so they are here by their size. A hybrid with ML-KEM is not concerned.
+#
+# The Diffie-Hellman with parameters of the type of FIPS 186 is disallowed already. Its name does not
+# show it, so no rule here says it.
 
 [[rule]]
 name = "NIST SP 800-131A"
@@ -31,17 +41,40 @@ source = "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
 read = 2026-12-29
 
 [[rule]]
-name = "NIST IR 8547 (deprecated)"
-algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA"]
-roles = ["key exchange", "signature", "authority"]
-after = 2030-12-31
-source = "https://csrc.nist.gov/pubs/ir/8547/final"
-read = 2026-12-29
+name = "NIST timelines (disallowed)"
+algorithms = ["DSA"]
+roles = ["signature", "authority"]
+source = "https://csrc.nist.gov/projects/crypto-transitions/timelines"
+read = 2026-12-31
 
 [[rule]]
-name = "NIST IR 8547 (disallowed)"
-algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-256", "P-384", "P-521", "X25519", "X448", "secp256k1", "brainpoolP256r1", "brainpoolP384r1", "brainpoolP512r1", "Ed25519", "Ed448", "DSA"]
+name = "NIST timelines (deprecated)"
+algorithms = ["P-256", "X25519", "secp256k1", "brainpoolP256r1", "Ed25519"]
 roles = ["key exchange", "signature", "authority"]
-after = 2035-12-31
-source = "https://csrc.nist.gov/pubs/ir/8547/final"
-read = 2026-12-29
+source = "https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition"
+read = 2026-12-31
+
+[[rule]]
+name = "NIST timelines (disallowed)"
+algorithms = ["P-256", "X25519", "secp256k1", "brainpoolP256r1", "Ed25519"]
+roles = ["key exchange", "signature", "authority"]
+after = 2027-12-31
+source = "https://csrc.nist.gov/projects/crypto-transitions/timelines"
+read = 2026-12-31
+
+# "static ECDH" is a name without its curve: these days are true for all of them.
+[[rule]]
+name = "NIST timelines (deprecated)"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-384", "P-521", "X448", "brainpoolP384r1", "brainpoolP512r1", "Ed448"]
+roles = ["key exchange", "signature", "authority"]
+after = 2028-12-31
+source = "https://csrc.nist.gov/projects/crypto-transitions/timelines"
+read = 2026-12-31
+
+[[rule]]
+name = "NIST timelines (disallowed)"
+algorithms = ["RSA", "DH", "static DH", "static ECDH", "P-384", "P-521", "X448", "brainpoolP384r1", "brainpoolP512r1", "Ed448"]
+roles = ["key exchange", "signature", "authority"]
+after = 2032-12-31
+source = "https://csrc.nist.gov/projects/crypto-transitions/timelines"
+read = 2026-12-31

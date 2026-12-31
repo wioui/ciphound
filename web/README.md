@@ -17,7 +17,7 @@ tried there yet.
 | `src/worker.js` | The routes, the limits, the saved results, and the headers of every response. It asks DNS once, and gives the probe one address. |
 | `src/guard.js` | What is accepted: the name of a public site, port 443, public addresses. |
 | `src/facts.js` | The three facts at the top of a result, read from the JSON of the program: until when browsers accept the certificate, the key exchange, and what is missing. |
-| `src/pages.js` | The other pages: a result, `/about`, the notes. No script, nothing from another site. |
+| `src/pages.js` | The other pages: a result and the notes. No script, nothing from another site. |
 | `src/container.js` | Starts the container of the probe at Cloudflare. |
 | `schema.sql` | The three tables. |
 | `../src/bin/probe.rs` | The probe. It checks the name and the address again, looks, and returns the report. |
@@ -61,6 +61,10 @@ bunx wrangler dev
 each link with `rules/`, and the sample with `tests/saved/old.txt`. When a rule changes, this test
 says what to write again. The sample leaves out the SSH of `old.example`: the website does not see it.
 
+"What stops next" has two tracks. A purple flag is a program that will refuse something, from
+`rules/changes.toml`. A flag of the United States is a date of NIST, from `rules/profiles/nist.toml`: it
+ends an approval, and closes no site.
+
 ```sh
 node web/dev/draw.js     # draws the images again, the whippet from src/report/whippet.rs
 node web/dev/names.js    # after each change in css, js, img or fonts
@@ -74,7 +78,7 @@ node web/dev/names.js    # after each change in css, js, img or fonts
   program. The form is still sent by the browser. Who asked for less motion gets still images.
 - The image that a link shows, `social.png`, is a picture of `dev/social.html` in a window of 1280 by
   640, with 64 colours. Take it again by hand when that page changes.
-- Never give a file the name of a route: `about.html`, `look`, `r`.
+- Never give a file the name of a route: `look`, `r`.
 - The fonts are those of rootrex, under the licence in `public/fonts/OFL.txt`.
 
 ## Results are private
@@ -82,7 +86,7 @@ node web/dev/names.js    # after each change in css, js, img or fonts
 - **24 hours.** The Worker opens a result until 24 hours after the look, to the second. The cleaning
   runs every ten minutes, and erases the row. A copy for another visitor keeps the hour of the look.
 - **The history of D1.** Cloudflare can bring a database back to any minute of the last 30 days, and
-  this cannot be turned off. No page reads it, and `/about` says it.
+  this cannot be turned off. No page reads it.
 - **Search engines and AI.** `robots.txt` closes `/r/` to all but Google, Bing, Apple and Yandex:
   these forget a page when they read `noindex` on it, and for that they must be able to ask. Every
   crawler that gives its name gets a 403, with the same words for a link that exists or not.
@@ -106,7 +110,6 @@ database, with a fake DNS and a fake probe.
 | Name | Where | Meaning |
 |---|---|---|
 | `SALT` | secret | It hides the addresses of visitors. Without it, no look is done. |
-| `CONTACT` | `wrangler.toml` | Who to write to, to be left out. `/about` shows it. |
 | `LEFT_OUT` | secret | The sites that are never asked, with a space between them. A name covers the names under it, and an address covers every name that leads to it. Kept out of git, because this list would be public. |
 | `DAILY_LIMIT` | `wrangler.toml` | Looks for one visitor in a day. 20 when it is not set. A network of IPv6, a /48, has five times that. |
 | `PROBE_URL` | `.dev.vars`, or `wrangler.toml` | Where the probe is, when it is not the container. |
@@ -130,8 +133,7 @@ the newest Wrangler, because the settings of the container are new.
    bunx wrangler d1 execute ciphound --remote --file schema.sql
    ```
 
-3. Fill the legal notice of `/about`: `grep -n "TO FILL" src/pages.js` must find nothing.
-4. Deploy, then give the secret. Until `SALT` is there, a look answers with an error, and nothing
+3. Deploy, then give the secret. Until `SALT` is there, a look answers with an error, and nothing
    is asked or kept. To keep others out at first, make the Access application before: it can wait
    for a name that does not exist yet.
 
@@ -140,7 +142,7 @@ the newest Wrangler, because the settings of the container are new.
    openssl rand -base64 32 | bunx wrangler secret put SALT
    ```
 
-5. Wait a few minutes: after a first deploy, Cloudflare is not ready to start a container at once.
+4. Wait a few minutes: after a first deploy, Cloudflare is not ready to start a container at once.
    Then look at a site, and read the logs when it fails:
 
    ```sh
@@ -241,7 +243,6 @@ curl -sI https://ciphound.welvet.co | grep -i -E '^(nel|report-to)'
 
 **Not there:**
 
-- The telephone number of the publisher, in the legal notice of `/about`.
 - A link to the JSON of a result. It is kept in the table, and no page gives it.
 - The options of the program: `--profile`, `--all`, `without`. A look uses the defaults.
 - A name with other letters than a to z. The visitor has to type its `xn--` form.

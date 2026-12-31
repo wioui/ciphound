@@ -170,12 +170,18 @@ $ ciphound tests/project --profile nist
                 kinds
   NIST          Does not match NIST SP 800-131A: SHA-1, RSA-1024 and 3DES, in
                 5 places. https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
-                Does not match NIST IR 8547 (deprecated) after 31 December
-                2030: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
-                https://csrc.nist.gov/pubs/ir/8547/final
-                Does not match NIST IR 8547 (disallowed) after 31 December
-                2035: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
-                https://csrc.nist.gov/pubs/ir/8547/final
+                Does not match NIST timelines (deprecated): X25519, P-256 and
+                Ed25519, in 11 places.
+                https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition
+                Does not match NIST timelines (disallowed) after 31 December
+                2027: X25519, P-256 and Ed25519, in 11 places.
+                https://csrc.nist.gov/projects/crypto-transitions/timelines
+                Does not match NIST timelines (deprecated) after 31 December
+                2028: RSA-1024, RSA, DH-2048 and RSA-2048, in 14 places.
+                https://csrc.nist.gov/projects/crypto-transitions/timelines
+                Does not match NIST timelines (disallowed) after 31 December
+                2032: RSA-1024, RSA, DH-2048 and RSA-2048, in 14 places.
+                https://csrc.nist.gov/projects/crypto-transitions/timelines
   26 Dec 2036   The certificate of shop.example ends. It is in
                 certs/shop.example.crt:1
 
@@ -185,17 +191,23 @@ $ ciphound tests/project --profile nist
 ```
   NIST          Does not match NIST SP 800-131A: SHA-1, RSA-1024 and 3DES, in
                 5 places. https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
-                Does not match NIST IR 8547 (deprecated) after 31 December
-                2030: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
-                https://csrc.nist.gov/pubs/ir/8547/final
-                Does not match NIST IR 8547 (disallowed) after 31 December
-                2035: RSA-1024, X25519, P-256, RSA and 3 others, in 23 places.
-                https://csrc.nist.gov/pubs/ir/8547/final
+                Does not match NIST timelines (deprecated): X25519, P-256 and
+                Ed25519, in 11 places.
+                https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition
+                Does not match NIST timelines (disallowed) after 31 December
+                2027: X25519, P-256 and Ed25519, in 11 places.
+                https://csrc.nist.gov/projects/crypto-transitions/timelines
+                Does not match NIST timelines (deprecated) after 31 December
+                2028: RSA-1024, RSA, DH-2048 and RSA-2048, in 14 places.
+                https://csrc.nist.gov/projects/crypto-transitions/timelines
+                Does not match NIST timelines (disallowed) after 31 December
+                2032: RSA-1024, RSA, DH-2048 and RSA-2048, in 14 places.
+                https://csrc.nist.gov/projects/crypto-transitions/timelines
 ```
 
 | Profile | The rules |
 |---|---|
-| `nist` | NIST SP 800-131A, for what is refused already. NIST IR 8547, for RSA, Diffie-Hellman and elliptic curves: deprecated after 2030, disallowed after 2035. |
+| `nist` | NIST SP 800-131A, for what is refused already. The [timelines of NIST](https://csrc.nist.gov/projects/crypto-transitions/timelines) of 30 December 2026, that replace the dates of IR 8547. P-256, Ed25519 and the other curves under 384 bits: deprecated now, disallowed after 2027. RSA, Diffie-Hellman and the larger curves: deprecated after 2028, disallowed after 2032. |
 | `eu` | The Agreed Cryptographic Mechanisms of the ECCG, version 3.0, and the roadmap of the EU for post-quantum: high-risk uses after 2030, medium-risk uses after 2035. This is a summary by ciphound, not an official list. |
 | `cnsa2` | CNSA 2.0, for the national security systems of the United States: new acquisitions after 2026, all these systems after 2031. |
 

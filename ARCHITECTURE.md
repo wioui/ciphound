@@ -163,8 +163,8 @@ a sentence: the program writes it. A link is shown only when its site is already
 rules. Fixes hold commands, and only come with the program.
 
 **Profiles** answer "what does not match these rules?", with `--profile eu`, `nist` or `cnsa2`. The
-answer names the rule, its date and its link: "Does not match NIST IR 8547 (deprecated) after 31
-December 2030". It never says that a company is compliant: a program sees only a part of it. The
+answer names the rule, its date and its link: "Does not match NIST timelines (disallowed) after
+31 December 2027". It never says that a company is compliant: a program sees only a part of it. The
 profile of the EU is a summary by ciphound, not an official list, and the screen says so.
 
 ## Look at a server
@@ -449,7 +449,7 @@ browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs)
 - The first page works without JavaScript, and loads nothing from another site. The Worker sets the
   headers of every response, also of a file.
 - A result starts with three facts: until when browsers accept the certificate, the key exchange, and what
-  is missing. The first one answers the question of the first page. The Worker reads them in the JSON of the program, and judges nothing itself.
+  is missing. The first two answer the question of the first page. The Worker reads them in the JSON of the program, and judges nothing itself.
 - **A result is private.** Its address holds a random secret, and a button erases it. It opens for
   24 hours after the look, also a copy made later. No list of the last checks, no ranking.
 - Search engines and AI stay out of the results. `robots.txt` closes them, each one says `noindex`,
@@ -459,7 +459,7 @@ browser ─► Worker (web/) ─► the probe, in a container (src/bin/probe.rs)
   address.
 - One look for each site in a day, then the saved one. A limit for each visitor, and one for each
   address that is looked at: many names can lead to the same machine.
-- A page says who asks, what is sent, and how to be left out.
+- The first page says what is sent, and what is kept.
 
 ## What leaves the machine
 

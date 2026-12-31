@@ -101,16 +101,11 @@ thead th { font: 400 26px/1 var(--pixel); }
 /* The pages that the Worker writes */
 .plain { max-width: 46rem; margin-inline: auto; padding: 28px var(--side) 72px; }
 .plain h1 { margin-top: 56px; font-size: clamp(48px, 7vw, 76px); line-height: .84; overflow-wrap: anywhere; }
-.plain h2 { margin-top: 44px; font-size: 36px; line-height: .95; }
 .plain p { margin-top: 14px; }
 .plain .lead { margin-top: 24px; font-size: 20px; }
-.plain table { margin-top: 20px; font-size: 16px; }
 .plain .search { margin-top: 36px; }
 .plain .search .row { margin-inline: 6px; }
 .plain footer { margin-top: 56px; }
-.legal { margin-top: 18px; }
-.legal > div { display: grid; grid-template-columns: 12em minmax(0, 1fr); gap: 0 18px; padding-block: 10px; border-bottom: 2px solid #d3d5de; }
-.legal dt { font-weight: 700; }
 
 /* A result: our bar, then the report in its frame */
 .frame { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
@@ -139,7 +134,6 @@ iframe { flex: 1; min-height: 0; width: 100%; border: 0; }
   thead { position: absolute; clip-path: inset(50%); }
   tr { display: block; padding-block: 14px; }
   tbody th, td { display: block; width: auto; padding: 0; }
-  .legal > div { grid-template-columns: minmax(0, 1fr); }
   .who { gap: 16px; }
   .glad { width: 66px; }
   .bar time { white-space: normal; }

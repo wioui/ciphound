@@ -16,6 +16,8 @@ const COLOURS = {
   R: "#f27580", // cheek, tongue
   P: "#966ed2", // scarf
   Y: "#face62", // sun
+  U: "#34508f", // the flag of the United States
+  S: "#c93a40",
   G: "#4cbb7a", // grass
   K: "#000", // a mask: the style sheet gives the colour
 };
@@ -167,6 +169,17 @@ export const DRAWINGS = {
     "B.........",
     "B.........",
     "B.........",
+  ],
+  // The same, for a date of the United States.
+  "states.svg": () => [
+    "BUUUUUSSSSS",
+    "BUWUWUWWWWW",
+    "BUUUUUSSSSS",
+    "BWWWWWWWWWW",
+    "BSSSSSSSSSS",
+    "B..........",
+    "B..........",
+    "B..........",
   ],
 };
 
